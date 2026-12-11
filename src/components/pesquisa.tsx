@@ -77,7 +77,7 @@ export function Pesquisa({ compacta }: { compacta?: boolean }) {
           <Search size={15} />
           {!compacta && "Procurar…"}
         </span>
-        {!compacta && <kbd className="rounded-md border border-regua-forte px-1.5 font-sans text-[10px] text-tinta-2">Ctrl K</kbd>}
+        {!compacta && <kbd className="rounded-md border border-regua-forte px-1.5 font-sans text-xs text-tinta-2">Ctrl K</kbd>}
       </button>
       <dialog
         ref={ref}

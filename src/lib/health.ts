@@ -7,6 +7,7 @@
 // `expectedRent`), em vez de reimplementar essa análise.
 
 import type { ArrearsRow } from "./arrears";
+import { fmtEur, fmtNum } from "./format";
 import { isCurrentProperty, missingFichaFields } from "./calc";
 import { DESALINHAMENTO_MIN, REPETICOES_MIN, desalinhamentoDaRenda, type RendaObservada } from "./rent";
 import type { Contract, Property, PropertyOwner } from "./types";
@@ -164,7 +165,7 @@ export function computeHealth(input: HealthInput): HealthIssue[] {
       kind: "renda_desalinhada",
       severity: "aviso",
       title: name(row.propertyId),
-      detail: `Contrato diz ${row.rent.toFixed(2)} €, mas o recebido por mês fica em ${row.expectedRent.toFixed(2)} € (mediana dos pagamentos) e os recibos não confirmam a renda do contrato. Verificar se a renda está desatualizada ou se há meses faturados a menos.`,
+      detail: `Contrato diz ${fmtEur(row.rent, 2)}, mas o recebido por mês fica em ${fmtEur(row.expectedRent, 2)} (mediana dos pagamentos) e os recibos não confirmam a renda do contrato. Verificar se a renda está desatualizada ou se há meses faturados a menos.`,
       href: `/fracoes/${row.propertyId}`,
     });
   }
@@ -250,8 +251,8 @@ export function computeHealth(input: HealthInput): HealthIssue[] {
       severity: excesso ? "erro" : "info",
       title: name(propertyId),
       detail: excesso
-        ? `As quotas registadas somam ${total.toFixed(1)}%, mais do que a fração inteira. Alguém está a declarar parte a mais no Anexo F.`
-        : `Estão registados ${total.toFixed(1)}% de titulares. Confirma se os restantes ${(100 - total).toFixed(1)}% pertencem a titulares externos ou se falta documentação. Os totais por quota usam apenas a parte conhecida.`,
+        ? `As quotas registadas somam ${fmtNum(total)}%, mais do que a fração inteira. Alguém está a declarar parte a mais no Anexo F.`
+        : `Estão registados ${fmtNum(total)}% de titulares. Confirma se os restantes ${fmtNum(100 - total)}% pertencem a titulares externos ou se falta documentação. Os totais por quota usam apenas a parte conhecida.`,
       href: `/fracoes/${propertyId}`,
     });
   }

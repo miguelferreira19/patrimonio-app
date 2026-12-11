@@ -23,7 +23,7 @@ export default async function Rendas({ searchParams }: { searchParams: Promise<P
   const registar = isGestor && params.registar === "1";
   const lista = selecionarRendas(linhasDeRendas(snap, diario), params.estado, registar);
   const total = emAtrasoDaCarteira(snap).reduce((soma, linha) => soma + linha.debt, 0);
-  return <div className="mx-auto w-full min-w-0 max-w-2xl space-y-5 tabular-nums">
+  return <div className="mx-auto w-full min-w-0 max-w-2xl space-y-5 pb-16 tabular-nums md:pb-0">
     <Lede title="Rendas" />
     {registar && <Bloco tom="futuro" rotulo="Escolhe o inquilino" />}
     {total > 0 && <Bloco tom="perda" rotulo="Em atraso"

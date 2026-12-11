@@ -32,7 +32,7 @@ export default async function Imoveis({ searchParams }: {
   const visiveis = ver === "problemas" ? comProblemas : ver === "vagos" ? vagos : todos;
   const nVagas = snap.correntes.filter((a) => !a.activeContract).length;
   return <div className="mx-auto w-full max-w-2xl space-y-6 tabular-nums">
-    <Lede title="Imóveis">{todos.length} {todos.length === 1 ? "prédio" : "prédios"} · {snap.ativos.length} {snap.ativos.length === 1 ? "fração" : "frações"} · {nVagas} {nVagas === 1 ? "vaga" : "vagas"}</Lede>
+    <Lede title="Imóveis">{todos.length} {todos.length === 1 ? "prédio" : "prédios"} · {snap.correntes.length} {snap.correntes.length === 1 ? "fração" : "frações"} · {nVagas} {nVagas === 1 ? "vaga" : "vagas"}</Lede>
     <div className="grid grid-cols-2 gap-2.5">
       <Bloco tom={comProblemas.some((p) => p.problemas.some((x) => x.gravidade === 3)) ? "perda" : "neutro"}
         valor={comProblemas.length} rotulo="com problemas" href="/imoveis?ver=problemas" />
@@ -42,7 +42,7 @@ export default async function Imoveis({ searchParams }: {
     <Pilulas ativo={ver} itens={[
       { id: "todos", rotulo: "Todos", n: todos.length, href: "/imoveis" },
       { id: "problemas", rotulo: "Com problemas", n: comProblemas.length, href: "/imoveis?ver=problemas" },
-      { id: "vagos", rotulo: "Vagos", n: vagos.length, href: "/imoveis?ver=vagos" },
+      { id: "vagos", rotulo: "Prédios com vagas", n: vagos.length, href: "/imoveis?ver=vagos" },
     ]} />
     {visiveis.length === 0 ? <div className="vazio rounded-[20px] bg-carta p-5 text-sm text-tinta-2">
       Nenhum imóvel com este filtro. <Link href="/imoveis" className="inline-flex min-h-11 items-center font-semibold text-tinta">Ver todos</Link>

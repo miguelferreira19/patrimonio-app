@@ -9,6 +9,8 @@ interface LedeProps {
   actions?: ReactNode;
   variant?: "hero" | "plain";
   className?: string;
+  /** 2 quando a Lede abre uma vista dentro de uma página que já tem o seu h1. */
+  nivel?: 1 | 2;
 }
 
 export function Lede({
@@ -18,8 +20,10 @@ export function Lede({
   actions,
   variant = "hero",
   className,
+  nivel = 1,
 }: LedeProps) {
   const hero = variant === "hero";
+  const Titulo = nivel === 1 ? "h1" : "h2";
   return (
     <div
       className={cn(
@@ -34,7 +38,7 @@ export function Lede({
         {eyebrow && (
           <p className="text-xs font-semibold text-tinta-2">{eyebrow}</p>
         )}
-        <h1
+        <Titulo
           className={cn(
             "font-display font-bold text-tinta",
             hero
@@ -43,7 +47,7 @@ export function Lede({
           )}
         >
           {title}
-        </h1>
+        </Titulo>
         {children && (
           <p
             className={cn(

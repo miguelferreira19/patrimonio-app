@@ -2,15 +2,22 @@ import { Barra, Bloco, Linha, Money, Seccao } from "@/components/kit";
 import { monthLabel, nomeProprio } from "@/lib/format";
 import { devedores } from "@/lib/portfolio/inquilinos";
 import { emAtrasoDaCarteira, fontesParadas } from "@/lib/portfolio/insights";
-import { resumoDoMes } from "@/lib/portfolio/rendas";
+import { resumoDoMes, type EstadoRenda, type LinhaDeRenda } from "@/lib/portfolio/rendas";
 import type { Snapshot } from "@/lib/portfolio/snapshot";
 
 const MOEDA_HERDADA = "text-inherit text-[length:inherit] md:text-[length:inherit] font-[number:inherit]";
 
-export function ResumoInicio({ snap }: { snap: Snapshot }) {
+// As contagens vêm das MESMAS linhas que /rendas mostra: o número do bloco é o da pílula.
+function doEstado(linhas: LinhaDeRenda[], estado: EstadoRenda) {
+  const escolhidas = linhas.filter((l) => l.estado === estado);
+  return { n: escolhidas.length, renda: escolhidas.reduce((soma, l) => soma + l.rendaMensal, 0) };
+}
+
+export function ResumoInicio({ snap, linhas }: { snap: Snapshot; linhas: LinhaDeRenda[] }) {
   const mes = resumoDoMes(snap);
   const total = emAtrasoDaCarteira(snap).reduce((soma, linha) => soma + linha.debt, 0);
-  const porReceber = mes.total - mes.pagas;
+  const pagas = doEstado(linhas, "paga");
+  const porReceber = doEstado(linhas, "por_receber");
   return <div className="space-y-3">
     <div className="destaque">
       <Bloco tom={total > 0 ? "perda" : "tinta"} tamanho="heroi"
@@ -21,10 +28,10 @@ export function ResumoInicio({ snap }: { snap: Snapshot }) {
         acao={total > 0 ? "Ver quem deve" : undefined} />
     </div>
     <div className="grid grid-cols-2 gap-2.5">
-      <Bloco tom="tinta" rotulo={mes.pagas === 1 ? "paga este mês" : "pagas este mês"} valor={mes.pagas}
-        legenda={<Money value={mes.recebido} className="text-inherit" />} href="/rendas?estado=paga" />
-      <Bloco tom="futuro" rotulo="por receber" valor={porReceber}
-        legenda={<Money value={mes.porReceber} tom="futuro" />} href="/rendas?estado=por_receber" />
+      <Bloco tom="tinta" rotulo={pagas.n === 1 ? "paga este mês" : "pagas este mês"} valor={pagas.n}
+        legenda={<Money value={pagas.renda} className="text-inherit" />} href="/rendas?estado=paga" />
+      <Bloco tom="futuro" rotulo="por receber" valor={porReceber.n}
+        legenda={<Money value={porReceber.renda} tom="futuro" />} href="/rendas?estado=por_receber" />
     </div>
   </div>;
 }
@@ -53,12 +60,13 @@ export function QuemDeve({ snap }: { snap: Snapshot }) {
   </Seccao>;
 }
 
-export function SemInformacao({ snap }: { snap: Snapshot }) {
-  const n = resumoDoMes(snap).semInformacao;
+export function SemInformacao({ snap, linhas }: { snap: Snapshot; linhas: LinhaDeRenda[] }) {
+  const n = doEstado(linhas, "sem_informacao").n;
   if (n === 0) return null;
   const fontes = fontesParadas(snap);
   return <Bloco tom="neutro" rotulo="Sem informação" valor={n}
-    legenda={n === 1 ? "contrato" : "contratos"} href="/rendas?estado=sem_informacao">
+    legenda={n === 1 ? "inquilino sem recibos importados" : "inquilinos sem recibos importados"}
+    href="/rendas?estado=sem_informacao">
     {fontes.map((f) => <span key={f.landlord.id} className="mt-2 text-sm text-tinta-2">
       {nomeProprio(f.landlord.name) === "Miguel" ? "Herança do avô" : nomeProprio(f.landlord.name)}
       {` · desde ${monthLabel(f.horizonte)}`}

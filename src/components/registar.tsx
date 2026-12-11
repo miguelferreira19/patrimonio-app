@@ -7,7 +7,7 @@ import { buttonClass } from "./ui";
 
 export function Registar({ isGestor }: { isGestor: boolean }) {
   const pathname = usePathname();
-  // Na ficha do inquilino não aparece: a página já tem "Pagou" e "Falei com ele" e o botão tapava a carta.
+  // Na ficha do inquilino não aparece: a página já tem "Pagou" e "Registar contacto" e o botão tapava a carta.
   const visivel = pathname === "/" || pathname === "/rendas";
   if (!isGestor || !visivel) return null;
   return (

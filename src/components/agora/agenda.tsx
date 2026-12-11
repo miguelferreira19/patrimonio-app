@@ -42,7 +42,7 @@ export function Agenda({
                 className={`grid w-12 shrink-0 place-items-center rounded-xl py-1.5 text-center ${p.data === hoje ? "bg-atencao-tenue text-atencao" : "bg-vellum text-tinta"}`}
               >
                 <b className="text-base font-semibold leading-none tabular-nums">{p.data.slice(8, 10)}</b>
-                <span className="mt-0.5 text-[10px] uppercase tracking-[0.05em] text-tinta-3">{MESES[parseInt(p.data.slice(5, 7), 10) - 1]}</span>
+                <span className="mt-0.5 text-xs uppercase tracking-[0.05em] text-tinta-3">{MESES[parseInt(p.data.slice(5, 7), 10) - 1]}</span>
               </span>
               <div className="min-w-0 flex-1">
                 {p.href ? (

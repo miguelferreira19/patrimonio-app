@@ -302,25 +302,25 @@ export default async function SenhoriosPage() {
               </p>
               <div className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm">
                 <div>
-                  <p className="text-[11px] text-tinta-3">Renda mensal (por inteiro)</p>
+                  <p className="text-xs text-tinta-3">Renda mensal (por inteiro)</p>
                   <p className="tabular-nums font-medium text-tinta">{fmtEur(r.expectedMonthly)}</p>
                 </div>
                 <div>
-                  <p className="text-[11px] text-tinta-3">Quota média</p>
+                  <p className="text-xs text-tinta-3">Quota média</p>
                   <p className="tabular-nums text-tinta-2">
                     {r.quotaAvg !== null ? `${Math.round(r.quotaAvg)}%` : "n/d"}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[11px] text-tinta-3">Recebido {year}</p>
+                  <p className="text-xs text-tinta-3">Recebido {year}</p>
                   <Money value={r.receivedYtd} />
                 </div>
                 <div>
-                  <p className="text-[11px] text-tinta-3">Despesas {year}</p>
+                  <p className="text-xs text-tinta-3">Despesas {year}</p>
                   <Money value={r.expensesYtd > 0 ? -r.expensesYtd : 0} tom={r.expensesYtd > 0 ? "perda" : "tinta-2"} />
                 </div>
                 <div>
-                  <p className="text-[11px] text-tinta-3">Líquido {year}</p>
+                  <p className="text-xs text-tinta-3">Líquido {year}</p>
                   <Money value={r.receivedYtd - r.expensesYtd} />
                 </div>
               </div>
@@ -334,21 +334,21 @@ export default async function SenhoriosPage() {
             </div>
             <div className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm">
               <div>
-                <p className="text-[11px] text-tinta-3">Renda mensal</p>
+                <p className="text-xs text-tinta-3">Renda mensal</p>
                 <p className="tabular-nums font-medium text-tinta">{fmtEur(rendaFamilia)}</p>
               </div>
               <div>
-                <p className="text-[11px] text-tinta-3">Recebido {year}</p>
+                <p className="text-xs text-tinta-3">Recebido {year}</p>
                 <p className="tabular-nums font-medium text-tinta">{fmtEur(recebidoFamilia)}</p>
               </div>
               <div>
-                <p className="text-[11px] text-tinta-3">Despesas {year}</p>
+                <p className="text-xs text-tinta-3">Despesas {year}</p>
                 <p className="tabular-nums font-medium text-perda">
                   {despesasFamilia > 0 ? `−${fmtEur(despesasFamilia)}` : fmtEur(0)}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] text-tinta-3">Líquido {year}</p>
+                <p className="text-xs text-tinta-3">Líquido {year}</p>
                 <p className="tabular-nums font-medium text-tinta">{fmtEur(liquidoFamilia)}</p>
               </div>
             </div>

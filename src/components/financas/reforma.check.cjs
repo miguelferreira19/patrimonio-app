@@ -124,7 +124,7 @@ function elementos(no) {
 }
 
 async function separadores() {
-  const kit = Object.fromEntries(["Lede", "Pilulas"].map((n) => [n, () => null]));
+  const kit = Object.fromEntries(["Lede", "Pilulas", "Linha", "Seccao"].map((n) => [n, () => null]));
   const mocks = { "@/components/kit": kit };
   const componentes = ["impostos/ano", "financas/resultado", "financas/calendario", "financas/poupanca",
     "rentabilidade/mercado", "rentabilidade/despesas", "rentabilidade/projecao"];
@@ -134,13 +134,13 @@ async function separadores() {
     mocks["@/lib/data"] = { getSession: async () => ({ isAdmin }) };
     const pagina = carregar("src/app/(app)/financas/page.tsx", mocks).default;
     for (const tab of [undefined, "mercado", "despesas", "projecao"]) {
+      // Cada análise abre sozinha; Despesas e Projeção só para admin (o resto vê o Resultado).
       const nos = elementos(await pagina({ searchParams: Promise.resolve({ tab }) }));
-      assert(nos.some((n) => n.type === tipo("financas/resultado")));
-      assert.equal(nos.some((n) => n.type === tipo("rentabilidade/despesas")), isAdmin);
-      assert.equal(nos.some((n) => n.type === tipo("rentabilidade/projecao")), isAdmin);
-      assert(nos.some((n) => n.type === tipo("rentabilidade/mercado")));
-      const abertos = nos.filter((n) => n.type === "details" && n.props.open);
-      assert.equal(abertos.length, tab && (isAdmin || tab === "mercado") ? 1 : 0);
+      const abre = tab === "mercado" || (isAdmin && (tab === "despesas" || tab === "projecao"));
+      assert.equal(nos.some((n) => n.type === tipo("financas/resultado")), !abre);
+      assert.equal(nos.some((n) => n.type === tipo("rentabilidade/mercado")), tab === "mercado");
+      assert.equal(nos.some((n) => n.type === tipo("rentabilidade/despesas")), isAdmin && tab === "despesas");
+      assert.equal(nos.some((n) => n.type === tipo("rentabilidade/projecao")), isAdmin && tab === "projecao");
     }
     const nos = elementos(await pagina({ searchParams: Promise.resolve({ tab: "impostos", ano: "2025", senhorio: "s1" }) }));
     const ano = nos.find((n) => n.type === tipo("impostos/ano"));

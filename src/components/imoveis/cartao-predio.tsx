@@ -20,8 +20,11 @@ export function CartaoPredio({ p, back, scopeLabel, problemas = [] }: {
         {g2 > 0 && <Badge tone="neutro">{g2} a ver</Badge>}
         {g1 > 0 && <Badge tone="neutro">{g1} a acompanhar</Badge>}
       </div>}
-      {problemas.length > 0 && <ul className="space-y-1 text-sm text-tinta-2">
-        {problemas.slice(0, 2).map((p, i) => <li key={`${p.tipo}-${i}`}>{p.texto}</li>)}
+      {/* Só os graves e "a ver" por extenso; os "a acompanhar" (aumentos pelo coeficiente,
+          prazos por registar) ficam no número, senão repetiam-se em quase todos os prédios. */}
+      {g3 + g2 > 0 && <ul className="space-y-1 text-sm text-tinta-2">
+        {[...new Set(problemas.filter((p) => p.gravidade > 1).map((p) => p.texto))].slice(0, 2)
+          .map((texto) => <li key={texto}>{texto}</li>)}
       </ul>}
     </Linha>
   </div>;

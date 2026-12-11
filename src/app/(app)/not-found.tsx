@@ -6,7 +6,7 @@ import { buttonClass } from "@/components/ui";
 export default function NaoEncontrado() {
   return (
     <div className="mx-auto max-w-xl py-16">
-      <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-tinta-3">
+      <p className="text-xs font-medium uppercase tracking-[0.06em] text-tinta-3">
         Não encontrado
       </p>
       <h1 className="mt-2 font-serif text-3xl text-tinta">Isto já não existe, ou nunca existiu.</h1>

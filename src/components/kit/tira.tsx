@@ -16,7 +16,11 @@ export function Tira({ meses, tamanho = "m", rotulos = false }: {
   tamanho?: "s" | "m";
   rotulos?: boolean;
 }) {
+  // Sem o primeiro e o último mês por extenso, doze quadrados não dizem de quando são.
+  const primeiro = meses[0]?.chave;
+  const ultimo = meses.at(-1)?.chave;
   return (
+    <div className="min-w-0 space-y-1">
     <div className="grid min-w-0 grid-flow-col auto-cols-fr items-end gap-1">
       {meses.map(({ chave, estado }, i) => {
         const descricao = `${monthLabel(chave)}: ${ESTADO_MES_LABEL[estado]}`;
@@ -29,6 +33,11 @@ export function Tira({ meses, tamanho = "m", rotulos = false }: {
           </div>
         );
       })}
+    </div>
+    {primeiro && ultimo && primeiro !== ultimo && <div aria-hidden="true"
+      className="flex justify-between text-xs text-tinta-2">
+      <span>{monthLabel(primeiro)}</span><span>{monthLabel(ultimo)}</span>
+    </div>}
     </div>
   );
 }

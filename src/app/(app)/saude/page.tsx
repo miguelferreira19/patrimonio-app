@@ -86,7 +86,7 @@ export default async function SaudePage({ searchParams }: { searchParams: Promis
           <Card
             key={kind}
             title={KIND_LABEL[kind] ?? kind}
-            subtitle={`${list.reduce((n, i) => n + (i.affectedCount ?? 1), 0)} registos assinalados`}
+            subtitle={((n) => `${n} ${n === 1 ? "registo assinalado" : "registos assinalados"}`)(list.reduce((n, i) => n + (i.affectedCount ?? 1), 0))}
             actions={<Badge tone={TONE[list[0].severity]}>{SEVERITY_LABEL[list[0].severity]}</Badge>}
           >
             <ul className="divide-y divide-regua">
@@ -114,7 +114,7 @@ export default async function SaudePage({ searchParams }: { searchParams: Promis
       <p className="text-xs text-tinta-3">
         As verificações de contratos parados e de renda desalinhada usam a mesma base da página de{" "}
         <Link href="/rendas" className="text-acao hover:underline">
-          Cobranças
+          Rendas
         </Link>
         .
       </p>

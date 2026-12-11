@@ -64,7 +64,7 @@ export default async function AnalisePage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="space-y-8">
-      <Lede
+      <Lede nivel={2}
         title={`Projeção de receitas · ${MESES_PROJETADOS} meses`}
         actions={
           <Link href="/carteira?lente=risco" className="text-sm text-acao hover:underline">

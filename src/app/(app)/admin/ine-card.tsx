@@ -124,7 +124,7 @@ export function IneCard({
       </p>
 
       <div className="mt-5 border-t border-regua pt-4">
-        <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-tinta-3">
+        <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-tinta-3">
           Benchmark manual
         </p>
         <p className="mb-3 text-xs text-tinta-3">

@@ -18,7 +18,7 @@ export function PorPredio({ predios }: { predios: PredioRentabilidade[] }) {
     {predios.length ? <ul className="stagger divide-y divide-regua">{predios.map((p) => <li key={p.chave}>
       <Linha href={`/imoveis/${encodeURIComponent(p.chave)}`} titulo={p.nome}
         valor={<Money value={p.resultado} tom={p.resultado < 0 ? "perda" : "tinta"} />}
-        etiqueta={p.mesesVagos > 0 ? <Badge tone="futuro">{p.mesesVagos} meses vago</Badge> : undefined}>
+        etiqueta={p.mesesVagos > 0 ? <Badge>{p.mesesVagos} {p.mesesVagos === 1 ? "mês" : "meses"} de fração vaga</Badge> : undefined}>
         <div className="space-y-1"><span className="text-xs text-tinta-2">Resultado</span>
           <Barra parte={Math.abs(p.resultado)} total={maior} tom={p.resultado < 0 ? "perda" : "tinta"} /></div>
         <div className="space-y-1"><span className="text-xs text-tinta-2">Custos</span>

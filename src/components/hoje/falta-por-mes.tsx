@@ -63,7 +63,7 @@ export function FaltaPorMes({ dados }: { dados: FaltaDoMes[] }) {
             <li key={d.month} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
               {/* No telemóvel 12 valores de 4 dígitos não cabem lado a lado: ficam só os do
                   título e do "Detalhes". A coluna e a pílula com o nº de contratos mantêm-se. */}
-              <span className="h-4 whitespace-nowrap text-[11px] font-semibold tabular-nums text-perda max-sm:hidden">
+              <span className="h-4 whitespace-nowrap text-xs font-semibold tabular-nums text-perda max-sm:hidden">
                 {d.falta > 0 ? Math.round(d.falta) : ""}
               </span>
               <div
@@ -72,11 +72,11 @@ export function FaltaPorMes({ dados }: { dados: FaltaDoMes[] }) {
               >
                 {d.falta > 0 && <span className="block w-full bg-perda" style={{ height: `${pctFalta}%`, minHeight: 4 }} />}
               </div>
-              <span className="text-[10px] text-tinta-2 sm:text-xs">{monthLabel(d.month, false)}</span>
+              <span className="text-xs text-tinta-2 sm:text-xs">{monthLabel(d.month, false)}</span>
               <span
                 className={
                   d.contratos.length > 0
-                    ? "grid h-5 min-w-5 place-items-center rounded-full bg-perda-tenue px-1.5 text-[11px] font-bold text-perda"
+                    ? "grid h-5 min-w-5 place-items-center rounded-full bg-perda-tenue px-1.5 text-xs font-bold text-perda"
                     : "h-5"
                 }
               >

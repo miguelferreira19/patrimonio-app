@@ -200,7 +200,7 @@ export default async function CartaPage({ params }: { params: Promise<{ contract
 
         <Assinaturas legendas={minuta.assinaturas} />
 
-        <p className="mt-16 text-[10px] leading-snug text-tinta-3">
+        <p className="mt-16 text-xs leading-snug text-tinta-3">
           {minuta.nota} Carta gerada a partir dos dados do contrato; confirmar o enquadramento
           legal do contrato específico antes de enviar. Este conteúdo não constitui aconselhamento
           jurídico vinculativo.

@@ -77,7 +77,7 @@ export function ExpensesClient({
       <div className="flex flex-wrap gap-2">
         {byCategory.map(([cat, v]) => (
           <div key={cat} className="rounded-lg border border-regua bg-carta px-3 py-2 shadow-xs">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-tinta-3">
+            <p className="text-xs font-medium uppercase tracking-wide text-tinta-3">
               {EXPENSE_CATEGORY_LABEL[cat]}
             </p>
             <p className="text-sm font-semibold tabular-nums text-tinta">{fmtEur(v)}</p>

@@ -31,7 +31,7 @@ import {
   YAxis,
 } from "recharts";
 import type { TooltipProps } from "recharts";
-import { fmtEur, fmtPct } from "@/lib/format";
+import { fmtEur, fmtNum, fmtPct } from "@/lib/format";
 import { mesAbaixo } from "@/lib/monthcell";
 import { useReducedMotion } from "./use-reduced-motion";
 
@@ -273,7 +273,7 @@ function EtiquetaFalta({
     >
       {/* Sem o "€": o eixo já o diz, e a etiqueta tem de caber na largura de uma coluna. */}
       {"−"}
-      {Math.round(value).toLocaleString("pt-PT")}
+      {fmtNum(Math.round(value), 0)}
     </text>
   );
 }

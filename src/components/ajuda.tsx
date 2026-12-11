@@ -9,8 +9,8 @@ const DESCRICAO: Record<DestinoHref, string> = {
   "/": "O mês em curso repartido entre o que entrou, o que falta entrar e o que não se sabe. Por baixo, o que há a fazer este mês e os prazos.",
   "/rendas": "Quem deve, quanto e desde quando, por inquilino.",
   "/imoveis":
-    "Os prédios, e dentro de cada um as frações. Filtra por atraso, recibos parados ou vagas. Daqui chega-se aos contratos, ao histórico mensal e ao arquivo de documentos.",
-  "/financas": "O que rende e o que custa, por prédio e por fração. O IRS do ano continua na página Impostos.",
+    "Os prédios, e dentro de cada um as frações. Filtra os prédios com problemas ou com frações vagas. Daqui chega-se aos contratos, ao histórico mensal e aos documentos.",
+  "/financas": "O que rende e o que custa, por prédio e por fração. Os separadores Impostos, Calendário e Poupança tratam do IRS, dos prazos e do que se pode poupar.",
   "/mais": "Tarefas, contratos, documentos, cartas e histórico mensal. A conta e a opção Sair estão no fim.",
 };
 

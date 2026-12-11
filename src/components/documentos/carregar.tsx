@@ -146,13 +146,13 @@ export function Carregar({
       </div>
 
       {resultados.length === 0 ? (
-        <p className="text-[11px] text-tinta-3">
+        <p className="text-xs text-tinta-3">
           {destino
             ? `Também podes largar aqui os ficheiros. Ficam arquivados em ${destino.label}.`
             : "Também podes largar aqui os ficheiros. Um PDF chamado 182341-U-5077-A.pdf arquiva-se sozinho na fração desse artigo."}
         </p>
       ) : (
-        <ul className="space-y-0.5 text-[11px]">
+        <ul className="space-y-0.5 text-xs">
           {resultados.map((r, i) => (
             <li key={i} className={r.ok ? "text-tinta-3" : "text-perda"}>
               {r.ok ? `${r.nome} · ${r.onde}` : `${r.nome} · ${r.erro}`}

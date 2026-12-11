@@ -2,13 +2,19 @@
 // Os meses circulam como chaves "YYYY-MM-01" (1º dia do mês), sempre em string
 // para evitar armadilhas de fuso horário.
 
+// O pt-PT não agrupa números de 4 dígitos ("6973 €" ao lado de "15 241 €"): forçar
+// o separador de milhares para que todos os valores se leiam da mesma forma.
+const AGRUPAR = { useGrouping: "always" } as unknown as Intl.NumberFormatOptions;
+
 const eur0 = new Intl.NumberFormat("pt-PT", {
+  ...AGRUPAR,
   style: "currency",
   currency: "EUR",
   maximumFractionDigits: 0,
 });
 
 const eur2 = new Intl.NumberFormat("pt-PT", {
+  ...AGRUPAR,
   style: "currency",
   currency: "EUR",
   minimumFractionDigits: 2,
@@ -54,6 +60,7 @@ export function splitEur(
 export function fmtNum(v: number | null | undefined, digits = 1): string {
   if (v === null || v === undefined || Number.isNaN(v)) return "·";
   return new Intl.NumberFormat("pt-PT", {
+    ...AGRUPAR,
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   }).format(v);

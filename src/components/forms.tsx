@@ -16,7 +16,7 @@ import {
   saveProperty,
 } from "@/lib/actions/crud";
 import type { ActionResult } from "@/lib/actions/util";
-import { todayISO } from "@/lib/format";
+import { fmtEur, todayISO } from "@/lib/format";
 import type {
   Contract,
   Expense,
@@ -470,12 +470,12 @@ export function RentUpdateButton({
       <Modal open={open} onClose={() => setOpen(false)} title="Atualizar renda">
         <form onSubmit={submit} className="space-y-3">
           <p className="text-sm text-tinta-2">
-            Renda atual: <strong className="tabular-nums">{contract.rent.toLocaleString("pt-PT")} €</strong>
+            Renda atual: <strong className="tabular-nums">{fmtEur(contract.rent, 2)}</strong>
             {suggestedRent && (
               <>
                 {" "}
                 · sugestão pelo coeficiente anual:{" "}
-                <strong className="tabular-nums">{suggestedRent.toLocaleString("pt-PT")} €</strong>
+                <strong className="tabular-nums">{fmtEur(suggestedRent, 2)}</strong>
               </>
             )}
           </p>

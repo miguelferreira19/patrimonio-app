@@ -46,7 +46,7 @@ export function Cascata({ degraus, className }: { degraus: Degrau[]; className?:
               {d.tipo === "saida" ? "− " : ""}
               {d.label}
             </span>
-            {d.nota && <p className="text-[11px] text-tinta-3">{d.nota}</p>}
+            {d.nota && <p className="text-xs text-tinta-3">{d.nota}</p>}
           </dt>
           <dd>
             <Money

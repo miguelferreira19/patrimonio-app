@@ -88,7 +88,7 @@ export function ListaDocumentos({
             ) : (
               <span className="block truncate text-sm text-tinta-2">{f.nome}</span>
             )}
-            <p className="text-[11px] text-tinta-3">
+            <p className="text-xs text-tinta-3">
               {[tamanho(f.bytes), f.atualizado ? fmtDate(f.atualizado.slice(0, 10)) : ""]
                 .filter(Boolean)
                 .join(" · ")}

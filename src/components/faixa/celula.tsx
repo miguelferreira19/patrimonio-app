@@ -70,11 +70,11 @@ export function Celula({
       {cell.status === "falta" && (
         <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[2px] bg-atencao" />
       )}
-      {showMonth && <span className="relative z-10 font-mono text-[10px] leading-tight">
+      {showMonth && <span className="relative z-10 font-mono text-xs leading-tight">
         {monthLabel(cell.month, false)}
       </span>}
       {showDeficit && cell.status === "parcial" && (
-        <span className="relative z-10 font-mono text-[10px] leading-tight tabular-nums">
+        <span className="relative z-10 font-mono text-xs leading-tight tabular-nums">
           −{fmtEur(cell.expected - cell.paid, 0)}
         </span>
       )}
@@ -127,7 +127,7 @@ export function CelulaLegenda({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-tinta-2",
+        "flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-tinta-2",
         className,
       )}
     >

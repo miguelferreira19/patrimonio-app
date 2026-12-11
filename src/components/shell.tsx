@@ -49,7 +49,7 @@ function Navegacao({ pathname, movel = false }: { pathname: string; movel?: bool
           <Link key={destino.href} href={destino.href} aria-current={ativo ? "page" : undefined}
             className={cn(
               "flex min-h-11 items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-tinta",
-              movel ? "min-h-16 min-w-0 flex-col justify-center gap-1 px-1 py-2 text-[11px]"
+              movel ? "min-h-16 min-w-0 flex-col justify-center gap-1 px-1 py-2 text-xs"
                 : "gap-2.5 rounded-xl px-3 py-3 text-sm",
               ativo ? "font-bold text-tinta" : "font-medium text-tinta-2",
               !movel && (ativo ? "bg-papel" : "hover:bg-papel"),

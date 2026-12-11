@@ -400,9 +400,9 @@ function Facto({
 }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[11px] font-medium uppercase tracking-[0.06em] text-tinta-3">{rotulo}</dt>
+      <dt className="text-xs font-medium uppercase tracking-[0.06em] text-tinta-3">{rotulo}</dt>
       <dd className="mt-1">{valor}</dd>
-      {nota && <dd className="mt-0.5 text-[11px] leading-snug text-tinta-3">{nota}</dd>}
+      {nota && <dd className="mt-0.5 text-xs leading-snug text-tinta-3">{nota}</dd>}
     </div>
   );
 }

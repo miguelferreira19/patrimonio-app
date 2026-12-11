@@ -60,7 +60,7 @@ export default async function MercadoPage({ searchParams }: { searchParams: Prom
   if (comparaveis.length === 0) {
     return (
       <div className="space-y-6">
-        <Lede title="Mercado · dados insuficientes">
+        <Lede nivel={2} title="Mercado · dados insuficientes">
           Nenhuma fração encontrou território no INE. Em <strong>Admin</strong>, atualiza os
           benchmarks e confirma a freguesia e a área nas fichas.
         </Lede>
@@ -71,7 +71,7 @@ export default async function MercadoPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="space-y-8">
-      <Lede title="Valor estimado dos imóveis com dados suficientes">
+      <Lede nivel={2} title="Valor estimado dos imóveis com dados suficientes">
         O que a carteira valeria hoje, em {comValor.length} de {linhas.length} frações: as que têm
         área medida e mediana de venda do INE.{" "}
         <Confianca

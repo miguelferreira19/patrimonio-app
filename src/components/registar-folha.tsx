@@ -39,7 +39,7 @@ function Abertura({ contratos, hoje, abrir, pagamento }: Props & { pagamento: bo
       setRequestId(crypto.randomUUID());
     }
   }} className="min-w-0 [&>button]:w-full">
-    <Folha rotulo={pagamento ? "Pagou" : "Falei com ele"}
+    <Folha rotulo={pagamento ? "Pagou" : "Registar contacto"}
       titulo={pagamento ? "Registar pagamento" : "Registar contacto"} variante={pagamento ? "primary" : "outline"}>
       {requestId && <Conteudo key={requestId} contratos={contratos} hoje={hoje}
         requestId={requestId} pagamento={pagamento} />}

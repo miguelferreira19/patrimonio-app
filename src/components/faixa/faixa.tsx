@@ -136,7 +136,7 @@ export function Faixa({
                     >
                       {l.nome}
                     </Link>
-                    <p className="truncate text-[11px] text-tinta-3">{l.sub}</p>
+                    <p className="truncate text-xs text-tinta-3">{l.sub}</p>
                   </div>
                 </div>
 
@@ -149,7 +149,7 @@ export function Faixa({
 
                 <div className="w-[112px] shrink-0 text-right">
                   {l.valor !== null && <Money value={l.valor} escala="sm" />}
-                  <p className={cn("text-[11px]", NOTA_TOM[l.notaTom ?? "tinta-2"])}>{l.nota}</p>
+                  <p className={cn("text-xs", NOTA_TOM[l.notaTom ?? "tinta-2"])}>{l.nota}</p>
                 </div>
               </li>
             ))}
@@ -159,7 +159,7 @@ export function Faixa({
               "Últimos 12 meses" redundante: a substância já é o gráfico. */}
           {carteira.length > 0 && (
             <div className="flex items-center gap-3 border-b border-regua-forte py-1.5">
-              <div className={cn(NOME, "text-[11px] font-medium uppercase tracking-[0.06em] text-tinta-2")}>
+              <div className={cn(NOME, "text-xs font-medium uppercase tracking-[0.06em] text-tinta-2")}>
                 Carteira
               </div>
               <div className="relative grid flex-1 gap-[2px]" style={grelha}>
@@ -176,7 +176,7 @@ export function Faixa({
 
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <CelulaLegenda estados={estados} />
-        <p className="text-[11px] text-tinta-3">
+        <p className="text-xs text-tinta-3">
           {meses.length} meses · {linhas.length} {linhas.length === 1 ? "fração" : "frações"}
           {horizon ? ` · dados até ${monthLabel(horizon)}` : " · sem recibos importados"}
         </p>

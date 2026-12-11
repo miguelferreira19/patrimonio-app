@@ -68,7 +68,7 @@ export default async function DocumentosPage({
   if (ativos.length === 0) {
     return (
       <div className="space-y-6">
-        <Lede eyebrow="Arquivo" title="Documentos">
+        <Lede title="Documentos">
           Ainda não há frações na carteira. Os documentos arquivam-se por fração.
         </Lede>
       </div>
@@ -124,7 +124,7 @@ export default async function DocumentosPage({
   return (
     <div className="space-y-8">
       <Lede
-        eyebrow="Arquivo"
+
         title={
           arquivo.docs.length === 0 ? (
             "Documentos"
@@ -203,7 +203,7 @@ export default async function DocumentosPage({
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-tinta">{m.label}</p>
                   <p className="mt-0.5 text-xs text-tinta-2">{m.descricao}</p>
-                  <p className="mt-1 text-[11px] text-tinta-3">{m.base}</p>
+                  <p className="mt-1 text-xs text-tinta-3">{m.base}</p>
                 </div>
                 <a
                   href={`/api/minuta/${m.chave}/${contrato!.id}`}

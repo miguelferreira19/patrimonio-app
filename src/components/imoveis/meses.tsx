@@ -89,7 +89,7 @@ export function MesesCabecalho({
         return (
           <span
             key={m}
-            className={cn("text-center text-[10px] font-medium normal-case leading-none tracking-normal text-tinta-3", largura)}
+            className={cn("text-center text-xs font-medium normal-case leading-none tracking-normal text-tinta-3", largura)}
           >
             {tamanho === "lg" ? nome : nome.charAt(0).toUpperCase()}
           </span>

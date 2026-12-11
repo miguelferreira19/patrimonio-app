@@ -54,7 +54,7 @@ export default async function Page({
   const properties = raw.properties.map((p) => ({ id: p.id, name: nomeDaFracao(p) }));
   return (
     <div className="space-y-6">
-      <Lede
+      <Lede nivel={2}
         title="Despesas"
         actions={isAdmin && <ExpenseFormButton properties={properties} defaultPropertyId={q.imovel} />}
       >

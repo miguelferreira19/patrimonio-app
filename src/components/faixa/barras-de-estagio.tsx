@@ -41,7 +41,7 @@ export function BarrasDeEstagio({
           ) : null,
         )}
       </div>
-      <dl className="flex flex-wrap gap-x-5 gap-y-1 text-[11px]">
+      <dl className="flex flex-wrap gap-x-5 gap-y-1 text-xs">
         {estagios.map((e) => (
           <div key={e} className="flex items-baseline gap-1.5">
             <dt className={cn("uppercase tracking-[0.06em]", TOM[e].texto)}>

@@ -90,7 +90,7 @@ export function ArquivoLista({ itens }: { itens: ItemArquivo[] }) {
                   {i.atualizado && ` · ${new Date(i.atualizado).toLocaleDateString("pt-PT")}`}
                 </span>
               </div>
-              <span className="hidden shrink-0 rounded-full bg-vellum px-2 py-0.5 text-[11px] font-medium text-tinta-2 sm:inline">
+              <span className="hidden shrink-0 rounded-full bg-vellum px-2 py-0.5 text-xs font-medium text-tinta-2 sm:inline">
                 {TIPO_DOCUMENTO_LABEL[i.tipo]}
               </span>
               {i.url && <a href={i.url} target="_blank" rel="noopener noreferrer" aria-label={`Abrir ${i.nome} numa nova janela`} className="grid size-11 shrink-0 place-items-center rounded-full text-acao hover:bg-vellum"><ArrowUpRight size={18} aria-hidden="true" /></a>}

@@ -142,7 +142,7 @@ export function proximosPrazos(prazos: PrazoDoAno[], hoje: string, n: number): P
 
 export const ANTECEDENCIA_CARTA_DIAS = 30;
 
-function somarDias(iso: string, dias: number): string {
+export function somarDias(iso: string, dias: number): string {
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + dias);
   return d.toISOString().slice(0, 10);

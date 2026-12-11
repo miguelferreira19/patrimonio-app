@@ -12,7 +12,7 @@ export const DESTINOS = [
     href: "/imoveis",
     label: "Imóveis",
     icon: Building2,
-    dono: ["/fracoes", "/contratos", "/carteira"],
+    dono: ["/fracoes", "/carteira"],
   },
   {
     href: "/financas",
@@ -24,7 +24,7 @@ export const DESTINOS = [
     href: "/mais",
     label: "Mais",
     icon: MoreHorizontal,
-    dono: ["/tarefas", "/arquivo", "/documentos", "/senhorios", "/saude", "/admin", "/controlo", "/cartas", "/carta", "/gestao", "/vagas", "/manutencao"],
+    dono: ["/tarefas", "/contratos", "/arquivo", "/documentos", "/senhorios", "/saude", "/admin", "/controlo", "/cartas", "/carta", "/gestao", "/vagas", "/manutencao"],
   },
 ] as const satisfies ReadonlyArray<{
   href: string;

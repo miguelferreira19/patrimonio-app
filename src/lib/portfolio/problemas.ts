@@ -42,6 +42,12 @@ function mesesCompletos(desde: string, hoje: string): number {
   );
 }
 
+/** "8 meses", "1 ano", "8 anos": depois de dois anos, os meses deixam de se ler. */
+export function duracao(meses: number): string {
+  if (meses < 24) return `${meses} ${meses === 1 ? "mês" : "meses"}`;
+  return `${Math.floor(meses / 12)} anos`;
+}
+
 function problemaDaVaga(a: Ativo, hoje: string): Problema[] {
   if (!a.corrente || a.activeContract) return [];
   const desde = a.vazios.find((g) => g.gapEnd === null)?.gapStart;
@@ -54,7 +60,7 @@ function problemaDaVaga(a: Ativo, hoje: string): Problema[] {
     tipo: "vaga",
     gravidade: pequena ? 1 : habitacao && meses !== null && meses >= 6 ? 3 : 2,
     texto: desde
-      ? `Vaga há ${meses} ${meses === 1 ? "mês" : "meses"} (desde ${monthLabel(desde)})`
+      ? `Vaga há ${duracao(meses!)} (desde ${monthLabel(desde)})`
       : "Vaga",
     ...(desde ? { desde } : {}),
     ...(ultimaRenda !== undefined ? { valor: arredondar(ultimaRenda * 12) } : {}),

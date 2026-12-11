@@ -1,10 +1,10 @@
 import { Bloco, Figure, Linha, Money, Seccao } from "@/components/kit";
 import { Badge } from "@/components/ui";
 import { quotasDeclarantes, scopedExpense } from "@/lib/gestao";
-import { fmtPct, lastMonthsKeys, monthLabel } from "@/lib/format";
+import { fmtPct, lastMonthsKeys, monthLabel, nomeProprio } from "@/lib/format";
 import { getSnapshotComRaw } from "@/lib/portfolio";
 import { getReceiptsInPeriod } from "@/lib/portfolio/gestao-load";
-import { construirFila, type Insight } from "@/lib/portfolio/insights";
+import { construirFila, fontesParadas, type Insight } from "@/lib/portfolio/insights";
 import { rentabilidade } from "@/lib/portfolio/rentabilidade";
 import { ORDENACAO, PorPredio, TabelaDeFracoes, Top, type Ordem } from "./resultado-listas";
 
@@ -19,7 +19,12 @@ async function carregarResultado() {
     const v = scopedExpense(e, raw.owners, raw.landlords, "inteiro", undefined, declarantes);
     return v.amount === null ? [] : [{ ...e, amount: v.amount }];
   });
-  return { meses, fim, oportunidades: construirFila(snap).itens.filter((i) => i.grupo === "poupar")
+  // A janela pára no último mês que todas as fontes conhecem; dizer porquê, em vez de
+  // deixar um "até jul" em dezembro sem explicação.
+  const paradas = snap.horizon && fim < snap.horizon ? fontesParadas(snap)
+    .map((f) => nomeProprio(f.landlord.name) === "Miguel" ? "a herança do avô" : nomeProprio(f.landlord.name)) : [];
+  const porque = paradas.length ? `. Acaba aqui porque ${paradas.join(" e ")} não tem recibos importados depois` : "";
+  return { meses, fim, porque, oportunidades: construirFila(snap).itens.filter((i) => i.grupo === "poupar")
     .sort((a, b) => Number(a.confianca === "assumido") - Number(b.confianca === "assumido")),
     r: rentabilidade({ ativos: snap.correntes.map((a) => ({ property: a.property,
       contracts: a.contracts, valor: a.mercado.estimatedValue })), recibos, despesas, fim }) };
@@ -27,13 +32,13 @@ async function carregarResultado() {
 
 export default async function Resultado({ ordem: pedida }: { ordem?: string }) {
   const ordem: Ordem = pedida && Object.hasOwn(ORDENACAO, pedida) ? pedida as Ordem : "resultado";
-  const { r, meses, fim, oportunidades } = await carregarResultado();
+  const { r, meses, fim, porque, oportunidades } = await carregarResultado();
   const comRenda = r.fracoes.filter((l) => l.renda > 0);
   const maior = Math.max(1, ...comRenda.map((l) => l.renda));
   return <div className="space-y-6">
     <Bloco tom="tinta" tamanho="heroi" rotulo="Resultado dos últimos 12 meses"
       valor={<Money value={r.totais.resultado} escala="hero" className="text-inherit text-[length:inherit] md:text-[length:inherit]" />}
-      legenda={`${monthLabel(meses[0])} a ${monthLabel(fim)}`}>
+      legenda={`${monthLabel(meses[0])} a ${monthLabel(fim)}${porque}`}>
       <div className="mt-2 flex flex-wrap gap-x-6 gap-y-2 text-sm">
         <span>Renda <Money value={r.totais.renda} className="text-inherit" /></span>
         <span>Custos <Money value={r.totais.custos} className="text-inherit" /></span>

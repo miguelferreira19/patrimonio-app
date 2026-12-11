@@ -3,6 +3,7 @@
 // são uma lista com o tipo como etiqueta. /manutencao e /vagas redirecionam para aqui.
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { Badge, Button, Field, Input, Select, buttonClass, cn } from "@/components/ui";
 import { Money } from "@/components/kit/money";
 import { CaseForm } from "./forms";
@@ -24,7 +25,7 @@ const TIPOS: Array<[CaseKind | "", string]> = [
 ];
 const ETIQUETA: Record<CaseKind, string> = { tarefa: "Tarefa", cobranca: "Cobrança", manutencao: "Manutenção", vaga: "Vaga" };
 
-export async function CasesPage({ q }: { q: CaseQuery }) {
+export async function CasesPage({ q, topo }: { q: CaseQuery; topo?: ReactNode }) {
   const [{ raw }, management, { isAdmin }] = await Promise.all([getSnapshotComRaw(), getManagement(), getSession()]);
   const kind = (TIPOS.some(([k]) => k && k === q.tipo) ? q.tipo : null) as CaseKind | null;
   const properties = raw.properties.map((p) => ({ id: p.id, label: nomeDaFracao(p) }));
@@ -43,6 +44,8 @@ export async function CasesPage({ q }: { q: CaseQuery }) {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold tracking-[-0.02em] text-tinta md:text-[30px]">Tarefas</h1>
+      {topo}
+      <h2 className="font-display text-lg font-bold text-tinta">Tarefas registadas</h2>
       <nav className="flex flex-wrap gap-2" aria-label="Tipo de tarefa">
         {TIPOS.map(([k, label]) => (
           <Link
@@ -62,7 +65,7 @@ export async function CasesPage({ q }: { q: CaseQuery }) {
       {isAdmin && <CaseForm kind={kind ?? "tarefa"} properties={properties} contracts={contracts} />}
 
       {cases.length === 0 ? (
-        <p className="vazio">Nada em aberto.</p>
+        <p className="vazio">Nenhuma tarefa registada em aberto.</p>
       ) : (
         <ul className="divide-y divide-regua overflow-hidden rounded-2xl border border-regua bg-carta">
           {cases.map((c) => (

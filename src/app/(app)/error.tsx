@@ -27,7 +27,7 @@ export default function Erro({
 
   return (
     <div className="mx-auto max-w-xl py-16">
-      <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-perda">
+      <p className="text-xs font-medium uppercase tracking-[0.06em] text-perda">
         Não foi possível ler os dados
       </p>
       <h1 className="mt-2 font-serif text-3xl text-tinta">Esta página não carregou.</h1>

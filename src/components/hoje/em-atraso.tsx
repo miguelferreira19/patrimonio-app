@@ -88,9 +88,9 @@ export function EmAtraso({
       <div className="min-w-0 flex-1 p-5 md:px-7 md:py-6">
         <div className={`hidden items-end gap-x-3.5 border-b border-regua pb-2.5 md:grid ${GRELHA}`}>
           <span />
-          <span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-tinta-3">Inquilino</span>
+          <span className="text-xs font-semibold uppercase tracking-[0.05em] text-tinta-3">Inquilino</span>
           <MesesCabecalho meses={meses} tamanho="md" />
-          <span className="text-right text-[11px] font-semibold uppercase tracking-[0.05em] text-tinta-3">Dívida</span>
+          <span className="text-right text-xs font-semibold uppercase tracking-[0.05em] text-tinta-3">Dívida</span>
         </div>
 
         <ul className="stagger divide-y divide-regua">
@@ -128,11 +128,11 @@ export function EmAtraso({
         <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
           <MesesLegenda itens={["pago", "falta", "parcial", "fora"]} />
           <Link href="/rendas#em-atraso" className="text-sm font-medium text-acao hover:underline lg:hidden">
-            Abrir cobranças
+            Abrir Rendas
           </Link>
           {resto > 0 && (
             <Link href="/rendas#em-atraso" className="text-sm font-medium text-acao hover:underline">
-              Mais {resto} em Cobranças
+              Mais {resto} em Rendas
             </Link>
           )}
         </div>

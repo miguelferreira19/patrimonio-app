@@ -1,6 +1,6 @@
 import { nomeProprio } from "@/lib/format";
 import { passoDaEscada } from "@/lib/minutas-cobranca";
-import { aimiPorSenhorio, prazosDoAno, proximosPrazos, type PrazoDoAno } from "@/lib/portfolio/agenda";
+import { aimiPorSenhorio, prazosDoAno, proximosPrazos, somarDias, type PrazoDoAno } from "@/lib/portfolio/agenda";
 import { cartasDoCiclo } from "@/lib/portfolio/cartas-diario";
 import { promessasPorCumprir, type EventoDoDiario } from "@/lib/portfolio/diario";
 import { chaveDoInquilino, devedores } from "@/lib/portfolio/inquilinos";
@@ -38,8 +38,10 @@ export function prazosDoInicio(snap: Snapshot, raw: RawData): PrazoDoAno[] {
   })), snap.hoje, 3);
 }
 
+/** `todas`: a lista inteira para /tarefas. Sem isso, o resumo do Início: até seis linhas e
+ *  só prazos dos próximos 30 dias (um IMI de maio não é "a fazer" em dezembro). */
 export function tarefasDoInicio(
-  snap: Snapshot, diario: EventoDoDiario[], prazos: PrazoDoAno[], isAdmin: boolean,
+  snap: Snapshot, diario: EventoDoDiario[], prazos: PrazoDoAno[], isAdmin: boolean, todas = false,
 ): TarefaDoInicio[] {
   const contratos = new Map(snap.correntes.flatMap((a) => a.activeContract ? [[a.activeContract.id, a.activeContract] as const] : []));
   const promessas = promessasPorCumprir(diario, snap.hoje)
@@ -48,7 +50,8 @@ export function tarefasDoInicio(
       return c ? [{ id: `promessa:${e.id}`, titulo: `Promessa por cumprir: ${nomeProprio(c.tenant_name)}`,
         href: ficha(chaveDoInquilino(c)), dia: e.prometidoPara!, valor: e.valor }] : [];
     });
-  const calendario = proximosPrazos(prazos, snap.hoje, 3).map((p) => ({
+  const limite = somarDias(snap.hoje, 30);
+  const calendario = proximosPrazos(prazos, snap.hoje, 3).filter((p) => todas || p.dia <= limite).map((p) => ({
     id: p.id, titulo: p.senhorio ? p.titulo.replace(p.senhorio, nomeProprio(p.senhorio)) : p.titulo,
     href: "/financas?tab=calendario", dia: p.dia, valor: p.valor, estimado: p.estimado,
   }));
@@ -58,6 +61,7 @@ export function tarefasDoInicio(
       valor: i.unidade === "sem_valor" ? null : i.euros, unidade: UNIDADE_LABEL[i.unidade],
       estimado: i.confianca !== "medido" })) : [];
   const cartas = cartasProntas(snap, diario);
+  if (todas) return [...cartas, ...promessas, ...calendario, ...fila];
   const visiveis = cartas.length <= 3 ? cartas : [...cartas.slice(0, 2), {
     id: "mais-cartas", titulo: `Mais ${cartas.length - 2} cartas por enviar`, href: "/cartas", dia: snap.hoje,
   }];

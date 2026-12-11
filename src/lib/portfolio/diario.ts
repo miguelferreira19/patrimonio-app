@@ -1,3 +1,4 @@
+import { monthLabel } from "../format";
 export type TipoDeEvento = "contacto" | "promessa" | "carta" | "nota" | "pagamento" | "recibo";
 
 export type EventoDoDiario = {
@@ -25,6 +26,7 @@ export type FontesDoDiario = {
   recibos: Array<{
     id: string; contract_id: string | null; issue_date: string | null;
     receipt_number: string | null; amount: number; withholding: number; cancelled?: boolean;
+    ref_month?: string | null;
   }>;
 };
 
@@ -59,7 +61,10 @@ export function diarioDoInquilino(contratoIds: string[], fontes: FontesDoDiario)
     if (r.cancelled || !r.contract_id || !ids.has(r.contract_id) || !r.issue_date) continue;
     diario.push({
       id: r.id, contratoId: r.contract_id, dia: r.issue_date, tipo: "recibo",
-      texto: r.receipt_number ? `Recibo ${r.receipt_number}` : "Recibo emitido",
+      // O mês que o recibo paga, não o número: "28 ago · Recibo 35519/229" lia-se como
+      // "pagou em agosto" quando pagava fevereiro.
+      texto: r.ref_month ? `Pagou a renda de ${monthLabel(r.ref_month)}`
+        : r.receipt_number ? `Recibo ${r.receipt_number}` : "Recibo emitido",
       autor: "Portal das Finanças", valor: r.amount - r.withholding,
     });
   }

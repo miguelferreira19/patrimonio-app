@@ -36,7 +36,7 @@ export default async function Extrato({ searchParams }: { searchParams: Promise<
 
   return (
     <div className="space-y-6">
-      <Link href="/rendas" className={buttonClass({ variant: "ghost" })}>Voltar a Cobranças</Link>
+      <Link href="/rendas" className={buttonClass({ variant: "ghost" })}>Voltar a Rendas</Link>
       <Lede title="Extrato mês a mês">
         Cada linha é um contrato num mês. Abre um mês para ver os recibos e registar um pagamento recebido sem recibo.
       </Lede>

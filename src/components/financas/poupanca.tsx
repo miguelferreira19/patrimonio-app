@@ -12,11 +12,17 @@ export default async function Poupanca() {
     .map((l) => l.contratoId)).size;
   const linhas = d.linhas.filter((l) => l.falta !== "registar o prazo do contrato" &&
     l.falta !== "prazo inferior a 5 anos" && (l.eurosPorAno > 0 || l.falta === null));
+  // Englobar só poupa quando é o regime mais barato; quando a taxa autónoma ganha, a
+  // diferença é o que custaria englobar, não uma poupança.
+  const englobar = d.porSenhorio.filter(({ fy }) => fy.bestRegime !== "autonoma")
+    .reduce((soma, { fy }) => soma + Math.max(0, fy.autonomousTax - fy.englobedTax), 0);
   return <div className="space-y-6">
     <Lede title="Poupança" />
     <div className="grid gap-3 sm:grid-cols-2">
-      <Bloco tom="tinta" rotulo="Pode poupar por ano"
-        valor={<Money value={d.resumo.realizavel} escala="xl" className="text-inherit" />} />
+      <Bloco tom="tinta" rotulo={`Pode poupar por ano (IRS ${d.ano})`}
+        valor={<Money value={d.resumo.realizavel + englobar} escala="xl" className="text-inherit" />}
+        legenda={englobar <= 0 ? undefined : englobar === d.resumo.realizavel + englobar ? "optando pelo englobamento no IRS"
+          : <>inclui <Money value={englobar} className="text-inherit" /> de englobamento</>} />
       <Bloco tom="neutro" rotulo="Por confirmar"
         valor={<Money value={d.resumo.porConfirmar} escala="xl" />}
         legenda="depende do prazo do contrato" />
@@ -40,11 +46,16 @@ export default async function Poupanca() {
           valor={<Money value={l.valorAnterior} />} etiqueta="Valor do ano anterior" /></li>)}</ul> :
         <EmptyState>Sem despesas por lançar identificadas.</EmptyState>}
     </Seccao>
-    <Seccao titulo="Englobamento ou taxa autónoma" valor={<Badge tone="futuro">estimado</Badge>}>
-      {d.porSenhorio.length ? <ul className="divide-y divide-regua">{d.porSenhorio.map(({ landlord, fy }) =>
-        <li key={landlord.id}><Linha href={`/financas?tab=impostos&ano=${d.ano}&senhorio=${landlord.id}`}
-          titulo={nomeProprio(landlord.name)} sub={fy.bestRegime === "autonoma" ? "Taxa autónoma" : "Englobamento"}
-          valor={<Money value={Math.abs(fy.autonomousTax - fy.englobedTax)} />} etiqueta="Diferença de imposto" /></li>)}</ul> :
+    <Seccao titulo={`Englobamento ou taxa autónoma · ${d.ano}`} valor={<Badge tone="futuro">estimado</Badge>}>
+      {d.porSenhorio.length ? <ul className="divide-y divide-regua">{d.porSenhorio.map(({ landlord, fy }) => {
+        const diferenca = Math.abs(fy.autonomousTax - fy.englobedTax);
+        return <li key={landlord.id}><Linha href={`/financas?tab=impostos&ano=${d.ano}&senhorio=${landlord.id}`}
+          titulo={nomeProprio(landlord.name)}
+          sub={diferenca < 1 ? "O imposto é igual nos dois regimes"
+            : fy.bestRegime === "autonoma" ? "Fica melhor na taxa autónoma" : "Fica melhor a englobar"}
+          valor={diferenca < 1 ? undefined : <Money value={diferenca} />}
+          etiqueta={diferenca < 1 ? undefined : fy.bestRegime === "autonoma" ? "a mais se englobar" : "poupa a englobar"} /></li>;
+      })}</ul> :
         <EmptyState>Sem senhorios registados.</EmptyState>}
     </Seccao>
   </div>;
