@@ -1,9 +1,7 @@
 import { Download } from "lucide-react";
 import { carregarAno } from "@/lib/portfolio/ano";
-import { getSession } from "@/lib/data";
 import { nomeProprio } from "@/lib/format";
 import { nomeDaFracao } from "@/lib/portfolio/predios";
-import { ExpensesClient } from "@/components/ano/despesas-client";
 import { Lede, Pilulas } from "@/components/kit";
 import { buttonClass, EmptyState } from "@/components/ui";
 import Resumo from "./resumo";
@@ -13,7 +11,7 @@ import Anexo from "./anexo";
 export default async function AnoPage({ params, searchParams }: {
   params: Promise<{ ano: string }>; searchParams: Promise<{ senhorio?: string }>;
 }) {
-  const [{ ano: pedido }, sp, { isAdmin }] = await Promise.all([params, searchParams, getSession()]);
+  const [{ ano: pedido }, sp] = await Promise.all([params, searchParams]);
   const dados = await carregarAno(parseInt(pedido, 10));
   if (!dados.senhorios.length) return <EmptyState>Ainda não há senhorios registados.</EmptyState>;
   const escolhido = dados.porSenhorio.find((s) => s.landlord.id === sp.senhorio) ?? dados.porSenhorio[0];
@@ -35,9 +33,5 @@ export default async function AnoPage({ params, searchParams }: {
     </div>
     <Decisoes escolhido={escolhido} nomes={nomes} />
     <Anexo escolhido={escolhido} nomes={nomes} />
-    <details id="despesas"><summary className="flex min-h-11 cursor-pointer items-center text-lg font-semibold">Despesas</summary>
-      <ExpensesClient expenses={dados.despesas} properties={dados.propriedades.map((p) => ({ id: p.id, name: nomeDaFracao(p) }))}
-        landlords={dados.senhorios.map((s) => ({ ...s, name: nomeProprio(s.name) }))} isAdmin={isAdmin} currentYear={dados.ano} />
-    </details>
   </div>;
 }

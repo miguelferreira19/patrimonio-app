@@ -12,3 +12,4 @@ export { Tira } from "./tira";
 export { Pilulas } from "./pilulas";
 export { Linha } from "./linha";
 export { Barra } from "./barra";
+export { MesesEmFalta } from "./meses";

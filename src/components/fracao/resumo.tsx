@@ -13,9 +13,9 @@ function Facto({ rotulo, children }: { rotulo: string; children: React.ReactNode
   return <div><dt className="text-xs text-tinta-3">{rotulo}</dt><dd className="mt-0.5 font-medium text-tinta">{children}</dd></div>;
 }
 
-function PagamentosRecentes({ dados: d, voltar }: { dados: DadosFracao; voltar: string }) {
+function PagamentosRecentes({ dados: d }: { dados: DadosFracao }) {
   return <Card title="Pagamentos" actions={d.historiaAtiva && <Link
-    href={tabDaFracao(d.property.id, "pagamentos", voltar)} className="inline-flex min-h-11 items-center text-sm font-semibold">Histórico completo</Link>}>
+    href={tabDaFracao(d.property.id, "pagamentos")} className="inline-flex min-h-11 items-center text-sm font-semibold">Histórico completo</Link>}>
     {d.ultimosAnos.length === 0 ? <div className="vazio text-sm text-tinta-2">{d.active ? "Ainda sem pagamentos registados." : "Sem contrato ativo."}</div>
       : <div className="space-y-4">{d.ultimosAnos.map((y) => <LinhaDoTempo key={y.year} ano={y.year} meses={y.months}
         total={y.totalReceived} contractId={d.historiaAtiva!.contract.id} />)}</div>}
@@ -82,20 +82,20 @@ function Mercado({ dados: d }: { dados: DadosFracao }) {
   </Card>;
 }
 
-function DocumentosRecentes({ dados: d, voltar }: { dados: DadosFracao; voltar: string }) {
-  return <Card title="Documentos" actions={<Link href={tabDaFracao(d.property.id, "documentos", voltar)}
+function DocumentosRecentes({ dados: d }: { dados: DadosFracao }) {
+  return <Card title="Documentos" actions={<Link href={tabDaFracao(d.property.id, "documentos")}
     className="inline-flex min-h-11 items-center text-sm font-semibold">Todos</Link>}>
     {d.docsDaFracao.length === 0 ? <div className="vazio text-sm text-tinta-2">Nada arquivado.</div>
       : <ListaDocumentos docs={d.docsDaFracao.slice(0, 3)} isAdmin={false} />}
   </Card>;
 }
 
-export function ResumoFracao({ dados, voltar }: { dados: DadosFracao; voltar: string }) {
+export function ResumoFracao({ dados }: { dados: DadosFracao }) {
   return <div className="space-y-5">
-    <PagamentosRecentes dados={dados} voltar={voltar} />
+    <PagamentosRecentes dados={dados} />
     <ContratoAtual dados={dados} />
     <ProximoPasso dados={dados} />
     <Mercado dados={dados} />
-    <DocumentosRecentes dados={dados} voltar={voltar} />
+    <DocumentosRecentes dados={dados} />
   </div>;
 }

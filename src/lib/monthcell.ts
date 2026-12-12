@@ -11,7 +11,7 @@
 //
 // Módulo PURO: sem I/O, sem React. Testável no `*.check.ts`.
 
-import { EPSILON_EUR, isMonthSettled } from "./arrears";
+import { EPSILON_EUR, isMonthSettled, lastDueMonthKey } from "./arrears";
 import { fmtEur, monthLabel } from "./format";
 
 export type MonthCellStatus =
@@ -59,7 +59,13 @@ export const ESTADO_MES_LABEL: Record<EstadoMes, string> = {
   fora: "Sem contrato",
 };
 
-/** `vencido`: o mês já terminou (o corrente é sempre "por receber"). `conhecido`: há
+/** O mês já está vencido (pode estar em atraso) à data `hoje` ("YYYY-MM-DD")? Regra do dia 8:
+ *  nos dias 1 a 7 o mês anterior ainda é "por receber". */
+export function mesVencido(mes: string, hoje: string): boolean {
+  return mes <= lastDueMonthKey(new Date(`${hoje.slice(0, 10)}T12:00:00`));
+}
+
+/** `vencido`: o mês já passou o prazo (ver `mesVencido`; o corrente é sempre "por receber"). `conhecido`: há
  *  recibos da fonte para este mês; sem eles (fonte parada, por importar) não se sabe. */
 export function estadoDoMes({
   paid,

@@ -52,7 +52,7 @@ export async function savePayment(input: {
   correction_reason?: string;
 }): Promise<ActionResult> {
   try {
-    const { supabase } = await requireGestor();
+    const { supabase } = await requireAdmin();
     exigir(
       uuid(input.contract_id) && uuid(input.request_id),
       "Contrato ou identificação da operação inválidos.",
@@ -130,167 +130,6 @@ export async function confirmPeriod(input: {
     if (error) throw new Error(error.message);
     refresh();
     return { ok: true };
-  } catch (e) {
-    return fail(e);
-  }
-}
-export async function saveManagementCase(
-  input: Partial<ManagementCase> & { request_id: string; title: string; kind: ManagementCase["kind"] },
-): Promise<ActionResult> {
-  try {
-    const { supabase, user } = await requireGestor();
-    exigir(uuid(input.request_id) && (!input.id || uuid(input.id)), "Identificação da ocorrência inválida.");
-    exigir(["cobranca", "tarefa", "manutencao", "vaga"].includes(input.kind), "Tipo de ocorrência inválido.");
-    exigir(
-      input.title.trim().length > 0 && input.title.length <= 200,
-      "Indica um título até 200 caracteres.",
-    );
-    exigir(
-      !["manutencao", "vaga"].includes(input.kind) || input.property_id,
-      "Escolhe o imóvel desta ocorrência.",
-    );
-    exigir(
-      ["aberto", "em_curso", "adiado", "concluido"].includes(input.status ?? "aberto"),
-      "Estado inválido.",
-    );
-    exigir(
-      ["baixa", "normal", "alta", "urgente"].includes(input.priority ?? "normal"),
-      "Prioridade inválida.",
-    );
-    for (const field of ["due_date", "available_from", "vacancy_start", "vacancy_end"] as const)
-      exigir(!input[field] || eData(input[field]), "Há uma data inválida.");
-    for (const value of [input.budget, input.approved_budget, input.target_rent])
-      exigir(
-        value == null || (eNumero(value) && value >= 0 && value < 1e12),
-        "Os montantes devem ser positivos ou zero.",
-      );
-    exigir(
-      !input.vacancy_start || !input.vacancy_end || input.vacancy_end >= input.vacancy_start,
-      "O fim da vaga é anterior ao início.",
-    );
-    if (input.listing_url) {
-      const url = new URL(input.listing_url);
-      exigir(["http:", "https:"].includes(url.protocol), "O anúncio deve ser uma ligação http ou https.");
-    }
-    if (input.property_id) exigir(uuid(input.property_id), "Imóvel inválido.");
-    if (input.contract_id) exigir(uuid(input.contract_id), "Contrato inválido.");
-    const paths = input.document_paths ?? [];
-    if (paths.length) {
-      exigir(input.property_id, "Escolhe o imóvel dos documentos.");
-      await checkDocuments(supabase, input.property_id, paths);
-    }
-    const row = {
-      kind: input.kind,
-      property_id: input.property_id || null,
-      contract_id: input.contract_id || null,
-      title: input.title.trim(),
-      description: input.description || null,
-      status: input.status ?? "aberto",
-      responsible: input.responsible || null,
-      due_date: input.due_date || null,
-      next_step: input.next_step || null,
-      priority: input.priority ?? "normal",
-      supplier: input.supplier || null,
-      budget: input.budget ?? null,
-      approved_budget: input.approved_budget ?? null,
-      availability_state: input.availability_state || null,
-      available_from: input.available_from || null,
-      vacancy_start: input.vacancy_start || null,
-      vacancy_end: input.vacancy_end || null,
-      target_rent: input.target_rent ?? null,
-      preparation: input.preparation || null,
-      listing_url: input.listing_url || null,
-      document_paths: paths,
-    };
-    let result;
-    if (input.id)
-      result = await supabase
-        .from("management_cases")
-        .update(row)
-        .eq("id", input.id)
-        .eq("updated_at", input.updated_at)
-        .select("id")
-        .single();
-    else
-      result = await supabase
-        .from("management_cases")
-        .upsert(
-          { ...row, request_id: input.request_id, created_by: user.id },
-          { onConflict: "request_id", ignoreDuplicates: true },
-        )
-        .select("id");
-    if (result.error)
-      throw new Error(
-        result.error.code === "PGRST116"
-          ? "A ocorrência foi alterada entretanto. Atualiza a página antes de voltar a guardar."
-          : result.error.message,
-      );
-    const data = result.data;
-    let id = Array.isArray(data) ? data[0]?.id : data?.id;
-    if (!id && !input.id) {
-      const existing = await supabase
-        .from("management_cases")
-        .select("id")
-        .eq("request_id", input.request_id)
-        .single();
-      if (existing.error) throw new Error(existing.error.message);
-      id = existing.data.id;
-    }
-    refresh();
-    return { ok: true, id: id || input.id };
-  } catch (e) {
-    return fail(e);
-  }
-}
-export async function saveManagementEvent(input: {
-  case_id: string;
-  kind: string;
-  occurred_on: string;
-  note: string;
-  next_step?: string;
-  due_date?: string;
-  request_id: string;
-}): Promise<ActionResult> {
-  try {
-    const { supabase } = await requireGestor();
-    exigir(uuid(input.case_id) && uuid(input.request_id), "Ocorrência inválida.");
-    exigir(["nota", "contacto", "acordo", "visita"].includes(input.kind), "Tipo de diligência inválido.");
-    exigir(eData(input.occurred_on) && (!input.due_date || eData(input.due_date)), "Há uma data inválida.");
-    exigir(input.note.trim().length > 0 && input.note.length <= 5000, "Indica o contacto, acordo ou nota.");
-    const { data, error } = await supabase.rpc("gestao_save_event", { p_input: input });
-    if (error) throw new Error(error.message);
-    refresh();
-    return { ok: true, id: data as string };
-  } catch (e) {
-    return fail(e);
-  }
-}
-export async function saveCaseExpense(input: {
-  case_id: string;
-  amount: number;
-  expense_date: string;
-  category: string;
-  description: string;
-  landlord_id?: string;
-  request_id: string;
-}): Promise<ActionResult> {
-  try {
-    const { supabase } = await requireAdmin();
-    exigir(uuid(input.case_id) && uuid(input.request_id), "Ocorrência inválida.");
-    exigir(
-      eNumero(input.amount) && input.amount > 0 && eData(input.expense_date),
-      "Indica um custo positivo e a data real.",
-    );
-    exigir(
-      ["imi", "condominio", "conservacao", "seguro", "obras", "financiamento", "outras"].includes(
-        input.category,
-      ),
-      "Categoria inválida.",
-    );
-    const { data, error } = await supabase.rpc("gestao_case_expense", { p_input: input });
-    if (error) throw new Error(error.message);
-    refresh();
-    return { ok: true, id: data as string };
   } catch (e) {
     return fail(e);
   }
@@ -464,27 +303,6 @@ export async function saveQuotaEvidence(input: {
       p_remainder: input.remainder_kind,
       p_confirmed: input.confirmed_landlords,
     });
-    if (error) throw new Error(error.message);
-    refresh();
-    return { ok: true };
-  } catch (e) {
-    return fail(e);
-  }
-}
-export async function associateExpense(expenseId: string, caseId: string | null): Promise<ActionResult> {
-  try {
-    const { supabase } = await requireAdmin();
-    exigir(uuid(expenseId) && (!caseId || uuid(caseId)), "Despesa ou intervenção inválida.");
-    const eq = await supabase.from("expenses").select("property_id").eq("id", expenseId).single();
-    exigir(!eq.error && eq.data, "Despesa inexistente.");
-    if (caseId) {
-      const cq = await supabase.from("management_cases").select("property_id,kind").eq("id", caseId).single();
-      exigir(
-        !cq.error && cq.data?.kind === "manutencao" && cq.data.property_id === eq.data.property_id,
-        "A intervenção deve pertencer ao mesmo imóvel.",
-      );
-    }
-    const { error } = await supabase.from("expenses").update({ case_id: caseId }).eq("id", expenseId);
     if (error) throw new Error(error.message);
     refresh();
     return { ok: true };

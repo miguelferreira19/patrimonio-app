@@ -7,6 +7,9 @@ import {
   ANOS_ATE_OPOSICAO, MINUTAS, MINUTA_RENDA, MINUTA_TIPOS, enquadrarMinutas,
   isMinutaTipo, minutaAtualizacaoRenda, type FactosDaFracao, type MinutaDados,
 } from "./minutas";
+import { efeitosDaRenda } from "./minutas-contrato";
+import { paragrafosDaFolha } from "./minutas-docx";
+import { montarFolha, textoDaFolha } from "./minutas-folha";
 
 const BASE: FactosDaFracao = {
   hoje: "2026-07-30",
@@ -61,22 +64,25 @@ function disponiveis(f: Partial<FactosDaFracao>): string[] {
   );
 }
 
-// C) Interpelação por rendas em atraso: só a quem deve. Mandá-la a quem está em dia é um
-//    erro que fica por escrito.
+// C) Cartas de cobrança: só os meses em atraso mandam. 1 a 2 meses, lembrete; 3 ou mais,
+//    interpelação, e só então a resolução aparece como opção. Mandar uma carta destas a quem
+//    está em dia é um erro que fica por escrito.
 {
-  assert.equal(bloqueio({ mesesEmAtraso: 0 }, "interpelacao") !== null, true);
-  assert.notEqual(bloqueio({ mesesEmAtraso: 1 }, "interpelacao"), null);
-  assert.equal(bloqueio({ mesesEmAtraso: 2 }, "interpelacao"), null);
-  assert.equal(bloqueio({ mesesEmAtraso: 1 }, "lembrete"), null);
-  assert.equal(bloqueio({ mesesEmAtraso: 2 }, "acordo"), null);
-  const cartas = [{ tipo: "lembrete" as const, dia: "2026-07-15" }];
-  assert.equal(bloqueio({ mesesEmAtraso: 1, cartas }, "interpelacao"), null);
-  assert.notEqual(bloqueio({ mesesEmAtraso: 1, cartas }, "lembrete"), null);
-  assert.notEqual(bloqueio({ mesesEmAtraso: 3 }, "resolucao"), null);
-  assert.equal(bloqueio({ mesesEmAtraso: 3,
-    cartas: [{ tipo: "interpelacao", dia: "2026-07-21" }] }, "resolucao"), null);
-  assert.notEqual(bloqueio({ mesesEmAtraso: 3,
-    cartas: [{ tipo: "interpelacao", dia: "2026-07-22" }] }, "resolucao"), null);
+  for (const chave of ["lembrete", "interpelacao", "resolucao", "acordo"]) {
+    assert.notEqual(bloqueio({ mesesEmAtraso: 0 }, chave), null, `${chave} sem atraso`);
+  }
+  for (const mesesEmAtraso of [1, 2]) {
+    assert.equal(bloqueio({ mesesEmAtraso }, "lembrete"), null);
+    assert.notEqual(bloqueio({ mesesEmAtraso }, "interpelacao"), null);
+    assert.notEqual(bloqueio({ mesesEmAtraso }, "resolucao"), null, "sem resolução com menos de três meses");
+    assert.equal(bloqueio({ mesesEmAtraso }, "acordo"), null);
+  }
+  for (const mesesEmAtraso of [3, 5]) {
+    assert.notEqual(bloqueio({ mesesEmAtraso }, "lembrete"), null);
+    assert.equal(bloqueio({ mesesEmAtraso }, "interpelacao"), null);
+    assert.equal(bloqueio({ mesesEmAtraso }, "resolucao"), null);
+    assert.equal(bloqueio({ mesesEmAtraso }, "acordo"), null);
+  }
 }
 
 // D) Oposição à renovação: artigo 1097.º n.º 3, três anos de contrato. A fronteira é o
@@ -126,26 +132,108 @@ const DADOS: MinutaDados = {
   contratoNo: null, inicio: null, renda: 500, hoje: "2026-11-13",
 };
 
-// H) Todos os tipos continuam editáveis com dados mínimos e completos.
+// H) As seis minutas, em registo de escritório, com dados mínimos e completos.
 {
   const completos: MinutaDados = {
     ...DADOS, senhorioNif: "100000000", inquilinoNif: "200000000", contratoNo: "ENSAIO-1",
     inicio: "2020-02-01", fimContrato: "2027-02-01", antecedenciaDias: 120,
-    divida: { meses: [{ mes: "2026-09-01", valor: 500 }], total: 500 },
+    divida: { meses: [{ mes: "2026-09-01", valor: 500 }, { mes: "2026-10-01", valor: 500 }], total: 1000 },
   };
+  const renda = { ano: 2027, coeficiente: 1.02, novaRenda: 510, desde: "2027-02-01" };
+  const seis = (d: MinutaDados) => ({
+    lembrete: MINUTAS.lembrete.construir(d), interpelacao: MINUTAS.interpelacao.construir(d),
+    resolucao: MINUTAS.resolucao.construir(d), acordo: MINUTAS.acordo.construir(d),
+    oposicao: MINUTAS.oposicao.construir(d), renda: minutaAtualizacaoRenda(d, renda),
+  });
+  const PROIBIDO = /!|—|–|esperamos|gostaríamos|hesite|undefined|NaN|\bnull\b| {2}|\p{Extended_Pictographic}/u;
+  const LEI = /art(?:igo|s?\.)[^\n]*\d+\.º/;
   for (const d of [DADOS, completos]) {
-    const cartas = MINUTA_TIPOS.map((tipo) => MINUTAS[tipo].construir(d));
-    cartas.push(minutaAtualizacaoRenda(d,
-      { ano: 2027, coeficiente: 1.02, novaRenda: 510, desde: "2027-02-01" }));
-    for (const m of cartas) {
-      const texto = [m.assunto, ...m.paragrafos, ...m.assinaturas, m.nota].join("\n");
-      assert.doesNotMatch(texto, /—|undefined|NaN|null| {2}/, m.assunto);
-      assert.ok(m.paragrafos.every((p) => !p.includes("Rever com advogado antes de enviar.")));
+    for (const [nome, m] of Object.entries(seis(d))) {
+      const folha = montarFolha(m, d);
+      const texto = textoDaFolha(folha);
+      assert.doesNotMatch(texto, PROIBIDO, nome);
+      assert.doesNotMatch(m.paragrafos.join("\n"), /^\s*(?:[-•*]|\d+[.)]\s)/m, `${nome}: sem marcadores`);
+      assert.match(m.paragrafos.join("\n"), LEI, `${nome}: cita a lei`);
+      assert.ok(m.nota.length > 0 && m.assinaturas.length > 0, nome);
+      assert.ok(m.paragrafos.every((p) => p.length > 0 && !p.includes("Rever com advogado")), nome);
     }
-    const renda = minutaAtualizacaoRenda(d,
-      { ano: 2027, coeficiente: 1.02, novaRenda: 510, desde: "2027-02-01" });
-    assert.match(renda.paragrafos.join("\n"), /1 de fevereiro de 2027/);
   }
+  const cartas = seis(completos);
+  // Estrutura da carta: mencao, remetente, destinatário, local e data, assunto, referência,
+  // saudação, fecho e assinatura.
+  for (const nome of ["lembrete", "interpelacao", "resolucao", "oposicao", "renda"] as const) {
+    const f = montarFolha(cartas[nome], completos);
+    assert.equal(f.mencao, "Carta registada com aviso de receção", nome);
+    assert.deepEqual(f.remetente, ["Senhorio de ensaio, NIF 100000000", `Morada: ${"_".repeat(24)}`]);
+    assert.deepEqual(f.destinatario, ["Arrendatário de ensaio", "Rua de Ensaio, 1", "NIF 200000000"]);
+    assert.equal(f.localData, `${"_".repeat(24)}, 13 de novembro de 2026`);
+    assert.ok(f.assunto && f.assunto.length < 80, `${nome}: assunto curto`);
+    assert.match(f.referencia ?? "", /^Contrato de arrendamento n\.º ENSAIO-1 \(Portal das Finanças\), relativo à fração sita em Rua de Ensaio, 1\.$/);
+    assert.equal(f.abertura, "Exmo.(a) Senhor(a) Arrendatário de ensaio,");
+    assert.equal(f.fecho, "Com os melhores cumprimentos,");
+    assert.deepEqual(f.assinaturas, [{ legenda: "O Senhorio", nomes: ["Senhorio de ensaio"] }]);
+  }
+  const t = (m: { paragrafos: string[] }) => m.paragrafos.join("\n");
+  // As cartas falam com o próprio arrendatário: V. Ex.ª, nunca "o arrendatário".
+  for (const nome of ["lembrete", "interpelacao", "resolucao", "oposicao", "renda"] as const) {
+    assert.doesNotMatch(cartas[nome].paragrafos.join("\n"), /arrendatário/, nome);
+  }
+  assert.match(t(cartas.interpelacao), /vimos interpelar V\. Ex\.ª|venho interpelar V\. Ex\.ª/);
+  assert.match(t(cartas.interpelacao), /Fica V\. Ex\.ª interpelado\(a\) para pagar/);
+  assert.match(t(cartas.interpelacao), /o senhorio exigirá/);
+  const pl = { ...completos, senhorios: [{ nome: "Ana", nif: null }, { nome: "Rui", nif: null }] };
+  assert.match(t(MINUTAS.interpelacao.construir(pl)), /os senhorios exigirão[^\n]*e poderão resolver/);
+  assert.match(t(MINUTAS.resolucao.construir(pl)), /os senhorios recorrerão/);
+  const plural = montarFolha(cartas.lembrete, { ...completos, senhorios: [
+    { nome: "Ana", nif: "1" }, { nome: "Rui", nif: null }] });
+  assert.deepEqual(plural.assinaturas, [{ legenda: "Os Senhorios", nomes: ["Ana", "Rui"] }]);
+  assert.equal(plural.remetente[1], `Rui, NIF ${"_".repeat(24)}`);
+  // O acordo é um texto a duas vozes: sem saudação, sem fecho, sem destinatário.
+  const acordo = montarFolha(cartas.acordo, completos);
+  assert.equal(acordo.abertura, null);
+  assert.equal(acordo.fecho, null);
+  assert.equal(acordo.mencao, null);
+  assert.equal(acordo.titulo, "ACORDO DE PAGAMENTO DE RENDAS EM ATRASO");
+  assert.deepEqual(acordo.assinaturas.map((a) => a.nomes), [["Senhorio de ensaio"], ["Arrendatário de ensaio"]]);
+
+  // Prazos e datas limite exatos (hoje = 13 de novembro de 2026).
+  assert.match(t(cartas.lembrete), /até ao dia 28 de novembro de 2026, ou seja, no prazo de 15 dias/);
+  assert.match(t(cartas.lembrete), /1038\.º, alínea a\)/);
+  assert.match(t(cartas.lembrete), /setembro de 2026 \(500,00.{1,2}€\) e de outubro de 2026 \(500,00.{1,2}€\)/);
+  assert.match(t(cartas.lembrete), /000,00.{1,2}€ \(mil euros\)/);
+  assert.match(t(cartas.interpelacao), /até ao dia 28 de novembro de 2026/);
+  assert.match(t(cartas.interpelacao), /artigo 1041\.º/);
+  assert.match(t(cartas.interpelacao), /20% do valor em dívida, que neste caso é de 200,00/);
+  assert.match(t(cartas.interpelacao), /1083\.º e 1084\.º/);
+  assert.doesNotMatch(t(cartas.interpelacao), /1083\.º, n\.º 3/, "2 meses: ainda sem fundamento de resolução");
+  const tres = { meses: ["2026-08-01", "2026-09-01", "2026-10-01"].map((mes) => ({ mes, valor: 500 })), total: 1500 };
+  assert.match(t(MINUTAS.interpelacao.construir(completos, tres)), /abrange 3 meses\.[^\n]*1083\.º, n\.º 3/);
+  const resolucao = t(cartas.resolucao);
+  for (const artigo of ["1083.º, n.º 3", "1084.º, n.º 1", "artigos 9.º e 10.º da Lei n.º 6/2006"]) {
+    assert.ok(resolucao.includes(artigo), artigo);
+  }
+  assert.match(resolucao, /mora igual ou superior a três meses/);
+  assert.match(resolucao, /1084\.º, n\.º 3[^\n]*sem efeito[^\n]*prazo de um mês/);
+  assert.match(resolucao, /até ao dia 13 de dezembro de 2026, no prazo de 30 dias/);
+  assert.doesNotMatch(resolucao, /20%|indemniza/, "1041.º: sem indemnização quando o contrato é resolvido");
+  const oposicao = t(cartas.oposicao);
+  assert.match(oposicao, /1097\.º/);
+  assert.match(oposicao, /termina no dia 1 de fevereiro de 2027/);
+  assert.match(oposicao, /80 dias de antecedência/);
+  assert.match(oposicao, /1043\.º/);
+  assert.doesNotMatch(oposicao, /\d{2}\/\d{2}\/\d{4}/);
+  assert.match(t(MINUTAS.oposicao.construir(DADOS)), /____ dias de antecedência/);
+  const rendaTxt = t(cartas.renda);
+  assert.match(rendaTxt, /artigo 24\.º da Lei n\.º 6\/2006/);
+  assert.match(rendaTxt, /1,0200/);
+  assert.match(rendaTxt, /510,00/);
+  assert.match(rendaTxt, /a partir do dia 1 de fevereiro de 2027/);
+  assert.match(rendaTxt, /30 dias/);
+  const acordoTxt = t(cartas.acordo);
+  for (const x of ["405.º", "781.º", "Cláusula 1.ª", "setembro de 2026 e outubro de 2026"]) {
+    assert.ok(acordoTxt.includes(x), x);
+  }
+
   for (const tipo of MINUTA_TIPOS) {
     assert.equal(isMinutaTipo(tipo), true);
     assert.ok(MINUTAS[tipo].nota.length > 0);
@@ -155,13 +243,45 @@ const DADOS: MinutaDados = {
   for (const tipo of ["resolucao", "oposicao"] as const) {
     assert.ok(MINUTAS[tipo].nota.includes("Rever com advogado antes de enviar."));
   }
+  for (const tipo of ["lembrete", "interpelacao", "resolucao", "oposicao"] as const) {
+    assert.equal(MINUTAS[tipo].envio, "registada", tipo);
+  }
   assert.equal(MINUTA_RENDA.envio, "registada");
   assert.ok(MINUTA_RENDA.nota.includes("24.º"));
-  const oposicao = MINUTAS.oposicao.construir(completos).paragrafos.join("\n");
-  assert.match(oposicao, /1097.º/);
-  assert.match(oposicao, /120 dias/);
-  assert.match(oposicao, /1 de fevereiro de 2027/);
-  assert.doesNotMatch(oposicao, /\d{2}\/\d{2}\/\d{4}/);
+  assert.match(MINUTAS.oposicao.construir(completos).nota, /120 dias/);
+}
+
+// I) Atualização de renda: nunca com efeitos a menos de 30 dias da carta.
+{
+  assert.equal(efeitosDaRenda("2026-11-13", "2027-02-01"), "2027-02-01");
+  assert.equal(efeitosDaRenda("2026-11-13", "2026-01-01"), "2027-01-01", "30 dias a partir de 13/11 é 13/12: sobe ao dia 1 seguinte");
+  assert.equal(efeitosDaRenda("2026-10-31", "2026-01-01"), "2026-12-01", "30 dias a partir de 31/10 é 30/11: dia 1 seguinte");
+  assert.equal(efeitosDaRenda("2026-11-01", "2026-11-05"), "2026-12-01", "30 dias a partir de 1/11 é 1/12");
+  assert.equal(efeitosDaRenda("2026-11-13", "2026-12-13"), "2026-12-13", "exatamente 30 dias: mantém");
+}
+
+// J) A folha vira parágrafos de .docx pela ordem da carta: remetente, registo, destinatário
+//    recuado, local e data, assunto, referência, saudação, corpo, fecho e assinatura.
+{
+  const d: MinutaDados = { ...DADOS, contratoNo: "ENSAIO-1", divida: { meses: [{ mes: "2026-10-01", valor: 500 }], total: 500 } };
+  const paragrafos = paragrafosDaFolha(montarFolha(MINUTAS.interpelacao.construir(d), d));
+  const textos = paragrafos.map((p) => p.texto);
+  const ordem = [/^Senhorio de ensaio, NIF/, /^Carta registada com aviso de receção$/, /^Arrendatário de ensaio\nRua de Ensaio, 1/,
+    /, 13 de novembro de 2026$/, /^Assunto: /, /^Referência: Contrato de arrendamento n\.º ENSAIO-1/,
+    /^Exmo\.\(a\) Senhor\(a\) Arrendatário de ensaio,$/];
+  ordem.forEach((re, i) => assert.match(textos[i], re, `posição ${i}`));
+  assert.ok(paragrafos[2].recuoEsquerdo && paragrafos[2].recuoEsquerdo > 4000, "destinatário recuado");
+  assert.equal(paragrafos[4].negrito, true);
+  assert.equal(paragrafos[6].alinhamento, "left");
+  assert.equal(paragrafos[7].alinhamento, undefined, "corpo justificado por omissão");
+  assert.equal(textos[textos.length - 2], "Com os melhores cumprimentos,");
+  const ultimo = paragrafos[paragrafos.length - 1];
+  assert.equal(ultimo.texto, "O Senhorio\nSenhorio de ensaio");
+  assert.ok(ultimo.linhaAcima, "linha de assinatura");
+  // Acordo: sem remetente nem fecho; local e data no fim, antes das assinaturas.
+  const ac = paragrafosDaFolha(montarFolha(MINUTAS.acordo.construir(d), d)).map((p) => p.texto);
+  assert.equal(ac[0], "ACORDO DE PAGAMENTO DE RENDAS EM ATRASO");
+  assert.match(ac[ac.length - 3], /, 13 de novembro de 2026$/);
 }
 
 console.log("minutas.check: OK");

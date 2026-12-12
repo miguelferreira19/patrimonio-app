@@ -7,7 +7,6 @@ import {
   PaymentForm,
   VoidPayment,
   ConfirmPeriod,
-  CaseForm,
   ReceiptReconciliation,
 } from "@/components/gestao/forms";
 import { Card, buttonClass } from "@/components/ui";
@@ -103,17 +102,6 @@ export default async function MonthPage({
             receipts={receipts}
           />
           <ConfirmPeriod contractId={id} month={s.month} expected={s.expected} />
-          <CaseForm
-            kind="cobranca"
-            properties={data.raw.properties.map((p) => ({ id: p.id, label: nomeDaFracao(p) }))}
-            contracts={data.raw.contracts.map((c) => ({
-              id: c.id,
-              label: c.tenant_name,
-              propertyId: c.property_id,
-            }))}
-            fixedProperty={property.id}
-            fixedContract={id}
-          />
         </>
       )}
       <Card title="Movimentos e correções">

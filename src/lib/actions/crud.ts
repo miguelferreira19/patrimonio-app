@@ -303,53 +303,6 @@ export async function applyRentUpdate(input: {
   }
 }
 
-export async function saveExpense(input: {
-  id?: string;
-  property_id?: string | null;
-  landlord_id?: string | null;
-  expense_date: string;
-  category: ExpenseCategory;
-  amount: number;
-  description?: string | null;
-}): Promise<ActionResult> {
-  try {
-    const { supabase } = await requireAdmin();
-    validarDespesa(input);
-    const row = {
-      property_id: input.property_id || null,
-      landlord_id: input.landlord_id || null,
-      expense_date: input.expense_date,
-      category: input.category,
-      amount: input.amount,
-      description: input.description || null,
-    };
-    if (input.id) {
-      const { error } = await supabase.from("expenses").update(row).eq("id", input.id);
-      if (error) throw new Error(error.message);
-    } else {
-      const { error } = await supabase.from("expenses").insert(row);
-      if (error) throw new Error(error.message);
-    }
-    refresh();
-    return { ok: true };
-  } catch (e) {
-    return fail(e);
-  }
-}
-
-export async function deleteExpense(id: string): Promise<ActionResult> {
-  try {
-    const { supabase } = await requireAdmin();
-    const { error } = await supabase.from("expenses").delete().eq("id", id);
-    if (error) throw new Error(error.message);
-    refresh();
-    return { ok: true };
-  } catch (e) {
-    return fail(e);
-  }
-}
-
-// ---------- Coeficientes de atualização de rendas ----------
 export async function saveUpdateCoefficient(input: {
   year: number;
   coefficient: number;

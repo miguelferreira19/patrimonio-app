@@ -1,21 +1,17 @@
-import { CasesPage, type CaseQuery } from "@/components/gestao/casos";
 import { AFazer } from "@/components/inicio/a-fazer";
 import { prazosDoInicio, tarefasDoInicio } from "@/components/inicio/tarefas";
+import { Lede } from "@/components/kit";
 import { getSession } from "@/lib/data";
 import { getSnapshotComRaw } from "@/lib/portfolio";
-import { diarioDoInquilino } from "@/lib/portfolio/diario";
-import { carregarFontesDoDiario } from "@/lib/portfolio/diario-load";
 
 export const dynamic = "force-dynamic";
 
-// A mesma fonte do "A fazer" do Início, por inteiro: cartas, promessas, prazos e admin.
-// Os casos registados à mão continuam por baixo.
-export default async function Page({ searchParams }: { searchParams: Promise<CaseQuery> }) {
-  const [{ snap, raw }, { isAdmin, supabase }, q] = await Promise.all([
-    getSnapshotComRaw(), getSession(), searchParams,
-  ]);
-  const ids = snap.correntes.flatMap((a) => a.activeContract ? [a.activeContract.id] : []);
-  const diario = diarioDoInquilino(ids, await carregarFontesDoDiario(supabase, ids));
-  const tarefas = tarefasDoInicio(snap, diario, prazosDoInicio(snap, raw), isAdmin, true);
-  return <CasesPage q={q} topo={<AFazer tarefas={tarefas} hoje={snap.hoje} />} />;
+// A mesma fonte do "A fazer" do Início, por inteiro: cartas sugeridas, prazos e admin.
+export default async function Page() {
+  const [{ snap, raw }, { isAdmin }] = await Promise.all([getSnapshotComRaw(), getSession()]);
+  const tarefas = tarefasDoInicio(snap, prazosDoInicio(snap, raw), isAdmin, true);
+  return <div className="mx-auto w-full min-w-0 max-w-2xl space-y-5 pb-16 tabular-nums md:pb-0">
+    <Lede title="Tarefas" />
+    <AFazer tarefas={tarefas} hoje={snap.hoje} />
+  </div>;
 }

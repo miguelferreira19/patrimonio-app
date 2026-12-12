@@ -105,7 +105,7 @@ function row(rent: number, start: string, payments: ArrearsPaymentInput[]) {
 // continua. Com a fronteira global (setembro, dada pelo António) os inquilinos do avô
 // apareciam com agosto e setembro em atraso. Cada contrato passa a parar na fonte dele.
 {
-  const hoje = new Date(2026, 9, 3); // 3 out: último devido = setembro
+  const hoje = new Date(2026, 9, 13); // 13 out: último devido = setembro
   const recibos = [
     { contract_id: "avo", landlord_id: "AVO", issue_date: "2026-07-02" },
     { contract_id: "pai", landlord_id: "PAI", issue_date: "2026-09-01" },
@@ -142,6 +142,10 @@ function row(rent: number, start: string, payments: ArrearsPaymentInput[]) {
   const hoje = new Date(2026, 9, 13);
   assert.equal(lastDueMonthKey(hoje), "2026-09-01", "o último mês devido é o anterior");
   assert.equal(lastDueMonthKey(new Date(2026, 9, 31)), "2026-09-01", "mesmo no último dia");
+  // Regra do dia 8: até ao dia 7 o mês anterior ainda é "por receber", a partir do 8 é atraso.
+  assert.equal(lastDueMonthKey(new Date(2026, 9, 7)), "2026-08-01", "dia 7: setembro ainda não está em atraso");
+  assert.equal(lastDueMonthKey(new Date(2026, 9, 8)), "2026-09-01", "dia 8: setembro passa a atraso");
+  assert.equal(lastDueMonthKey(new Date(2026, 0, 3)), "2025-11-01", "dia 3 de janeiro: o último devido é novembro");
   const recibos = [
     { contract_id: "pago", landlord_id: "PAI", issue_date: "2026-10-05" },
     { contract_id: "falta", landlord_id: "PAI", issue_date: "2026-09-02" },

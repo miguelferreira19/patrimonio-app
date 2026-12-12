@@ -24,6 +24,10 @@ export interface ResumoPredio {
   correntes: number;
   renda: number;
   divida: number;
+  /** Frações com dívida em atraso. */
+  fracoesEmAtraso: number;
+  /** Frações correntes sem contrato. */
+  vagas: number;
   meses: EstadoMes[];
   estado: EstadoPredio;
   /** Ids dos senhorios titulares de alguma fração (filtro por senhorio). */
@@ -66,6 +70,7 @@ export function resumirPredios(snap: Entrada): ResumoPredio[] {
     meses.push("curso");
 
     const divida = p.fracoes.reduce((s, f) => s + (dividaPorFracao.get(f.property.id) ?? 0), 0);
+    const fracoesEmAtraso = p.fracoes.filter((f) => (dividaPorFracao.get(f.property.id) ?? 0) > 0).length;
     const parado = comContrato.some((f) => {
       const fonte = snap.fonteDoContrato[f.activeContract!.id];
       return !!fonte && parados.has(fonte);
@@ -94,6 +99,8 @@ export function resumirPredios(snap: Entrada): ResumoPredio[] {
       correntes: correntes.length,
       renda: comContrato.reduce((s, f) => s + f.activeContract!.rent, 0),
       divida,
+      fracoesEmAtraso,
+      vagas: correntes.length - comContrato.length,
       meses,
       estado,
       senhorios: Array.from(new Set(p.fracoes.flatMap((f) => f.titulares.map((t) => t.landlord.id)))),

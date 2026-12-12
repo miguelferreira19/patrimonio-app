@@ -48,8 +48,10 @@ const nextConfig: NextConfig = {
       { source: "/fracoes", destination: "/imoveis", permanent: false },
       { source: "/irs", destination: "/impostos", permanent: false },
       { source: "/gestao", destination: "/tarefas", permanent: false },
-      { source: "/manutencao", destination: "/tarefas?tipo=manutencao", permanent: false },
-      { source: "/vagas", destination: "/tarefas?tipo=vaga", permanent: false },
+      // Os casos de gestão deixaram de existir (reestruturação de 12/12/2026): tudo vai para as tarefas.
+      { source: "/gestao/:id", destination: "/tarefas", permanent: false },
+      { source: "/manutencao", destination: "/tarefas", permanent: false },
+      { source: "/vagas", destination: "/tarefas", permanent: false },
       // Separadores da Rentabilidade e corpo dos Impostos (AUDITORIA_CLAREZA.md, ponto 4).
       // Eram rotas a sério, vivas ao mesmo tempo que os separadores que mostram o mesmo
       // ecrã: duas moradas para o mesmo conteúdo. Aqui, e não num `redirect()` de página,

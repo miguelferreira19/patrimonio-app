@@ -12,8 +12,7 @@ let contexto;
 Module._load = function (nome, parent, main) {
   if (nome === "next/link") return ({ children, ...props }) => React.createElement("a", props, children);
   if (nome === "@/lib/data") return { getSession: async () => ({ isAdmin: contexto.admin, isGestor: contexto.gestor, supabase: {} }) };
-  if (nome === "@/lib/portfolio") return { getSnapshotComRaw: async () => contexto };
-  if (nome === "@/lib/portfolio/diario-load") return { carregarFontesDoDiario: async () => contexto.fontes };
+  if (nome === "@/lib/portfolio") return { getSnapshotComRaw: async () => contexto, getSnapshot: async () => contexto.snap };
   if (nome === "@/lib/portfolio/recolha-load") return { carregarCorridasDaRecolha: async () => [] };
   return original.call(this, nome.startsWith("@/") ? path.join(raiz, "src", nome.slice(2)) : nome, parent, main);
 };
@@ -23,7 +22,7 @@ for (const extensao of [".ts", ".tsx"]) require.extensions[extensao] = (modulo, 
   });
   modulo._compile(compilado.outputText, ficheiro);
 };
-const { selecionarRendas, correspondeAoNome } = require("../rendas/filtros.ts");
+const { seccoesDeRendas, correspondeAoNome } = require("../rendas/seccoes.ts");
 const { tarefasDoInicio } = require("./tarefas.ts");
 const { buildSnapshot } = require("../../lib/portfolio/snapshot.ts");
 
@@ -47,19 +46,17 @@ function ensaio(atraso = false, vazio = false) {
     fontes: { eventos: [], movimentos: [], recibos: [] } };
 }
 
-function verificarFiltros() {
+function verificarSeccoes() {
   const linhas = [
-    { chave: "a", nome: "João Silva", estado: "em_atraso", aVigiar: [] },
-    { chave: "b", nome: "Maria", estado: "por_receber", aVigiar: ["paga tarde"] },
-    { chave: "c", nome: "Ana", estado: "paga", aVigiar: [] },
+    { chave: "a", nome: "João Silva", estado: "em_atraso" },
+    { chave: "b", nome: "Maria", estado: "por_receber" },
+    { chave: "c", nome: "Ana", estado: "paga" },
+    { chave: "d", nome: "Zé", estado: "sem_informacao" },
   ];
-  assert.equal(selecionarRendas(linhas).ativo, "em_atraso");
-  assert.equal(selecionarRendas(linhas.slice(1)).ativo, "por_receber");
-  assert.equal(selecionarRendas([], "invalido").ativo, "por_receber");
-  assert.deepEqual(selecionarRendas(linhas, "a_vigiar").linhas.map((l) => l.chave), ["b"]);
-  assert.deepEqual(selecionarRendas(linhas, "paga", true).linhas, linhas);
-  assert.equal(selecionarRendas(linhas, "sem_informacao").pilulas.find((p) => p.id === "sem_informacao").n, 0);
-  assert.ok(!selecionarRendas(linhas).pilulas.some((p) => p.id === "sem_informacao"));
+  const seccoes = seccoesDeRendas(linhas);
+  assert.deepEqual(seccoes.map((s) => s.titulo), ["Em atraso", "Em dia", "Sem informação"]);
+  assert.deepEqual(seccoes[1].linhas.map((l) => l.chave), ["c", "b"], "Em dia por ordem alfabética (Ana, Maria)");
+  assert.deepEqual(seccoesDeRendas(linhas.slice(0, 1)).map((s) => s.id), ["em-atraso"], "as secções vazias saem");
   assert.ok(correspondeAoNome("João Silva", "  JOAO sil  "));
   assert.ok(!correspondeAoNome("João Silva", "Maria"));
 }
@@ -67,23 +64,17 @@ function verificarFiltros() {
 function verificarTarefas() {
   const { snap } = ensaio(true);
   assert.equal(snap.arrears.rows.find((r) => r.contractId === "c1").debt, 500, "dívida sintética de um mês");
-  const promessa = { id: "p", contratoId: "c1", tipo: "promessa", dia: "2026-11-01", texto: "Pagarei",
-    prometidoPara: "2026-11-10", valor: 500, autor: null };
   const prazos = Array.from({ length: 4 }, (_, i) => ({ id: `prazo${i}`, dia: `2026-11-${20 + i}`,
     titulo: "IMI", valor: 50, estimado: true, feito: false, tipo: "imi", senhorio: null }));
-  const tarefas = tarefasDoInicio(snap, [promessa], prazos, false);
+  const tarefas = tarefasDoInicio(snap, prazos, false);
   assert.match(tarefas[0].titulo, /Enviar lembrete a João Silva/);
-  assert.match(tarefas[1].titulo, /Promessa.*João Silva/);
-  assert.equal(tarefas.length, 5);
-  assert.equal(tarefas[2].estimado, true);
-  const carta = { ...promessa, id: "carta", tipo: "carta", dia: "2026-11-10", texto: "lembrete: Lembrete enviado" };
-  assert.ok(!tarefasDoInicio(snap, [carta], [], false).some((t) => /Enviar/.test(t.titulo)), "aguarda os 15 dias");
-  carta.dia = "2026-10-20";
-  assert.match(tarefasDoInicio(snap, [carta], [], false)[0].titulo, /Enviar interpelação/);
-  assert.equal(tarefasDoInicio(ensaio().snap, [], [], false).length, 0);
-  assert.ok(tarefasDoInicio(ensaio().snap, [], [], true).length > 0, "fila só para admin");
-  assert.match(tarefasDoInicio(ensaio().snap, [], [], true)[0].href, /^https:\/\/.+portaldasfinancas/,
+  assert.equal(tarefas.length, 3, "o Início mostra no máximo 3 linhas");
+  assert.equal(tarefas[1].estimado, true);
+  assert.equal(tarefasDoInicio(ensaio().snap, [], false).length, 0);
+  assert.ok(tarefasDoInicio(ensaio().snap, [], true, true).length > 0, "fila só para admin, na lista inteira");
+  assert.match(tarefasDoInicio(ensaio().snap, [], true, true)[0].href, /^https:\/\/.+portaldasfinancas/,
     "a tarefa liga diretamente à sua ação principal");
+  assert.equal(tarefasDoInicio(ensaio().snap, [], true).length, 0, "a fila do admin fica em /tarefas");
 }
 
 function verificarLimiteDeCartas() {
@@ -96,22 +87,13 @@ function verificarLimiteDeCartas() {
       .map((p) => ({ ...p, id: `${id}:${p.id}`, contract_id: id, amount: rent })));
   }
   const snap = buildSnapshot(raw, new Date("2026-11-13T12:00:00Z"));
-  const promessa = { id: "p", contratoId: "c1", tipo: "promessa", dia: "2026-11-01",
-    texto: "Pagarei", prometidoPara: "2026-11-10", valor: 500, autor: null };
   const prazos = [20, 21, 22].map((dia) => ({ id: `prazo${dia}`, dia: `2026-11-${dia}`,
     titulo: "IMI", valor: 50, estimado: true, feito: false, tipo: "imi", senhorio: null }));
-  const tarefas = tarefasDoInicio(snap, [promessa], prazos, false);
+  const tarefas = tarefasDoInicio(snap, prazos, false);
   assert.deepEqual(tarefas.map((t) => t.titulo), ["Enviar lembrete a Pessoa 700",
-    "Enviar lembrete a Pessoa 600", "Mais 4 cartas por enviar", "Promessa por cumprir: João Silva", "IMI", "IMI"]);
+    "Enviar lembrete a Pessoa 600", "Mais 4 cartas por enviar"]);
   assert.equal(tarefas[2].href, "/cartas");
-  assert.equal(tarefas.length, 6);
-  for (const n of [1, 2, 3]) {
-    const reduzido = { ...snap, ativos: snap.ativos.filter((a) =>
-      ["c1", "devedor0", "devedor1"].slice(0, n).includes(a.activeContract?.id)) };
-    const cartas = tarefasDoInicio(reduzido, [], [], false);
-    assert.equal(cartas.length, n);
-    assert.ok(cartas.every((t) => t.id.startsWith("carta:")));
-  }
+  assert.equal(tarefasDoInicio(snap, prazos, false, true).filter((t) => t.id.startsWith("carta:")).length, 6);
 }
 
 async function verificarPaginas() {
@@ -119,29 +101,29 @@ async function verificarPaginas() {
   const rendas = require("../../app/(app)/rendas/page.tsx").default;
   contexto = ensaio(true);
   let html = renderToStaticMarkup(await inicio());
-  assert.match(html, /1 inquilino em atraso/);
-  assert.match(html, /Ver quem deve/);
+  assert.match(html, /1 inquilino/);
+  assert.match(html, /Em atraso/);
+  assert.match(html, /Este mês: 1 de 2 pagaram/);
   assert.match(html, /Leitura de recibos por configurar/);
   assert.match(html, />500\s*<span class="money-minor/, "total em atraso no Início");
-  assert.doesNotMatch(html, /Oportunidades|FluxoMensal/);
-  html = renderToStaticMarkup(await rendas({ searchParams: Promise.resolve({ registar: "1", estado: "paga" }) }));
-  assert.match(html, /Escolhe o inquilino/);
+  assert.match(html, /inquilinos\/nome%3Ajoao%20silva/, "a linha leva à ficha do inquilino");
+  assert.match(html, />out</, "o mês em atraso em pílula");
+  assert.match(html, /Em dia: 1 prédio/);
+  assert.doesNotMatch(html, /Oportunidades|FluxoMensal|Ver quem deve/);
+  html = renderToStaticMarkup(await rendas());
   assert.match(html, />500\s*<span class="money-minor/, "o mesmo total em atraso em Rendas");
-  assert.match(html, /inquilinos\/nome%3Ajoao%20silva\?registar=1/);
-  assert.doesNotMatch(html, /Extrato mês a mês/);
-  contexto.gestor = false;
-  html = renderToStaticMarkup(await rendas({ searchParams: Promise.resolve({ registar: "1" }) }));
-  assert.doesNotMatch(html, /Escolhe o inquilino|\?registar=1/);
+  assert.match(html, /Em atraso[\s\S]*João Silva[\s\S]*Em dia[\s\S]*Maria/);
+  assert.doesNotMatch(html, /Extrato mês a mês|registar=1|A vigiar|Escolhe o inquilino/);
   contexto = ensaio();
   html = renderToStaticMarkup(await inicio());
   assert.match(html, /Tudo em dia/);
-  assert.doesNotMatch(html, /Ver quem deve|Quem deve/);
+  assert.doesNotMatch(html, /Em atraso/);
   contexto.admin = true;
-  html = renderToStaticMarkup(await rendas({ searchParams: Promise.resolve({}) }));
+  html = renderToStaticMarkup(await rendas());
   assert.match(html, /Extrato mês a mês/);
   contexto = ensaio(false, true);
   assert.match(renderToStaticMarkup(await inicio()), /class="vazio"/);
-  assert.match(renderToStaticMarkup(await rendas({ searchParams: Promise.resolve({}) })), /vazio/);
+  assert.match(renderToStaticMarkup(await rendas()), /vazio/);
 }
 
 async function verificarFonteParada() {
@@ -157,14 +139,15 @@ async function verificarFonteParada() {
   contexto.snap = buildSnapshot(raw, new Date("2026-11-13T12:00:00Z"));
   const inicio = require("../../app/(app)/page.tsx").default;
   const html = renderToStaticMarkup(await inicio());
-  assert.match(html, /Herança do avô/);
-  assert.match(html, /desde jul 2026/);
-  assert.match(html, /rendas\?estado=sem_informacao/);
+  assert.match(html, /Sem recibos: herança do avô/);
+  assert.match(html, /desde ago 2026 · 1 fração/);
+  assert.match(html, /rendas#sem-informacao/);
+  assert.match(html, /Este mês: 1 de 1 pagaram/, "a fonte parada fica fora da barra do mês");
 }
 
-verificarFiltros();
+verificarSeccoes();
 verificarTarefas();
 verificarLimiteDeCartas();
 verificarPaginas().then(verificarFonteParada)
-  .then(() => console.log("OK: Início e Rendas, totais, fontes, filtros, pesquisa, cartas, prioridade, registar e vazios (SSR sintético)."))
+  .then(() => console.log("OK: Início e Rendas, totais, prédios, fontes, secções, pesquisa, cartas sugeridas, limite de 3 linhas e vazios (SSR sintético)."))
   .catch((erro) => { console.error(erro); process.exitCode = 1; });

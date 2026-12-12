@@ -7,11 +7,9 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import {
   applyRentUpdate,
   deleteContract,
-  deleteExpense,
   deleteProperty,
   endContract,
   saveContract,
-  saveExpense,
   saveLandlord,
   saveProperty,
 } from "@/lib/actions/crud";
@@ -548,126 +546,6 @@ export function DeleteContractButton({ id }: { id: string }) {
       </Button>
       {error && <p role="alert" className="mt-1 text-xs text-perda">{error}</p>}
     </div>
-  );
-}
-
-// ============================================================
-// Despesa
-// ============================================================
-export function ExpenseFormButton({
-  properties,
-  expense,
-  defaultPropertyId,
-  label,
-}: {
-  properties: Array<{ id: string; name: string }>;
-  expense?: Expense;
-  defaultPropertyId?: string;
-  label?: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const { pending, error, run, setError } = useAction();
-  const [f, setF] = useState(() => ({
-    property_id: expense?.property_id ?? defaultPropertyId ?? "",
-    category: expense?.category ?? ("condominio" as ExpenseCategory),
-    amount: numeroParaCampo(expense?.amount),
-    expense_date: expense?.expense_date ?? todayISO(),
-    description: expense?.description ?? "",
-  }));
-  const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }));
-
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
-    const amount = numOrNull(f.amount);
-    if (amount === null) {
-      setError("O valor está vazio ou ilegível. Escreve, por exemplo, 120,50.");
-      return;
-    }
-    run(
-      saveExpense({
-        id: expense?.id,
-        property_id: f.property_id || null,
-        expense_date: f.expense_date,
-        category: f.category as ExpenseCategory,
-        amount,
-        description: f.description || null,
-      }),
-      () => setOpen(false),
-    );
-  }
-
-  return (
-    <>
-      <Button
-        variant={expense ? "ghost" : "primary"}
-        size="sm"
-        onClick={() => setOpen(true)}
-        aria-label={expense ? (label ?? "Editar despesa") : undefined}
-      >
-        {expense ? <Pencil size={14} /> : <Plus size={14} />}
-        {label ?? (expense ? "" : "Nova despesa")}
-      </Button>
-      <Modal open={open} onClose={() => setOpen(false)} title={expense ? "Editar despesa" : "Nova despesa"}>
-        <form onSubmit={submit} className="space-y-3">
-          <Field label="Fração">
-            <Select value={f.property_id} onChange={(e) => set("property_id", e.target.value)}>
-              <option value="">Geral (sem fração)</option>
-              {properties.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Categoria">
-              <Select value={f.category} onChange={(e) => set("category", e.target.value)}>
-                {Object.entries(EXPENSE_CATEGORY_LABEL).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Valor (€) *">
-              <Input value={f.amount} onChange={(e) => set("amount", e.target.value)} inputMode="decimal" required />
-            </Field>
-          </div>
-          <Field label="Data">
-            <Input type="date" value={f.expense_date} onChange={(e) => set("expense_date", e.target.value)} />
-          </Field>
-          <Field label="Descrição">
-            <Input value={f.description} onChange={(e) => set("description", e.target.value)} />
-          </Field>
-          {error && <p role="alert" className="text-xs text-perda">{error}</p>}
-          <div className="flex justify-end gap-2 border-t border-regua pt-4">
-            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={pending}>
-              {pending ? "A gravar…" : "Gravar"}
-            </Button>
-          </div>
-        </form>
-      </Modal>
-    </>
-  );
-}
-
-export function DeleteExpenseButton({ id }: { id: string }) {
-  const { pending, run } = useAction();
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      disabled={pending}
-      aria-label="Apagar despesa"
-      onClick={() => {
-        if (confirm("Apagar esta despesa?")) run(deleteExpense(id));
-      }}
-    >
-      <Trash2 size={14} />
-    </Button>
   );
 }
 

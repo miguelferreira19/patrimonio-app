@@ -1,14 +1,10 @@
 import Link from "next/link";
 import { getSnapshotComRaw } from "@/lib/portfolio";
-import { getManagement } from "@/lib/portfolio/gestao-load";
 import { operationalPeriod, type OperationalQuery } from "@/lib/portfolio/operacional";
 import { quotasDeclarantes, scopedExpense, AMBITO_LABEL, type Ambito } from "@/lib/gestao";
-import { getSession } from "@/lib/data";
 import { Lede } from "@/components/kit/lede";
 import { Money } from "@/components/kit/money";
 import { OwnerSelection, ScopeFilters } from "@/components/gestao/operacional";
-import { ExpenseAssociation } from "@/components/gestao/forms";
-import { ExpenseFormButton, DeleteExpenseButton } from "@/components/forms";
 import { Card, buttonClass } from "@/components/ui";
 import { fmtDate, endOfMonthISO } from "@/lib/format";
 import { nomeDaFracao } from "@/lib/portfolio/predios";
@@ -18,7 +14,7 @@ export default async function Page({
   searchParams: Promise<OperationalQuery & { imovel?: string }>;
 }) {
   const q = await searchParams;
-  const [{ raw }, m, { isAdmin }] = await Promise.all([getSnapshotComRaw(), getManagement(), getSession()]);
+  const { raw } = await getSnapshotComRaw();
   const period = operationalPeriod(q);
   const scope: Ambito = ["carteira", "proprietario"].includes(q.ambito ?? "")
     ? (q.ambito as Ambito)
@@ -54,11 +50,8 @@ export default async function Page({
   const properties = raw.properties.map((p) => ({ id: p.id, name: nomeDaFracao(p) }));
   return (
     <div className="space-y-6">
-      <Lede nivel={2}
-        title="Despesas"
-        actions={isAdmin && <ExpenseFormButton properties={properties} defaultPropertyId={q.imovel} />}
-      >
-        Consulta os custos realizados e associa faturas às intervenções existentes.
+      <Lede nivel={2} title="Despesas">
+        Consulta os custos realizados. Os dados vêm do Portal das Finanças e das recolhas.
       </Lede>
       <ScopeFilters
         q={q}
@@ -100,31 +93,6 @@ export default async function Page({
               </p>
               <Money value={amount} decimals={2} />
             </div>
-            {e.case_id && (
-              <Link
-                href={`/gestao/${e.case_id}`}
-                className="mt-3 inline-flex min-h-11 items-center text-sm text-acao underline"
-              >
-                Abrir intervenção associada
-              </Link>
-            )}
-            {isAdmin && (
-              <div className="mt-4 space-y-3">
-                <div className="flex gap-2">
-                  <ExpenseFormButton properties={properties} expense={e} />
-                  <DeleteExpenseButton id={e.id} />
-                </div>
-                {e.property_id && (
-                  <ExpenseAssociation
-                    expenseId={e.id}
-                    selected={e.case_id}
-                    cases={m.cases
-                      .filter((c) => c.kind === "manutencao" && c.property_id === e.property_id)
-                      .map((c) => ({ id: c.id, label: c.title }))}
-                  />
-                )}
-              </div>
-            )}
           </Card>
         ))}
       </div>

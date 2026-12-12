@@ -2,7 +2,9 @@
 // Sem framework: assert puro sobre o código real, como os outros checks do projeto.
 import assert from "node:assert/strict";
 import {
+  estadoDoMes,
   fillFraction,
+  mesVencido,
   monthCellStatus,
   monthCellTitle,
   type MonthCellData,
@@ -89,4 +91,15 @@ function status(over: Partial<Parameters<typeof monthCellStatus>[0]> = {}) {
   assert.ok(monthCellTitle({ ...base, status: "fora" }).includes("fora do período"));
 }
 
-console.log("monthcell.check.ts: OK (A, B, C, D, E, F)");
+// G — regra do dia 8: até ao dia 7 o mês anterior é "por receber", a partir do 8 é atraso.
+{
+  assert.equal(mesVencido("2026-09-01", "2026-10-07"), false, "dia 7: setembro ainda não venceu");
+  assert.equal(mesVencido("2026-09-01", "2026-10-08"), true, "dia 8: setembro venceu");
+  assert.equal(mesVencido("2026-08-01", "2026-10-07"), true, "agosto já venceu no dia 7");
+  assert.equal(mesVencido("2026-10-01", "2026-10-31"), false, "o mês corrente nunca vence");
+  const base = { paid: 0, expected: 400, activeInMonth: true, conhecido: true };
+  assert.equal(estadoDoMes({ ...base, vencido: mesVencido("2026-09-01", "2026-10-07") }), "por_receber");
+  assert.equal(estadoDoMes({ ...base, vencido: mesVencido("2026-09-01", "2026-10-08") }), "atraso");
+}
+
+console.log("monthcell.check.ts: OK (A, B, C, D, E, F, G)");
