@@ -9,7 +9,6 @@ import { DESTINOS, destinoAtivo } from "./destinos";
 import { buttonClass, cn } from "./ui";
 import { Pesquisa } from "./pesquisa";
 import { Ajuda } from "./ajuda";
-import { Registar } from "./registar";
 import { createClient } from "@/lib/supabase/client";
 import { pode, ROTULO_PAPEL } from "@/lib/papeis";
 import type { Role } from "@/lib/types";
@@ -33,7 +32,6 @@ export function Shell({ role, email, children }: {
         <div key={pathname} className="pagina">{children}</div>
       </main>
       <Navegacao pathname={pathname} movel />
-      <Registar isGestor={pode(role, "registar_pagamento")} />
     </div>
   );
 }

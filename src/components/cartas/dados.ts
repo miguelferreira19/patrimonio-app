@@ -1,7 +1,7 @@
 import { nomeProprio } from "@/lib/format";
 import { MINUTAS, minutaAcordo, type MinutaDados } from "@/lib/minutas";
 import { getSnapshotComRaw } from "@/lib/portfolio";
-import { dividaDaCarta, planoDoAcordo } from "@/lib/portfolio/cartas-diario";
+import { dividaDaCarta, planoDoAcordo } from "@/lib/portfolio/cartas";
 import { devedores } from "@/lib/portfolio/inquilinos";
 import { nomeDaFracao } from "@/lib/portfolio/predios";
 
@@ -18,11 +18,13 @@ export async function carregarCarta(contractId: string) {
   const contract = raw.contracts.find((c) => c.id === contractId);
   const property = raw.properties.find((p) => p.id === contract?.property_id);
   if (!contract || !property) return null;
-  const titular = raw.owners.filter((o) => o.property_id === property.id).sort((a, b) => b.quota - a.quota)[0];
-  const landlord = raw.landlords.find((l) => l.id === titular?.landlord_id);
+  const senhorios = raw.owners.filter((o) => o.property_id === property.id).sort((a, b) => b.quota - a.quota)
+    .flatMap((o) => raw.landlords.filter((l) => l.id === o.landlord_id))
+    .map((l) => ({ nome: nomeProprio(l.name), nif: l.nif }));
   const atraso = devedores(snap).flatMap((d) => d.contratos).find((c) => c.contract.id === contractId);
-  const dados: MinutaDados | null = landlord ? {
-    senhorio: nomeProprio(landlord.name), senhorioNif: landlord.nif,
+  const dados: MinutaDados | null = senhorios.length ? {
+    senhorio: senhorios.map((x) => x.nome).join(" e "),
+    senhorioNif: senhorios.length === 1 ? senhorios[0].nif : null, senhorios,
     inquilino: nomeProprio(contract.tenant_name), inquilinoNif: contract.tenant_nif,
     morada: [property.address, property.postal_code, property.parish, property.municipality]
       .filter(Boolean).join(", ") || nomeDaFracao(property),

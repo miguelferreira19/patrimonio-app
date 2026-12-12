@@ -1,6 +1,6 @@
 import { contractActiveInMonth } from "./calc";
 import { endOfMonthISO } from "./format";
-import { estadoDoMes, type EstadoMes } from "./monthcell";
+import { estadoDoMes, mesVencido, type EstadoMes } from "./monthcell";
 import { parseAmount } from "./parse";
 import { eData, exigir, eNumero } from "./validar";
 import type { Contract, Expense, Landlord, PaymentMethod, PropertyOwner, Receipt, RentUpdate } from "./types";
@@ -290,7 +290,7 @@ export function monthStatement(input: {
     paid: recorded,
     expected,
     activeInMonth: active || confirmation !== null,
-    vencido: month.slice(0, 7) < today.slice(0, 7),
+    vencido: mesVencido(month, today),
     conhecido: docs.length > 0 || parts.length > 0 || (horizon !== null && month <= horizon),
   });
   return {

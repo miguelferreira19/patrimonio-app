@@ -144,17 +144,18 @@ function median(values: number[]): number | null {
   return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
 }
 
+/** Dia do mês a partir do qual o mês anterior passa a estar em atraso. */
+export const DIA_DE_ATRASO = 8;
+
 /**
- * Último mês devido pelo CALENDÁRIO: sempre o mês ANTERIOR ao corrente. O mês em curso é
- * "por receber" até fechar (PLANO_CLAREZA.md §3).
- *
- * Era o mês corrente a partir do dia 9 (carência de 8 dias). Mas os recibos só entram nas
- * recolhas dos dias 15 e último: um recibo emitido a dia 5 e ainda por importar fazia do
- * mês uma dívida. A 13/10/2026, 5 dos 11 contratos "em atraso" eram só o recibo de outubro
- * por emitir, e o mesmo dinheiro aparecia também como "por receber" no cartão do mês.
+ * Último mês devido pelo CALENDÁRIO. Um mês M fica em atraso a partir do dia 8 do mês M+1:
+ * do dia 8 em diante é o mês anterior (M-1); nos dias 1 a 7 ainda é M-2, e o mês M-1 conta
+ * como "por receber", tal como o corrente (reestruturação de 12/12/2026). Os recibos só
+ * entram nas recolhas, e um recibo emitido a dia 5 e por importar não é dívida.
  */
 export function lastDueMonthKey(today: Date): string {
-  return addMonthsKey(monthKeyFromDate(today), -1);
+  const recuo = today.getDate() >= DIA_DE_ATRASO ? -1 : -2;
+  return addMonthsKey(monthKeyFromDate(today), recuo);
 }
 
 /**

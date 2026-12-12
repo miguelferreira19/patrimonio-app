@@ -145,6 +145,8 @@ export interface Devedor {
   divida: number;
   /** O mês por pagar mais antigo, entre os contratos dele. */
   desde: string;
+  /** Os meses em falta, por ordem, sem repetições ("YYYY-MM-01"). */
+  mesesEmFalta: string[];
   contratos: ContratoEmAtraso[];
 }
 
@@ -178,12 +180,20 @@ export function devedores(snap: Pick<Snapshot, "arrears" | "ativos">): Devedor[]
       d.contratos.push(linha);
       if (linha.desde < d.desde) d.desde = linha.desde;
     } else {
-      porChave.set(chave, { chave, nome: c.tenant_name, porNome: chave.startsWith("nome:"), divida: linha.divida, desde: linha.desde, contratos: [linha] });
+      porChave.set(chave, { chave, nome: c.tenant_name, porNome: chave.startsWith("nome:"), divida: linha.divida, desde: linha.desde, mesesEmFalta: [], contratos: [linha] });
     }
   }
   return Array.from(porChave.values())
-    .map((d) => ({ ...d, contratos: d.contratos.sort((x, y) => y.divida - x.divida) }))
+    .map((d) => ({ ...d, mesesEmFalta: mesesDeAtraso(d.contratos),
+      contratos: d.contratos.sort((x, y) => y.divida - x.divida) }))
     .sort((a, b) => b.divida - a.divida);
+}
+
+/** Os meses em falta de todos os contratos: de `desde` a `desde + meses - 1`, sem repetições. */
+function mesesDeAtraso(contratos: ContratoEmAtraso[]): string[] {
+  const meses = new Set<string>();
+  for (const c of contratos) for (let i = 0; i < c.meses; i++) meses.add(addMonthsKey(c.desde, i));
+  return [...meses].sort();
 }
 
 function linhaDoContrato(a: Ativo, c: Contract): ContratoDoInquilino {

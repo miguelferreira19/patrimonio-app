@@ -49,4 +49,4 @@ export async function carregarFracao(id: string) {
 }
 
 export type DadosFracao = Awaited<ReturnType<typeof carregarFracao>>;
-export const tabDaFracao = (id: string, tab: string, voltar: string) => `/fracoes/${id}?${new URLSearchParams({ tab, voltar })}`;
+export const tabDaFracao = (id: string, tab: string) => `/fracoes/${id}?${new URLSearchParams({ tab })}`;

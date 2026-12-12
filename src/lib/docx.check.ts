@@ -20,7 +20,7 @@ import { criarDocx, crc32, nomeDeFicheiro } from "./docx";
 
   const fim = buf.length - 22;
   assert.equal(buf.readUInt32LE(fim), 0x06054b50, "fim do diretorio central no sitio certo");
-  assert.equal(buf.readUInt16LE(fim + 10), 3, "tres entradas: content-types, rels, document");
+  assert.equal(buf.readUInt16LE(fim + 10), 5, "cinco entradas: content-types, rels, document, rels do document, styles");
 
   // O offset e o tamanho do diretório central têm de fechar com o ficheiro real: é aqui
   // que um erro de contagem de bytes se manifesta.
@@ -29,7 +29,7 @@ import { criarDocx, crc32, nomeDeFicheiro } from "./docx";
   assert.equal(offsetCentral + tamanhoCentral, fim, "o diretorio central tem de encostar ao fim");
   assert.equal(buf.readUInt32LE(offsetCentral), 0x02014b50);
 
-  for (const nome of ["[Content_Types].xml", "_rels/.rels", "word/document.xml"]) {
+  for (const nome of ["[Content_Types].xml", "_rels/.rels", "word/document.xml", "word/styles.xml", "word/_rels/document.xml.rels"]) {
     assert.ok(buf.includes(Buffer.from(nome)), `falta a entrada ${nome}`);
   }
 }
@@ -43,6 +43,22 @@ import { criarDocx, crc32, nomeDeFicheiro } from "./docx";
   assert.ok(texto.includes("MIGUEL FERREIRA &amp; SOUSA GOMES &lt;LDA&gt;"), "tem de escapar");
   assert.ok(!/[^&]&[^a-z]/.test(texto.split("<w:t")[1] ?? ""), "nenhum & cru no corpo");
   assert.ok(texto.includes("<w:b/>"), "negrito pedido tem de aparecer");
+}
+
+// C2) Aspeto de carta: fonte serifada, preta, sem cor; quebra de linha e linha de assinatura.
+{
+  const buf = criarDocx([
+    { texto: "Linha 1\nLinha 2", alinhamento: "left", recuoEsquerdo: 4800 },
+    { texto: "Nome", linhaAcima: { recuoDireito: 4800 }, manterComSeguinte: true },
+  ]);
+  const texto = buf.toString("utf8");
+  assert.ok(texto.includes('w:ascii="Times New Roman"'), "fonte serifada");
+  assert.ok(texto.includes('<w:color w:val="000000"/>'), "texto preto");
+  assert.ok(!/w:fill=|w:shd/.test(texto), "sem sombreado nem cor de fundo");
+  assert.ok(texto.includes("<w:br/>"), "quebra de linha dentro do parágrafo");
+  assert.ok(texto.includes('<w:jc w:val="left"/>') && texto.includes('<w:jc w:val="both"/>'));
+  assert.ok(texto.includes("<w:pBdr><w:top"), "filete da assinatura");
+  assert.ok(texto.includes('w:left="4800"'), "recuo do destinatário");
 }
 
 // D) Determinismo: o mesmo conteúdo dá o mesmo ficheiro (datas fixas). Sem isto, este

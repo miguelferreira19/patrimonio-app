@@ -2,35 +2,19 @@ import { NextResponse } from "next/server";
 import { carregarCarta, construirCarta, tipoDeCarta, type TipoDeCarta } from "@/components/cartas/dados";
 import { rentUpdateEligibility } from "@/lib/calc";
 import { getSession } from "@/lib/data";
-import { criarDocx, nomeDeFicheiro, type DocxParagrafo } from "@/lib/docx";
-import { mesPorExtenso, todayISO } from "@/lib/format";
+import { criarDocx, nomeDeFicheiro } from "@/lib/docx";
+import { todayISO } from "@/lib/format";
+import { paragrafosDaFolha } from "@/lib/minutas-docx";
+import { montarFolha } from "@/lib/minutas-folha";
 import { MINUTAS, MINUTA_RENDA, isMinutaTipo, minutaAtualizacaoRenda, type Minuta, type MinutaDados } from "@/lib/minutas";
 import type { Contract, Landlord, Property, PropertyOwner, RentUpdate, UpdateCoefficient } from "@/lib/types";
 import { linha, linhas } from "@/lib/supabase/dados";
 
 export const dynamic = "force-dynamic";
-const LINHA_ASSINATURA = "________________________________________";
 type Supabase = Awaited<ReturnType<typeof getSession>>["supabase"];
 
-function montarFolha(m: Minuta, d: MinutaDados): DocxParagrafo[] {
-  return [
-    { texto: d.senhorio, negrito: true, espacoDepois: 0 },
-    { texto: `NIF ${d.senhorioNif ?? "________"}`, espacoDepois: 480 },
-    { texto: "Ex.mo(a) Senhor(a)", espacoDepois: 0 },
-    { texto: d.inquilino, negrito: true, espacoDepois: 0 },
-    { texto: d.morada, espacoDepois: 480 },
-    { texto: `Assunto: ${m.assunto}`, negrito: true, espacoDepois: 320 },
-    ...m.paragrafos.map((p) => ({ texto: p })),
-    { texto: `Local: ${LINHA_ASSINATURA}`, espacoDepois: 160 },
-    { texto: `Data: ${Number(d.hoje.slice(8, 10))} de ${mesPorExtenso(d.hoje, true)}`, espacoDepois: 640 },
-    ...m.assinaturas.flatMap((legenda) => [
-      { texto: LINHA_ASSINATURA, espacoDepois: 0 }, { texto: legenda, espacoDepois: 560 },
-    ]),
-  ];
-}
-
 function documento(minuta: Minuta, dados: MinutaDados, etiqueta: string, fracao: string) {
-  const ficheiro = criarDocx(montarFolha(minuta, dados));
+  const ficheiro = criarDocx(paragrafosDaFolha(montarFolha(minuta, dados)));
   return new Response(new Uint8Array(ficheiro), { headers: {
     "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "Content-Disposition": `attachment; filename="${nomeDeFicheiro([etiqueta, fracao, dados.hoje])}"`,
@@ -72,8 +56,11 @@ async function contextoLegado(supabase: Supabase, contractId: string) {
   if (!landlord) return new Response(
     "Esta fração não tem senhorio associado, por isso a carta ficaria sem remetente. " +
     "Associa um proprietário na ficha da fração e volta a tentar.", { status: 409 });
+  const todos = owners.slice().sort((x, y) => y.quota - x.quota)
+    .flatMap((o) => senhorios.get(o.landlord_id) ?? []);
   const dados: MinutaDados = {
-    senhorio: landlord.name, senhorioNif: landlord.nif,
+    senhorio: todos.map((l) => l.name).join(" e "), senhorioNif: todos.length === 1 ? landlord.nif : null,
+    senhorios: todos.map((l) => ({ nome: l.name, nif: l.nif })),
     inquilino: contract.tenant_name, inquilinoNif: contract.tenant_nif,
     morada: [property.address, property.postal_code, property.parish, property.municipality]
       .filter(Boolean).join(", ") || property.name,

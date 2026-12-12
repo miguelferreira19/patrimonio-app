@@ -9,7 +9,6 @@ const { renderToStaticMarkup } = require("react-dom/server");
 const original = Module._load;
 Module._load = function (nome, parent, main) {
   if (nome === "next/link") return ({ children, ...props }) => React.createElement("a", props, children);
-  if (nome === "@/components/cartas") return require("../../lib/portfolio/cartas-diario.ts");
   return original.call(this, nome.startsWith("@/") ? path.join(__dirname, "../../", nome.slice(2)) : nome, parent, main);
 };
 for (const ext of [".ts", ".tsx"]) require.extensions[ext] = (modulo, ficheiro) => {
@@ -21,38 +20,52 @@ for (const ext of [".ts", ".tsx"]) require.extensions[ext] = (modulo, ficheiro) 
 };
 const html = (componente, props) => renderToStaticMarkup(React.createElement(componente, props));
 require("./dados.check.ts");
-const { EscadaInquilino } = require("./escada.tsx");
+const { CabecalhoInquilino } = require("./cabecalho.tsx");
+const { CartasInquilino } = require("./cartas.tsx");
 const { FactosInquilino } = require("./factos.tsx");
-const { DiarioInquilino } = require("./diario.tsx");
 
-function escada() {
-  const atraso = { contract: { id: "c1" }, property: { name: "Casa de ensaio" },
-    meses: 2, desde: "2026-09-01" };
-  const resultado = html(EscadaInquilino, { atraso, diario: [], hoje: "2026-11-13" });
-  assert.match(resultado, /Lembrete[^:]*: Dispensado/);
-  assert.match(resultado, /bg-regua-forte/);
-  assert.match(resultado, /Interpelação[^:]*: A enviar/);
-  assert.match(resultado, /Aviso de resolução: Por vir/);
-  const inicial = html(EscadaInquilino, { atraso: { ...atraso, meses: 1 }, diario: [], hoje: "2026-11-13" });
-  assert.match(inicial, /Lembrete[^:]*: A enviar/);
-  assert.doesNotMatch(inicial, /Dispensado/);
+const linha = (over) => ({ chave: "nome:ana", nome: "ANA", fracoes: ["1.º Esq."], estado: "paga", valorEmAtraso: 0,
+  mesesEmAtraso: 0, desde: null, mesesEmFalta: [], ultimoMesPago: "2026-11-01", rendaMensal: 500, tira: [], ...over });
+const predio = { chave: "123-U-1", nome: "Rua das Flores, 68" };
+
+function estados() {
+  const dia = html(CabecalhoInquilino, { linha: linha({}), predio, hoje: "2026-11-13" });
+  assert.match(dia, /Em dia · último mês pago: nov 2026/);
+  assert.match(dia, /href="\/imoveis\/123-U-1"/, "link de volta ao prédio");
+  assert.match(dia, /‹ Rua das Flores, 68/);
+  const atraso = html(CabecalhoInquilino, { hoje: "2026-11-13", predio, linha: linha({
+    estado: "em_atraso", valorEmAtraso: 1300, mesesEmAtraso: 2, desde: "2026-10-01", mesesEmFalta: ["2026-10-01", "2026-11-01"] }) });
+  assert.match(atraso, /Em atraso/);
+  assert.match(atraso, />out<[\s\S]*>nov</);
+  assert.match(atraso, /1\s?300/);
+  assert.match(html(CabecalhoInquilino, { linha: linha({ estado: "sem_informacao" }), predio: null, hoje: "2026-11-13" }),
+    /Sem informação · último mês pago/);
+  assert.match(html(CabecalhoInquilino, { linha: linha({}), predio: null, hoje: "2026-11-13" }), /href="\/imoveis"/);
 }
 
-function datas() {
-  const factos = html(FactosInquilino, { ficha: { desde: "2015-02-01", contratos: [] },
-    atualizacao: null, diaHabitual: 19 });
-  assert.match(factos, /fev 2015/);
-  assert.doesNotMatch(factos, /01\/02\/2015/);
-  const eventos = ["2026-08-28", "2025-12-09"].map((dia) => ({
-    id: dia, dia, tipo: "nota", texto: "Ensaio", autor: null,
-  }));
-  const diario = html(DiarioInquilino, { eventos, hoje: "2026-11-13" });
-  assert.match(diario, />28 ago<\/time>/);
-  assert.match(diario, />9 dez 2025<\/time>/);
-  const futuro = html(DiarioInquilino, { eventos, hoje: "2027-01-01" });
-  assert.match(futuro, />28 ago 2026<\/time>/);
+function cartas() {
+  const atraso = (meses) => ({ contract: { id: "c1" }, property: { name: "1ESQ", matriz_article: "1-U-1-A" }, meses });
+  const curta = html(CartasInquilino, { atrasos: [atraso(2)] });
+  assert.match(curta, /\/cartas\/lembrete\/c1/);
+  assert.match(curta, /\/cartas\/acordo\/c1/);
+  assert.match(html(CartasInquilino, { atrasos: [atraso(3)] }), /\/cartas\/interpelacao\/c1/);
+  assert.equal(html(CartasInquilino, { atrasos: [] }), "");
 }
 
-escada();
-datas();
-console.log("OK: inquilino, dia inteiro, passos dispensados e datas do contrato e diário (dados sintéticos).");
+function factos() {
+  const contrato = { id: "c1", status: "ativo", pf_contract_no: "123" };
+  const ficha = { desde: "2015-02-01", nif: "123456789", rendaMensal: 400, porNome: false,
+    contratos: [{ contract: contrato, property: { id: "p", name: "1ESQ", matriz_article: "1-U-1-A" } }] };
+  const resultado = html(FactosInquilino, { ficha, atualizacao: null, diaHabitual: 19 });
+  assert.match(resultado, /fev 2015/);
+  assert.doesNotMatch(resultado, /01\/02\/2015/);
+  assert.match(resultado, /NIF[\s\S]*123456789/);
+  assert.match(resultado, /Costuma pagar ao dia/);
+  assert.match(resultado, /arquivo\?fracao=p/);
+  assert.doesNotMatch(html(FactosInquilino, { ficha: { ...ficha, nif: null }, atualizacao: null, diaHabitual: null }), /NIF/);
+}
+
+estados();
+cartas();
+factos();
+console.log("OK: inquilino, estado de abertura, ligação ao prédio, cartas sugeridas e factos do contrato (dados sintéticos).");

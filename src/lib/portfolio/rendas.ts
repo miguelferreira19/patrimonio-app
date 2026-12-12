@@ -1,8 +1,7 @@
 import { toMonthKey } from "../arrears";
 import { contractActiveInMonth } from "../calc";
 import { addMonthsKey, lastMonthsKeys, nomeProprio } from "../format";
-import { estadoDoMes, monthCellStatus, type EstadoMes, type MonthCellData } from "../monthcell";
-import { promessasPorCumprir, type EventoDoDiario } from "./diario";
+import { estadoDoMes, mesVencido, monthCellStatus, type EstadoMes, type MonthCellData } from "../monthcell";
 import { chaveDoInquilino, devedores, type Devedor } from "./inquilinos";
 import { fontesParadas } from "./insights";
 import { resumoDoSnapshot } from "./mes";
@@ -13,8 +12,11 @@ export type EstadoRenda = "em_atraso" | "por_receber" | "paga" | "sem_informacao
 export type LinhaDeRenda = {
   chave: string; nome: string; fracoes: string[]; estado: EstadoRenda;
   valorEmAtraso: number; mesesEmAtraso: number; desde: string | null;
+  /** Os meses em falta ("YYYY-MM-01"), por ordem; vazio se não deve nada. */
+  mesesEmFalta: string[];
+  /** Último mês pago de algum contrato ativo, para o "Em dia · último mês pago". */
+  ultimoMesPago: string | null;
   rendaMensal: number; tira: Array<{ chave: string; estado: EstadoMes }>;
-  aVigiar: string[];
 };
 
 const ORDEM_ESTADO: Record<EstadoRenda, number> = {
@@ -60,7 +62,7 @@ function estadoDoContrato(a: Ativo, mes: string, snap: Snapshot, ctx: Contexto):
   const celula = dadosDoMes(a, mes, snap, ctx);
   const estado = estadoDoMes({
     paid: celula.paid, expected: celula.expected, activeInMonth: celula.status !== "fora",
-    vencido: mes < ctx.atual, conhecido: celula.status !== "futuro" && snap.historicoCarregado,
+    vencido: mesVencido(mes, snap.hoje), conhecido: celula.status !== "futuro" && snap.historicoCarregado,
   });
   if (estado === "pago" || estado === "fora") return estado;
   const fonteId = snap.fonteDoContrato[a.activeContract!.id];
@@ -75,31 +77,14 @@ function piorEstado(ativos: Ativo[], mes: string, snap: Snapshot, ctx: Contexto)
     .reduce((pior, estado) => PIOR_MES.indexOf(estado) < PIOR_MES.indexOf(pior) ? estado : pior, "fora");
 }
 
-function motivosDeVigilancia(
-  ativos: Ativo[], renda: number, snap: Snapshot, ctx: Contexto, promessas: Set<string>,
-): string[] {
-  const ids = new Set(ativos.map((a) => a.activeContract!.id));
-  const tardios = new Set(snap.pagamentosRecentes.filter((p) => {
-    const mes = toMonthKey(p.ref_month);
-    return ids.has(p.contract_id) && p.amount > 0 && ctx.fechados.includes(mes)
-      && p.received_date && p.received_date <= snap.hoje && p.received_date > `${mes.slice(0, 7)}-15`;
-  }).map((p) => toMonthKey(p.ref_month)));
-  const parcial = ativos.some((a) => ctx.fechados.some((mes) => {
-    const celula = dadosDoMes(a, mes, snap, ctx);
-    return celula.status !== "fora" && celula.paid > 0 && celula.paid < celula.expected;
-  }));
-  const peso = snap.totais.rendaContratada > 0 ? renda / snap.totais.rendaContratada : 0;
-  return [
-    ...(tardios.size >= 3 ? ["paga tarde"] : []),
-    ...(parcial ? ["paga em parte"] : []),
-    ...(peso > 0.05 ? [`pesa ${Math.round(peso * 100)}% da renda`] : []),
-    ...([...ids].some((id) => promessas.has(id)) ? ["promessa por cumprir"] : []),
-  ];
+function ultimoMesPago(ativos: Ativo[]): string | null {
+  const meses = ativos.flatMap((a) => a.arrears?.lastPaidMonth ? [a.arrears.lastPaidMonth] : []);
+  return meses.length ? meses.sort().at(-1)! : null;
 }
 
 function linhaDoInquilino(
   chave: string, ativos: Ativo[], devedor: Devedor | undefined,
-  snap: Snapshot, ctx: Contexto, promessas: Set<string>,
+  snap: Snapshot, ctx: Contexto,
 ): LinhaDeRenda {
   const ordenados = [...ativos].sort((a, b) =>
     (b.activeContract!.start_date ?? "").localeCompare(a.activeContract!.start_date ?? ""));
@@ -112,13 +97,13 @@ function linhaDoInquilino(
     fracoes: [...new Set(ordenados.map((a) => nomeDaFracao(a.property)))], estado,
     valorEmAtraso: devedor?.divida ?? 0,
     mesesEmAtraso: devedor ? Math.max(...devedor.contratos.map((c) => c.meses)) : 0,
-    desde: devedor?.desde ?? null, rendaMensal,
+    desde: devedor?.desde ?? null, mesesEmFalta: devedor?.mesesEmFalta ?? [],
+    ultimoMesPago: ultimoMesPago(ativos), rendaMensal,
     tira: ctx.meses.map((chave) => ({ chave, estado: piorEstado(ativos, chave, snap, ctx) })),
-    aVigiar: devedor ? [] : motivosDeVigilancia(ativos, rendaMensal, snap, ctx, promessas),
   };
 }
 
-export function linhasDeRendas(snap: Snapshot, diario: EventoDoDiario[]): LinhaDeRenda[] {
+export function linhasDeRendas(snap: Snapshot): LinhaDeRenda[] {
   const ctx = contexto(snap);
   const porInquilino = new Map<string, Ativo[]>();
   for (const a of snap.correntes) {
@@ -129,9 +114,8 @@ export function linhasDeRendas(snap: Snapshot, diario: EventoDoDiario[]): LinhaD
     porInquilino.set(chave, ativos);
   }
   const dividas = new Map(devedores(snap).map((d) => [d.chave, d]));
-  const promessas = new Set(promessasPorCumprir(diario, snap.hoje).map((e) => e.contratoId));
   return [...porInquilino].map(([chave, ativos]) =>
-    linhaDoInquilino(chave, ativos, dividas.get(chave), snap, ctx, promessas))
+    linhaDoInquilino(chave, ativos, dividas.get(chave), snap, ctx))
     .sort((a, b) => ORDEM_ESTADO[a.estado] - ORDEM_ESTADO[b.estado]
       || (a.estado === "em_atraso" ? b.valorEmAtraso - a.valorEmAtraso : 0)
       || a.nome.localeCompare(b.nome, "pt"));

@@ -2,19 +2,19 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Lede } from "@/components/kit";
 import { buttonClass } from "@/components/ui";
-import { CopiarMensagem, MarcarEnviada } from "@/components/cartas/acoes";
+import { CopiarMensagem } from "@/components/cartas/acoes";
 import { carregarCarta, construirCarta, tipoDeCarta, type QueryCarta } from "@/components/cartas/dados";
 import { LeituraCarta, PlanoAcordo } from "@/components/cartas/leitura";
 import { getSession } from "@/lib/data";
 import { MINUTAS, textoCurto } from "@/lib/minutas";
-import { planoDoAcordo } from "@/lib/portfolio/cartas-diario";
+import { planoDoAcordo } from "@/lib/portfolio/cartas";
 
 export const dynamic = "force-dynamic";
 
 export default async function CartaPage({ params, searchParams }: {
   params: Promise<{ tipo: string; contractId: string }>; searchParams: Promise<QueryCarta>;
 }) {
-  const [{ tipo, contractId }, query, { isGestor }] = await Promise.all([params, searchParams, getSession()]);
+  const [{ tipo, contractId }, query] = await Promise.all([params, searchParams, getSession()]);
   if (!tipoDeCarta(tipo)) notFound();
   const contexto = await carregarCarta(contractId);
   if (!contexto) notFound();
@@ -38,10 +38,9 @@ export default async function CartaPage({ params, searchParams }: {
     {tipo === "acordo" && <PlanoAcordo query={query} hoje={dados.hoje} />}
     <div className="space-y-2 text-base text-tinta-2">
       <p>{minuta.nota}</p>
-      <div>{spec.envio === "registada" ? "Carta registada com aviso de receção" : "Carta simples"}</div>
+      <div>{spec.envio === "registada" ? "Enviar por carta registada com aviso de receção" : "Carta simples"}</div>
     </div>
     <a href={`/api/minuta/${tipo}/${contractId}${pesquisa}`} className={buttonClass()}>Descarregar .docx</a>
     {tipo === "lembrete" && <CopiarMensagem texto={textoCurto("lembrete", dados, dados.divida!)} />}
-    {isGestor && <MarcarEnviada contractId={contractId} tipo={tipo} rotulo={spec.label} hoje={dados.hoje} />}
   </div>;
 }

@@ -1,1 +1,1 @@
-export { cartasDoDiario, cartasDoCiclo } from "@/lib/portfolio/cartas-diario";
+export { sugestaoDeCarta } from "@/lib/portfolio/cartas";

@@ -24,7 +24,7 @@ export const DESTINOS = [
     href: "/mais",
     label: "Mais",
     icon: MoreHorizontal,
-    dono: ["/tarefas", "/contratos", "/arquivo", "/documentos", "/senhorios", "/saude", "/admin", "/controlo", "/cartas", "/carta", "/gestao", "/vagas", "/manutencao"],
+    dono: ["/tarefas", "/contratos", "/arquivo", "/documentos", "/senhorios", "/saude", "/admin", "/controlo", "/cartas", "/carta"],
   },
 ] as const satisfies ReadonlyArray<{
   href: string;

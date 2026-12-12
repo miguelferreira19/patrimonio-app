@@ -8,21 +8,32 @@
 // os meses em dívida). Preencher à mão é honesto; inventar um número numa carta que produz
 // efeitos jurídicos não é.
 
-import { fmtDate, fmtEur } from "./format";
+import { fmtDate } from "./format";
 import {
   NOTAS_COBRANCA, dataPorExtenso, identificaLocado, minutaAcordoPorPreencher,
-  minutaInterpelacao, minutaLembrete, minutaResolucao, passoDaEscada,
-  type CartaEnviada, type DividaDaCarta,
+  minutaInterpelacao, minutaLembrete, minutaResolucao, type DividaDaCarta,
 } from "./minutas-cobranca";
-export { minutaAcordo, passoDaEscada, textoCurto } from "./minutas-cobranca";
-export type { CartaEnviada, DividaDaCarta, PassoDaEscada } from "./minutas-cobranca";
+import { MINUTA_RENDA, NOTA_OPOSICAO, minutaOposicao } from "./minutas-contrato";
+import { sugestaoDeCarta } from "./portfolio/cartas";
+export { minutaAcordo, textoCurto } from "./minutas-cobranca";
+export type { DividaDaCarta } from "./minutas-cobranca";
+export { MINUTA_RENDA, minutaAtualizacaoRenda } from "./minutas-contrato";
+export type { AtualizacaoRenda } from "./minutas-contrato";
 
 export type MinutaTipo = "cessao" | "oposicao" | "interpelacao" | "revogacao" |
   "lembrete" | "resolucao" | "acordo";
 
+export interface Senhorio { nome: string; nif: string | null }
+
 export interface MinutaDados {
+  /** Nome(s) do(s) senhorio(s), já juntos ("A e B"); com NIF só quando há um. */
   senhorio: string;
   senhorioNif: string | null;
+  /** Todos os senhorios da fração, por quota. Quando existe, manda sobre `senhorio`. */
+  senhorios?: Senhorio[];
+  /** Morada do remetente e localidade da carta: a app não as tem, ficam em branco. */
+  senhorioMorada?: string | null;
+  localidade?: string | null;
   inquilino: string;
   inquilinoNif: string | null;
   /** Morada completa da fração, para identificar o locado. */
@@ -41,7 +52,13 @@ export interface MinutaDados {
 }
 
 export interface Minuta {
+  /** Curto: sai em "Assunto:" nas cartas e como título nos acordos. */
   assunto: string;
+  /** "carta" tem remetente, destinatário, saudação e fecho; "acordo" é um texto a duas vozes. */
+  formato: "carta" | "acordo";
+  /** Leva a menção "Carta registada com aviso de receção" no topo. */
+  registada: boolean;
+  /** Só o corpo: sem saudação nem fecho, que vêm de `minutas-folha.ts`. */
   paragrafos: string[];
   /** Legendas das linhas de assinatura, na ordem em que saem na folha. */
   assinaturas: string[];
@@ -63,14 +80,6 @@ export interface MinutaSpec {
 
 const LINHA = "________________________";
 
-function refContrato(d: MinutaDados): string {
-  return d.contratoNo ? `, com o n.º ${d.contratoNo} no Portal das Finanças,` : "";
-}
-
-const NOTA_OPOSICAO = "Art. 1097.º do Código Civil: antecedência conforme o prazo do contrato, " +
-  "com respeito pelo limite dos três anos do n.º 3. Confirmar o prazo em curso e a antecedência " +
-  "indicada. Enviar por carta registada com aviso de receção. Rever com advogado antes de enviar.";
-
 export const MINUTAS: Record<MinutaTipo, MinutaSpec> = {
   // ----------------------------------------------------------------
   cessao: {
@@ -80,7 +89,8 @@ export const MINUTAS: Record<MinutaTipo, MinutaSpec> = {
     nota: "Arts. 424.º e seguintes, 1038.º, alínea f), e 1059.º, n.º 2, do Código Civil: a cessão exige autorização do senhorio.",
     envio: "simples",
     construir: (d) => ({
-      assunto: `Cessão da posição contratual no arrendamento da fração ${d.fracaoRef}`,
+      assunto: "Cessão da posição contratual no arrendamento",
+      formato: "acordo", registada: false,
       paragrafos: [
         `Entre ${d.senhorio}, NIF ${d.senhorioNif ?? LINHA}, na qualidade de SENHORIO, ` +
           `${d.inquilino}, NIF ${d.inquilinoNif ?? LINHA}, na qualidade de CEDENTE, e ` +
@@ -116,25 +126,7 @@ export const MINUTAS: Record<MinutaTipo, MinutaSpec> = {
     base: "Artigo 1097.º do Código Civil",
     nota: NOTA_OPOSICAO,
     envio: "registada",
-    construir: (d) => ({
-      assunto: `Oposição à renovação do contrato de arrendamento da fração ${d.fracaoRef}`,
-      paragrafos: [
-        `Ex.mo(a) Senhor(a) ${d.inquilino},`,
-        `Na qualidade de senhorio no ${identificaLocado(d)}, venho comunicar a minha OPOSIÇÃO À ` +
-          `RENOVAÇÃO do referido contrato, nos termos do artigo 1097.º do Código Civil.`,
-        `Em consequência, o contrato cessa os seus efeitos em ${dataPorExtenso(d.fimContrato)}, data em que deverá ` +
-          `entregar o locado livre de pessoas e bens, no estado em que o recebeu, salvo as ` +
-          `deteriorações inerentes a uma utilização normal.`,
-        `A antecedência usada nesta comunicação é de ${d.antecedenciaDias ?? LINHA} dias em relação ao termo do prazo em curso, nos termos do art. 1097.º do Código Civil.`,
-        `Até à data da entrega mantém-se a obrigação de pagamento pontual da renda, bem como dos ` +
-          `encargos que sejam da sua responsabilidade.`,
-        `Solicita-se que confirme a receção da presente comunicação e que acorde comigo a data e a ` +
-          `hora da entrega das chaves e da vistoria do locado.`,
-        `Com os melhores cumprimentos,`,
-      ],
-      assinaturas: ["O Senhorio"],
-      nota: NOTA_OPOSICAO,
-    }),
+    construir: minutaOposicao,
   },
 
   // ----------------------------------------------------------------
@@ -148,16 +140,16 @@ export const MINUTAS: Record<MinutaTipo, MinutaSpec> = {
   },
   lembrete: {
     label: "Lembrete de rendas em atraso",
-    descricao: "Pedido cordial de regularização, com convite a contactar em caso de dificuldade.",
-    base: "Regularização amigável de rendas vencidas",
+    descricao: "Pedido de regularização de rendas vencidas, com prazo e data limite.",
+    base: "Artigo 1038.º, alínea a), do Código Civil",
     nota: NOTAS_COBRANCA.lembrete,
-    envio: "simples",
+    envio: "registada",
     construir: minutaLembrete,
   },
   resolucao: {
     label: "Aviso de resolução",
-    descricao: "Intenção de resolver o contrato por mora igual ou superior a três meses.",
-    base: "Artigos 1083.º e 1084.º do Código Civil e artigo 9.º, n.º 7, do NRAU",
+    descricao: "Comunicação da resolução do contrato por mora superior a três meses.",
+    base: "Artigos 1083.º, n.º 3, e 1084.º do Código Civil e artigos 9.º e 10.º do NRAU",
     nota: NOTAS_COBRANCA.resolucao,
     envio: "registada",
     construir: minutaResolucao,
@@ -179,7 +171,8 @@ export const MINUTAS: Record<MinutaTipo, MinutaSpec> = {
     nota: "Art. 1082.º do Código Civil: cessação do contrato por acordo entre senhorio e arrendatário.",
     envio: "simples",
     construir: (d) => ({
-      assunto: `Revogação por acordo do contrato de arrendamento da fração ${d.fracaoRef}`,
+      assunto: "Revogação por acordo do contrato de arrendamento",
+      formato: "acordo", registada: false,
       paragrafos: [
         `Entre ${d.senhorio}, NIF ${d.senhorioNif ?? LINHA}, na qualidade de SENHORIO, e ` +
           `${d.inquilino}, NIF ${d.inquilinoNif ?? LINHA}, na qualidade de ARRENDATÁRIO, é ` +
@@ -243,8 +236,6 @@ export interface FactosDaFracao {
   temCoeficiente: boolean;
   /** Meses seguidos por liquidar, já sem os contratos de ritmo próprio (arrears.ts). */
   mesesEmAtraso: number;
-  /** Apenas as cartas enviadas no ciclo de atraso atual. */
-  cartas?: CartaEnviada[];
 }
 
 export interface MinutaEnquadrada {
@@ -289,14 +280,10 @@ function bloqueioOposicao(f: FactosDaFracao): string | null {
 /** Mantém as cartas bloqueadas na lista para a página poder explicar a razão. */
 export function enquadrarMinutas(f: FactosDaFracao): MinutaEnquadrada[] {
   const semContrato = f.temContratoAtivo ? null : "A fração não tem contrato de arrendamento ativo.";
-  const escada = passoDaEscada({ ...f, cartas: f.cartas ?? [] });
+  const sugestao = sugestaoDeCarta(f.mesesEmAtraso);
   const cobranca = (["lembrete", "interpelacao", "resolucao"] as const).map((chave) => ({
     chave, ...resumo(chave),
-    bloqueio: semContrato ?? (escada.proxima === chave && escada.quando === f.hoje ? null :
-      escada.proxima === chave && escada.quando ?
-        `${escada.motivo} Disponível a partir de ${dataPorExtenso(escada.quando)}.` :
-        escada.proxima === chave || escada.proxima === null ? escada.motivo :
-          `O próximo passo é: ${MINUTAS[escada.proxima].label.toLowerCase()}.`),
+    bloqueio: semContrato ?? (sugestao.opcoes.includes(chave) ? null : sugestao.motivo),
   }));
 
   return [
@@ -321,49 +308,4 @@ export function enquadrarMinutas(f: FactosDaFracao): MinutaEnquadrada[] {
 function resumo(tipo: MinutaTipo): Omit<MinutaSpec, "construir"> {
   const { label, descricao, base, nota, envio } = MINUTAS[tipo];
   return { label, descricao, base, nota, envio };
-}
-
-// ----------------------------------------------------------------
-// A carta de ATUALIZAÇÃO DE RENDA fica fora do mapa acima porque precisa de dois números
-// que não estão no contrato: o coeficiente do ano e a data a partir da qual é elegível.
-// O TEXTO, esse, vive aqui como o das outras — a página `/carta/[contractId]` e o
-// download em .docx renderizam os mesmos parágrafos, senão as duas versões da mesma carta
-// começam a divergir na primeira correção que alguém fizer a uma delas.
-
-export interface AtualizacaoRenda {
-  ano: number;
-  coeficiente: number;
-  novaRenda: number;
-  /** ISO. A partir de quando a nova renda produz efeitos. */
-  desde: string;
-}
-
-export const MINUTA_RENDA = {
-  label: "Atualização de renda",
-  descricao: "Comunicação da subida anual pelo coeficiente publicado em Diário da República.",
-  base: "Artigo 24.º da Lei n.º 6/2006 (Novo Regime do Arrendamento Urbano)",
-  nota: "Art. 24.º da Lei n.º 6/2006: comunicar por escrito o coeficiente e a nova renda com pelo menos 30 dias de antecedência. Enviar por carta registada com aviso de receção.",
-  envio: "registada" as const,
-};
-
-export function minutaAtualizacaoRenda(d: MinutaDados, a: AtualizacaoRenda): Minuta {
-  return {
-    assunto: `Atualização da renda referente à fração ${d.fracaoRef}`,
-    paragrafos: [
-      `Ex.mo(a) Senhor(a) ${d.inquilino},`,
-      `Nos termos do artigo 24.º da Lei n.º 6/2006, de 27 de fevereiro (Novo Regime do ` +
-        `Arrendamento Urbano), vimos comunicar a atualização anual da renda do contrato de ` +
-        `arrendamento da fração acima identificada${refContrato(d)} com início em ` +
-        `${dataPorExtenso(d.inicio)}.`,
-      `A renda mensal atualmente em vigor é de ${fmtEur(d.renda, 2)}.`,
-      `É aplicado o coeficiente de atualização de renda para o ano de ${a.ano}, fixado em ` +
-        `${a.coeficiente.toFixed(4).replace(".", ",")} e publicado em Diário da República.`,
-      `Em resultado desta atualização, a nova renda mensal passa a ser de ` +
-        `${fmtEur(a.novaRenda, 2)}, com efeitos a partir de ${dataPorExtenso(a.desde)}.`,
-      `Solicita-se a confirmação da receção da presente comunicação.`,
-      `Com os melhores cumprimentos,`,
-    ],
-    assinaturas: ["Assinatura do Senhorio"],
-    nota: MINUTA_RENDA.nota,
-  };
 }

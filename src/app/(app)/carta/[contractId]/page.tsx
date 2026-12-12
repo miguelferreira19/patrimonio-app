@@ -2,11 +2,13 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { TriangleAlert } from "lucide-react";
 import { Card, EmptyState } from "@/components/ui";
-import { Assinaturas, PapelImpresso } from "@/components/papel-impresso";
+import { PapelImpresso } from "@/components/papel-impresso";
+import { FolhaDaCarta } from "@/components/cartas/folha";
 import { rentUpdateEligibility } from "@/lib/calc";
 import { getSession } from "@/lib/data";
 import { fmtDate, todayISO } from "@/lib/format";
-import { minutaAtualizacaoRenda } from "@/lib/minutas";
+import { minutaAtualizacaoRenda, type MinutaDados } from "@/lib/minutas";
+import { montarFolha } from "@/lib/minutas-folha";
 import type { Contract, Landlord, Property, PropertyOwner, RentUpdate, UpdateCoefficient } from "@/lib/types";
 import { linha, linhas } from "@/lib/supabase/dados";
 
@@ -131,26 +133,19 @@ export default async function CartaPage({ params }: { params: Promise<{ contract
   // O TEXTO da carta vive em `lib/minutas.ts`, ao lado das outras minutas, e é o mesmo que
   // sai no .docx de `/api/minuta/renda/[id]`. Estava aqui em JSX e tinha de ser corrigido
   // em dois sítios de cada vez que uma frase mudasse.
-  const minuta = minutaAtualizacaoRenda(
-    {
-      senhorio: landlord.name,
-      senhorioNif: landlord.nif,
-      inquilino: contract.tenant_name,
-      inquilinoNif: contract.tenant_nif,
-      morada: fracaoMorada,
-      fracaoRef: property.address || property.name,
-      contratoNo: contract.pf_contract_no,
-      inicio: contract.start_date,
-      renda: contract.rent,
-      hoje: todayISO(),
-    },
-    {
-      ano: latestCoef.year,
-      coeficiente: latestCoef.coefficient,
-      novaRenda: eligibility.suggestedRent,
-      desde: eligibility.eligibleSince,
-    },
-  );
+  const todos = owners.slice().sort((x, y) => y.quota - x.quota)
+    .flatMap((o) => landlordById.get(o.landlord_id) ?? []);
+  const dados: MinutaDados = {
+    senhorio: todos.map((l) => l.name).join(" e "), senhorioNif: todos.length === 1 ? landlord.nif : null,
+    senhorios: todos.map((l) => ({ nome: l.name, nif: l.nif })),
+    inquilino: contract.tenant_name, inquilinoNif: contract.tenant_nif, morada: fracaoMorada,
+    fracaoRef: property.address || property.name, contratoNo: contract.pf_contract_no,
+    inicio: contract.start_date, renda: contract.rent, hoje: todayISO(),
+  };
+  const minuta = minutaAtualizacaoRenda(dados, {
+    ano: latestCoef.year, coeficiente: latestCoef.coefficient,
+    novaRenda: eligibility.suggestedRent, desde: eligibility.eligibleSince,
+  });
 
   return (
     <PapelImpresso
@@ -168,37 +163,7 @@ export default async function CartaPage({ params }: { params: Promise<{ contract
         </>
       }
     >
-        <div>
-          <p className="font-semibold">{landlord.name}</p>
-          <p className="text-tinta-2">NIF {landlord.nif ?? "n/d"}</p>
-        </div>
-
-        <div className="mt-8">
-          <p>Ex.mo(a) Senhor(a)</p>
-          <p className="font-medium">{contract.tenant_name}</p>
-          <p className="text-tinta-2">{fracaoMorada}</p>
-        </div>
-
-        <p className="mt-8 font-semibold">Assunto: {minuta.assunto}</p>
-
-        <div className="mt-6 space-y-4 leading-relaxed">
-          {minuta.paragrafos.map((p, i) => (
-            <p key={i}>{p}</p>
-          ))}
-        </div>
-
-        <div className="mt-12 grid grid-cols-2 gap-6">
-          <div>
-            <p className="text-xs text-tinta-3">Local</p>
-            <div className="mt-6 h-px w-full bg-regua-forte" />
-          </div>
-          <div>
-            <p className="text-xs text-tinta-3">Data</p>
-            <p className="mt-1">{fmtDate(todayISO())}</p>
-          </div>
-        </div>
-
-        <Assinaturas legendas={minuta.assinaturas} />
+        <FolhaDaCarta folha={montarFolha(minuta, dados)} />
 
         <p className="mt-16 text-xs leading-snug text-tinta-3">
           {minuta.nota} Carta gerada a partir dos dados do contrato; confirmar o enquadramento

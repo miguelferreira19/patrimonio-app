@@ -1,27 +1,22 @@
 import { Linha, Money, Seccao } from "@/components/kit";
-import { fmtDate, nomeProprio } from "@/lib/format";
-import { MINUTAS, enquadrarMinutas, passoDaEscada } from "@/lib/minutas";
-import { cartasDoCiclo } from "@/components/cartas";
-import type { EventoDoDiario } from "@/lib/portfolio/diario";
+import { nomeProprio } from "@/lib/format";
+import { MINUTAS, enquadrarMinutas } from "@/lib/minutas";
+import { sugestaoDeCarta } from "@/lib/portfolio/cartas";
 import { devedores } from "@/lib/portfolio/inquilinos";
 import { nomeDaFracao } from "@/lib/portfolio/predios";
 import type { Ativo, Snapshot } from "@/lib/portfolio/snapshot";
 
-export function ListaCobranca({ snap, diario }: { snap: Snapshot; diario: EventoDoDiario[] }) {
+export function ListaCobranca({ snap }: { snap: Snapshot }) {
   const lista = devedores(snap);
   return <Seccao titulo="Cobrança">
     {lista.length === 0 ? <div className="vazio rounded-2xl bg-carta p-5 text-sm">Tudo em dia</div> :
-      <div className="stagger divide-y divide-regua">{lista.flatMap((d) => d.contratos.map((c) => {
-        const cartas = cartasDoCiclo(diario, c.contract.id, c.desde, snap.hoje);
-        const passo = passoDaEscada({ mesesEmAtraso: c.meses, cartas, hoje: snap.hoje });
-        return <Linha key={c.contract.id} href={passo.proxima ? `/cartas/${passo.proxima}/${c.contract.id}` :
-          `/inquilinos/${encodeURIComponent(d.chave)}`} titulo={nomeProprio(d.nome)}
-          sub={nomeDaFracao(c.property)} tom="perda" valor={<Money value={c.divida} tom="perda" />}
-          etiqueta={passo.proxima ? MINUTAS[passo.proxima].label : "Resolução enviada"}>
-          <div className="text-xs text-tinta-2 tabular-nums">
-            {passo.quando ? `A partir de ${fmtDate(passo.quando)}` : passo.motivo}
-          </div>
-        </Linha>;
+      <div className="stagger divide-y divide-regua">{lista.flatMap((d) => d.contratos.flatMap((c) => {
+        const sugestao = sugestaoDeCarta(c.meses);
+        const sub = `${nomeDaFracao(c.property)} · ${c.meses === 1 ? "1 mês" : `${c.meses} meses`} em atraso`;
+        return sugestao.opcoes.map((tipo) => <Linha key={`${c.contract.id}:${tipo}`}
+          href={`/cartas/${tipo}/${c.contract.id}`} titulo={nomeProprio(d.nome)} sub={sub} tom="perda"
+          valor={<Money value={c.divida} tom="perda" />}
+          etiqueta={tipo === sugestao.proxima ? MINUTAS[tipo].label : `Opção: ${MINUTAS[tipo].label.toLowerCase()}`} />);
       }))}</div>}
   </Seccao>;
 }

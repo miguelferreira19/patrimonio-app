@@ -127,4 +127,60 @@ insert into public.landlords (name)
 select 'Herança de Miguel Ferreira'
 where not exists (select 1 from public.landlords where name = 'Herança de Miguel Ferreira');
 
+-- ---------- Portal: detalhe dos contratos e património (recolha do HP, só leitura) ----------
+alter table public.contracts
+  add column if not exists purpose text,              -- código da finalidade (ex. H_PERM, NH)
+  add column if not exists purpose_label text,
+  add column if not exists withholding_regime text,   -- label da retenção do 1.º locatário
+  add column if not exists pf_version int,
+  add column if not exists pf_state text;
+
+create table if not exists public.pf_contract_details (
+  pf_contract_no text not null,
+  account text not null,
+  versao int,
+  estado text,
+  raw jsonb not null,                                  -- objeto `contrato` do Portal (tem NIFs)
+  lido_em timestamptz not null default now(),
+  primary key (pf_contract_no, account)
+);
+
+create table if not exists public.pf_properties (
+  account text not null,
+  artigo text not null,
+  fraccao text not null default '',                    -- '' quando o artigo não tem fração
+  freguesia text not null,
+  tipo text not null,
+  quota text,
+  valor numeric,
+  valor_inicial numeric,
+  ano_inscricao int,
+  raw jsonb,
+  lido_em timestamptz not null default now(),
+  primary key (account, freguesia, tipo, artigo, fraccao)
+);
+
+alter table public.pf_contract_details enable row level security;
+alter table public.pf_properties enable row level security;
+
+drop policy if exists pf_contract_details_read on public.pf_contract_details;
+create policy pf_contract_details_read on public.pf_contract_details
+  for select to authenticated using (public.is_admin());
+
+drop policy if exists pf_properties_read on public.pf_properties;
+create policy pf_properties_read on public.pf_properties
+  for select to authenticated using (public.is_admin());
+
+-- Só a recolha (ligação direta) escreve; a app só lê.
+revoke all on public.pf_contract_details, public.pf_properties from public, anon, authenticated;
+grant select on public.pf_contract_details, public.pf_properties to authenticated;
+
+-- Imposto do Selo lançado automaticamente a partir do Portal (origem 'portal').
+alter table public.expenses drop constraint if exists expenses_category_check;
+alter table public.expenses add constraint expenses_category_check
+  check (category in ('imi', 'condominio', 'conservacao', 'seguro', 'obras', 'financiamento', 'outras', 'selo'));
+alter table public.expenses drop constraint if exists expenses_origem_check;
+alter table public.expenses add constraint expenses_origem_check
+  check (origem in ('registada', 'espelhada', 'estimada', 'portal'));
+
 notify pgrst, 'reload schema';

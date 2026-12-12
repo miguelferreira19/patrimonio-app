@@ -13,7 +13,10 @@ let contexto;
 const botao = (nome) => (props) => React.createElement("button", { "data-form": nome }, props.label || nome);
 Module._load = function (nome, parent, main) {
   if (nome === "next/link") return ({ children, ...props }) => React.createElement("a", props, children);
-  if (nome === "next/navigation") return { notFound: () => { throw new Error("404"); } };
+  if (nome === "next/navigation") return {
+    notFound: () => { throw new Error("404"); },
+    redirect: (destino) => { throw new Error(`REDIRECT:${destino}`); },
+  };
   if (nome === "@/lib/data") return { getSession: async () => contexto.sessao };
   if (nome === "@/lib/portfolio") return {
     getSnapshot: async () => contexto.snap,
@@ -120,62 +123,51 @@ async function verificarLoader() {
 async function pagina(caminho, props) {
   return renderToStaticMarkup(await require(path.join(raiz, "src/app/(app)", caminho, "page.tsx")).default(props));
 }
+const semParametros = { params: Promise.resolve({}), searchParams: Promise.resolve({}) };
+const predioDe = (chave) => ({ params: Promise.resolve({ chave }), searchParams: Promise.resolve({}) });
+
 async function verificarPaginas() {
   preparar();
-  const todos = await pagina("imoveis", { searchParams: Promise.resolve({}) });
+  const todos = await pagina("imoveis", semParametros);
   assert.match(todos, /3 prédios · 3 frações · 1 vaga<\/p>/);
-  assert.match(todos, /Com problemas/);
-  assert.match(todos, /Canalização urgente/);
-  assert.ok(todos.indexOf("Zulu") < todos.indexOf("Alfa"), "gravidade primeiro");
-  assert.doesNotMatch(todos, /Valor patrimonial|MesesLegenda|PropertyFormButton/);
-  const filtrada = await pagina("imoveis", { searchParams: Promise.resolve({ ver: "problemas" }) });
-  assert.doesNotMatch(filtrada, />Alfa</);
-  const vagas = await pagina("imoveis", { searchParams: Promise.resolve({ ver: "vagos" }) });
-  assert.doesNotMatch(vagas, />Zulu</);
-  assert.match(vagas, /\/imoveis\/123456-U-20/);
-  const predio = await pagina("imoveis/[chave]", { params: Promise.resolve({ chave: "123456-U-10" }), searchParams: Promise.resolve({}) });
+  assert.match(todos, />1 vaga</, "selo de vaga");
+  assert.match(todos, />em dia</, "selo de em dia");
+  assert.doesNotMatch(todos, /Com problemas|Prédios com vagas|Valor patrimonial/, "sem filtros nem problemas na lista");
+  assert.match(todos, /\/imoveis\/123456-U-20/);
+  const predio = await pagina("imoveis/[chave]", predioDe("123456-U-10"));
   assert.match(predio, /Problemas/); assert.match(predio, /\/gestao\/avaria/);
-  assert.match(predio, /Pessoa de Teste/); assert.match(predio, /celula-in/);
+  assert.match(predio, /Pessoa de Teste/);
+  assert.match(predio, /‹ Imóveis/, "link de volta ao pai");
+  assert.match(predio, /Em dia/);
+  assert.match(predio, /\/inquilinos\/nome%3Apessoa%20de%20teste/, "a fração com contrato leva à ficha do inquilino");
   assert.doesNotMatch(predio, />Em atraso</, "sem caixa de atraso quando a dívida é zero");
-  await assert.rejects(pagina("imoveis/[chave]", { params: Promise.resolve({ chave: "inexistente" }), searchParams: Promise.resolve({}) }), /404/);
+  await assert.rejects(pagina("imoveis/[chave]", predioDe("inexistente")), /404/);
   preparar(false, true);
-  assert.match(await pagina("imoveis", { searchParams: Promise.resolve({}) }), /class="vazio/);
+  assert.match(await pagina("imoveis", semParametros), /class="vazio/);
 }
 
-async function verificarGravidadeUm() {
-  preparar(false, false, { contracts: [
-    { ...contrato("c", "p"), term_kind: "desconhecido" },
-    contrato("cc", "a"),
-  ] });
-  contexto.sessao.supabase = cliente({ management_cases: [], expenses: [] });
-  const { prediosComProblemas } = require("./modelo.ts");
-  const lista = prediosComProblemas({ snap: contexto.snap, hoje: "2026-11-13", casos: [], despesas: [] });
-  assert.equal(lista.filter((p) => p.comProblemas).length, 1);
-  assert.ok(lista[0].problemas.some((p) => p.gravidade >= 2));
-  assert.deepEqual(lista.slice(1).map((p) => p.nome), ["Alfa", "Zulu"], "gravidade 1 não ordena como problema");
-  const html = await pagina("imoveis", { searchParams: Promise.resolve({ ver: "problemas" }) });
-  assert.doesNotMatch(html, />Alfa<|>Zulu</);
-  const todos = await pagina("imoveis", { searchParams: Promise.resolve({}) });
-  assert.match(todos, /1 a acompanhar/);
+async function verificarAtraso() {
   preparar(false, false, { payments: [
-    { contract_id: "c", ref_month: "2026-09-01", amount: 400, received_date: null },
+    { contract_id: "c", ref_month: "2026-08-01", amount: 400, received_date: null },
     { contract_id: "cc", ref_month: "2026-10-01", amount: 400, received_date: null },
   ] });
-  const predio = await pagina("imoveis/[chave]", { params: Promise.resolve({ chave: "123456-U-10" }), searchParams: Promise.resolve({}) });
+  const lista = await pagina("imoveis", semParametros);
+  assert.match(lista, />1 em atraso</, "selo de atraso no prédio");
+  const predio = await pagina("imoveis/[chave]", predioDe("123456-U-10"));
   assert.match(predio, />Em atraso</, "a dívida positiva conserva a caixa");
+  assert.match(predio, />set</); assert.match(predio, />out</);
 }
 
 async function verificarFracao() {
   for (const admin of [false, true]) for (const tab of ["resumo", "pagamentos", "contrato", "documentos", "despesas"]) {
     preparar(admin);
-    const resultado = await pagina("fracoes/[id]", { params: Promise.resolve({ id: "p" }), searchParams: Promise.resolve({ tab }) });
+    const resultado = await pagina("fracoes/[id]", { params: Promise.resolve({ id: "v" }), searchParams: Promise.resolve({ tab }) });
     for (const rotulo of ["Resumo", "Pagamentos", "Contrato", "Documentos", "Despesas"]) assert.ok(resultado.includes(rotulo));
-    assert.match(resultado, /\/inquilinos\//);
-    assert.ok(resultado.indexOf("Problemas") < resultado.indexOf('aria-label="Secções da fração"'));
-    for (const nome of ["PropertyFormButton", "DeletePropertyButton", "EndContractButton", "QuotaEvidence"]) assert.equal(resultado.includes('data-form="' + nome + '"'), admin, nome);
+    assert.match(resultado, /‹ Prédio/);
+    assert.doesNotMatch(resultado, /\/manutencao|\/vagas|voltar=/);
+    for (const nome of ["PropertyFormButton", "DeletePropertyButton", "QuotaEvidence"]) assert.equal(resultado.includes('data-form="' + nome + '"'), admin, nome);
     if (tab === "documentos") assert.equal(resultado.includes('data-form="Carregar"'), admin);
-    if (tab === "despesas") assert.equal(resultado.includes('data-form="ExpenseFormButton"'), admin);
-    if (tab === "contrato") assert.equal(resultado.includes('data-form="DeleteContractButton"'), admin);
+    assert.doesNotMatch(resultado, /data-form="ExpenseFormButton"/, "sem lançamento manual de despesas");
   }
 }
 
@@ -191,20 +183,18 @@ function verificarHistorico() {
   assert.equal(h.years[2].totalReceived, 450);
   const terminado = buildContractHistory({ ...c, end_date: "2025-12-31" }, pagamentos, "2026-10-01", 2026);
   assert.ok(terminado.years[2].months.every((m) => m.status === "fora"));
-  const { tiraDaFracao } = require("./modelo.ts");
-  preparar();
-  assert.equal(tiraDaFracao(contexto.snap.ativos[0], contexto.snap).at(-1).estado, "por_receber");
-  assert.ok(tiraDaFracao(contexto.snap.ativos[1], contexto.snap).every((m) => m.estado === "fora"));
 }
 
 async function verificarEstadosEspeciais() {
   preparar(false, false, { landlords: [{ id: "l", name: "Senhorio de teste" }],
     receiptsRecentes: [{ contract_id: "c", ref_month: "2026-07-01", issue_date: "2026-07-02", landlord_id: "l", amount: 400 }],
   });
-  const props = { params: Promise.resolve({ id: "p" }), searchParams: Promise.resolve({}) };
-  const parada = await pagina("fracoes/[id]", props);
+  const parada = await pagina("imoveis/[chave]", predioDe("123456-U-10"));
   assert.match(parada, /Sem informação/);
   assert.doesNotMatch(parada, />Em dia</);
+  const props = { params: Promise.resolve({ id: "p" }), searchParams: Promise.resolve({}) };
+  await assert.rejects(pagina("fracoes/[id]", props), /REDIRECT:\/inquilinos\/nome%3Apessoa%20de%20teste/,
+    "com contrato ativo, a fração é a ficha do inquilino");
   for (const [status, rotulo] of [["terreno", "Terreno"], ["vendido", "Vendida"]]) {
     preparar(false, false, { properties: [propriedade("p", "Casa de teste", "123456-U-10", status)], contracts: [] });
     const resultado = await pagina("fracoes/[id]", props);
@@ -213,14 +203,13 @@ async function verificarEstadosEspeciais() {
   }
   preparar();
   await assert.rejects(pagina("fracoes/[id]", { params: Promise.resolve({ id: "inexistente" }), searchParams: Promise.resolve({}) }), /404/);
-  const semProblemas = await pagina("fracoes/[id]", { params: Promise.resolve({ id: "a" }), searchParams: Promise.resolve({ tab: "invalido", voltar: "//externo.test" }) });
-  assert.doesNotMatch(semProblemas, />Problemas</);
-  assert.match(semProblemas, /href="\/imoveis"/);
+  const vaga = await pagina("fracoes/[id]", { params: Promise.resolve({ id: "v" }), searchParams: Promise.resolve({ tab: "invalido" }) });
+  assert.match(vaga, /href="\/imoveis\/123456-U-20"/, "a fração vaga volta ao prédio");
 }
 
 async function main() {
-  await verificarLoader(); verificarHistorico(); await verificarPaginas(); await verificarGravidadeUm();
+  await verificarLoader(); verificarHistorico(); await verificarPaginas(); await verificarAtraso();
   await verificarFracao(); await verificarEstadosEspeciais();
-  console.log("OK: T32, loader paginado, anos civis fechados, falhas visíveis, filtros, ordem, problemas e cinco separadores (SSR sintético).");
+  console.log("OK: loader paginado, anos civis fechados, falhas visíveis, selos dos prédios, estados das frações, redirecionamento para a ficha e cinco separadores da fração vaga (SSR sintético).");
 }
 main().catch((erro) => { console.error(erro); process.exitCode = 1; });
