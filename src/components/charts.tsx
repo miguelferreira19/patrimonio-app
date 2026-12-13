@@ -19,8 +19,6 @@
 
 import {
   Area,
-  Bar,
-  Cell,
   ComposedChart,
   LabelList,
   Line,
@@ -31,8 +29,7 @@ import {
   YAxis,
 } from "recharts";
 import type { TooltipProps } from "recharts";
-import { fmtEur, fmtNum, fmtPct } from "@/lib/format";
-import { mesAbaixo } from "@/lib/monthcell";
+import { fmtEur } from "@/lib/format";
 import { useReducedMotion } from "./use-reduced-motion";
 
 /** Os gráficos desenham-se UMA vez, ao montar (420ms, ease-out), e nunca com
@@ -48,24 +45,9 @@ function useAnim() {
 const TINTA = "var(--s-tinta)";
 const TINTA_3 = "var(--s-tinta-3)";
 const REGUA = "var(--s-regua)";
-const ATENCAO = "var(--s-atencao)";
-const PERDA = "var(--s-perda)";
 const FUTURO = "var(--s-futuro)";
 
 const EIXO = { fontSize: 12, fill: TINTA_3 } as const;
-
-const SERIES_ORDER: Record<string, number> = {
-  recebido: 0,
-  liquido: 1,
-  esperado: 2,
-};
-
-export interface MonthlyFlowDatum {
-  month: string;
-  label: string;
-  esperado: number;
-  recebido: number;
-}
 
 // Chave em linha (nunca uma caixa) para identificar a série no tooltip: mais leve à
 // densidade do tooltip. Tracejada para "esperado", que é referência e não medição.
@@ -86,137 +68,12 @@ function SeriesSwatch({ color, dashed }: { color: string; dashed?: boolean }) {
   );
 }
 
+
 function Balao({ children }: { children: React.ReactNode }) {
   return (
     <div className="rounded-lg border border-regua bg-elevado px-3 py-2 text-xs shadow-sm">
       {children}
     </div>
-  );
-}
-
-function FlowTooltip({ active, payload, label }: TooltipProps<number, string>) {
-  if (!active || !payload || payload.length === 0) return null;
-  const sorted = [...payload].sort(
-    (a, b) => (SERIES_ORDER[String(a.dataKey)] ?? 9) - (SERIES_ORDER[String(b.dataKey)] ?? 9),
-  );
-  return (
-    <Balao>
-      <p className="mb-1.5 font-medium text-tinta">{label}</p>
-      <div className="space-y-1">
-        {sorted.map((entry) => (
-          <div key={String(entry.dataKey)} className="flex items-center gap-2">
-            <SeriesSwatch color={entry.color ?? TINTA_3} dashed={entry.dataKey === "esperado"} />
-            <span className="flex-1 text-tinta-2">{entry.name}</span>
-            <span className="font-medium tabular-nums text-tinta">{fmtEur(entry.value)}</span>
-          </div>
-        ))}
-      </div>
-    </Balao>
-  );
-}
-
-
-
-/**
- * O ano civil acumulado contra o mesmo ponto do ano anterior. Responde à pergunta que os
- * 12 meses móveis nunca respondem: "quanto já entrou este ano, e vamos melhor ou pior?".
- * A área cheia é o ano corrente (dinheiro confirmado, logo tinta); o ano anterior é uma
- * linha tracejada recessiva, porque é referência e não medição nova. A série do ano
- * corrente pára no mês em curso: os meses por vir vêm a `null` de propósito, para a linha
- * não cair a pique até zero e sugerir uma quebra que não existe.
- */
-
-/**
- * O dinheiro que ENTROU, mês a mês. Barras, não linha: cada mês é uma medição fechada, e
- * uma linha entre dois meses sugere uma continuidade que não existe.
- *
- * A barra fica ÂMBAR no mês em que entrou menos do que o esperado — é a única leitura que
- * interessa aqui, e evita uma segunda série a competir com a primeira. O esperado é a
- * renda de REFERÊNCIA (o que o contrato costuma receber, líquido de retenção), nunca a
- * contratada: com a contratada, os inquilinos-empresa que retêm 25% abriam um buraco
- * permanente que não é falha de cobrança nenhuma.
- *
- * NÃO leva o líquido. As despesas do Anexo F ficam todas a 31-12 (a declaração só diz o
- * ano), e um líquido mensal desenhava um penhasco em dezembro que é artefacto da data,
- * não do negócio — ver V3.md, achado 7 da auditoria de 2026-07-29.
- */
-export function FluxoMensalChart({ data }: { data: MonthlyFlowDatum[] }) {
-  // A FALTA passa a ser DESENHADA, não deduzida (pedido do utilizador, 16/10: os gráficos
-  // eram pouco fáceis de ler). Antes via-se a barra do recebido e uma linha tracejada por
-  // cima, e cabia a quem lia medir a olho a distância entre as duas — justamente a parte
-  // que interessa. Agora a barra sobe sempre até ao esperado: o que entrou a tinta cheia, o
-  // que faltou em âmbar esbatido por cima. A altura total é a meta, e o bloco claro é o
-  // buraco. Mantém-se a linha do esperado, que é a única coisa que ainda diz alguma coisa
-  // nos meses em que se recebeu MAIS do que a referência.
-  //
-  // Sem grelha de fundo, de propósito (ver o cabeçalho deste ficheiro): em vez de obrigar a
-  // seguir uma linha até ao eixo, os meses que ficaram aquém trazem o valor em falta
-  // escrito por cima. São poucos — é esse o ponto —, por isso não se amontoam.
-  // A falta só se desenha quando o mês ficou MESMO aquém (`mesAbaixo`, a tolerância de 90%
-  // de cada contrato). Com `esperado - recebido > 0` cru, 10 dos 11 meses levavam tampa e
-  // etiqueta, e as etiquetas sobrepunham-se num borrão — que é o mesmo alarme cego que o
-  // `mesAbaixo` já tinha sido criado para matar ("era 1 € abaixo, e com 40 contratos há
-  // sempre um inquilino atrasado"). Assim ficam três, e as barras voltam a ter a forma do
-  // que entrou em vez de chegarem todas à meta.
-  const comFalta = data.map((d) => ({ ...d, falta: mesAbaixo(d) ? Math.max(0, d.esperado - d.recebido) : 0 }));
-  // UMA etiqueta, no pior mês. Com três, duas calharam em meses seguidos e sobrepuseram-se:
-  // numa coluna de ~45 px não cabe "−1 200" ao lado de outro. Os restantes meses abaixo
-  // continuam a ver-se pela tampa âmbar, e os valores exatos estão a um toque, em "Ver
-  // valores mês a mês". Um número que se lê vale mais do que três que se atropelam.
-  const anim = useAnim();
-  const pior = comFalta.reduce((melhor, d, i) => (d.falta > (comFalta[melhor]?.falta ?? 0) ? i : melhor), -1);
-  return (
-    <ResponsiveContainer width="100%" height={260}>
-      <ComposedChart accessibilityLayer data={comFalta} margin={{ top: 22, right: 16, left: 4, bottom: 0 }}>
-        <defs>
-          <linearGradient id="tinta-barra" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor={TINTA} stopOpacity={0.82} />
-            <stop offset="1" stopColor={TINTA} stopOpacity={1} />
-          </linearGradient>
-        </defs>
-        <XAxis dataKey="label" tick={EIXO} axisLine={false} tickLine={false} />
-        <YAxis
-          tickFormatter={(v: number) => fmtEur(v)}
-          tick={EIXO}
-          axisLine={false}
-          tickLine={false}
-          width={72}
-        />
-        <ReferenceLine y={0} stroke={REGUA} />
-        <Bar dataKey="recebido" stackId="mes" name="Recebido" {...anim} maxBarSize={38}>
-          {comFalta.map((d) => (
-            // Cantos redondos só quando o recebido é o topo da barra; com falta por cima,
-            // arredondar aqui abria um entalhe a meio da coluna.
-            <Cell key={d.month} fill="url(#tinta-barra)" radius={d.falta > 0 ? 0 : ([7, 7, 0, 0] as never)} />
-          ))}
-        </Bar>
-        <Bar
-          dataKey="falta"
-          stackId="mes"
-          name="Faltou"
-          {...anim}
-          radius={[7, 7, 0, 0]}
-          maxBarSize={38}
-          fill={ATENCAO}
-          fillOpacity={0.38}
-        >
-          <LabelList dataKey="falta" content={<EtiquetaFalta pior={pior} />} />
-        </Bar>
-        <Line
-          dataKey="esperado"
-          {...anim}
-          name="Esperado"
-          type="monotone"
-          stroke={TINTA_3}
-          strokeWidth={1.5}
-          strokeDasharray="4 3"
-          strokeLinecap="round"
-          dot={false}
-          activeDot={false}
-        />
-        <Tooltip content={<FlowTooltip />} cursor={{ fill: REGUA, fillOpacity: 0.35 }} />
-      </ComposedChart>
-    </ResponsiveContainer>
   );
 }
 
@@ -239,41 +96,6 @@ function EtiquetaFimDeLinha({
   return (
     <text x={x} y={y - 8} textAnchor="end" className="tabular-nums" fontSize={11} fontWeight={600} fill={TINTA}>
       {fmtEur(value)}
-    </text>
-  );
-}
-
-/** O que faltou, escrito por cima da coluna. Só aparece quando faltou alguma coisa. */
-function EtiquetaFalta({
-  x,
-  y,
-  width,
-  value,
-  index,
-  pior,
-}: {
-  x?: number;
-  y?: number;
-  width?: number;
-  value?: number;
-  index?: number;
-  pior?: number;
-}) {
-  if (index !== pior || !value || value <= 0 || x === undefined || y === undefined || width === undefined)
-    return null;
-  return (
-    <text
-      x={x + width / 2}
-      y={y - 6}
-      textAnchor="middle"
-      className="tabular-nums"
-      fontSize={10}
-      fontWeight={500}
-      fill={ATENCAO}
-    >
-      {/* Sem o "€": o eixo já o diz, e a etiqueta tem de caber na largura de uma coluna. */}
-      {"−"}
-      {fmtNum(Math.round(value), 0)}
     </text>
   );
 }
@@ -380,35 +202,6 @@ export function ProjecaoChart({ data }: { data: ProjecaoDatum[] }) {
         <Tooltip content={<ProjecaoTooltip />} cursor={{ stroke: REGUA }} />
       </ComposedChart>
     </ResponsiveContainer>
-  );
-}
-
-/** Um mês cobrado por inteiro não merece cor. Só a falta é que fala. */
-function corDaTaxa(taxa: number): string {
-  if (taxa >= 1) return TINTA;
-  if (taxa >= 0.8) return ATENCAO;
-  return PERDA;
-}
-
-function RateTooltip({ active, payload, label }: TooltipProps<number, string>) {
-  if (!active || !payload || payload.length === 0) return null;
-  return (
-    <Balao>
-      <p className="font-medium text-tinta">{label}</p>
-      <p className="mt-0.5 text-tinta-2">
-        Cobrado:{" "}
-        <span className="font-medium tabular-nums text-tinta">{fmtPct(payload[0]?.value, 0)}</span>
-      </p>
-    </Balao>
-  );
-}
-
-function LegendChip({ color, label }: { color: string; label: string }) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
-      {label}
-    </span>
   );
 }
 

@@ -1,17 +1,15 @@
 import { upcomingContractEnds } from "../calc";
 import { monthLabel } from "../format";
 import { quotasDeclarantes, scopedExpense } from "../gestao";
-import type { ManagementCase } from "../gestao";
 import { classifyUso } from "../irs";
 import { EXPENSE_CATEGORY_LABEL } from "../types";
 import type { Expense } from "../types";
 import { emAtrasoDaCarteira } from "./insights";
-import { chaveDoPredio } from "./predios";
 import type { Ativo, Snapshot } from "./snapshot";
 
 export type TipoDeProblema =
   | "em_atraso" | "vaga" | "renda_parada" | "contrato_a_terminar"
-  | "avaria" | "despesa_em_falta" | "prazo_desconhecido";
+  | "despesa_em_falta" | "prazo_desconhecido";
 
 export type Problema = {
   tipo: TipoDeProblema;
@@ -22,11 +20,9 @@ export type Problema = {
   href?: string;
 };
 
-export type CasoAberto = Pick<ManagementCase, "id" | "property_id" | "kind" | "status" | "priority" | "title">;
 export type DespesaAnual = Expense;
 export type EntradaDeProblemas = {
   snap: Snapshot;
-  casos: CasoAberto[];
   despesas: DespesaAnual[];
   hoje: string;
 };
@@ -130,31 +126,6 @@ export function problemasDaFracao(propertyId: string, e: EntradaDeProblemas): Pr
       texto: `Em atraso: ${r.streak} ${r.streak === 1 ? "mês" : "meses"}`, valor: r.debt, href: `/fracoes/${propertyId}`,
     }));
   ps.push(...problemaDaVaga(a, e.hoje), ...problemasDoContrato(a, e.hoje));
-  for (const caso of e.casos) {
-    if (caso.property_id !== propertyId || caso.kind !== "manutencao" || caso.status === "concluido") continue;
-    ps.push({
-      tipo: "avaria", gravidade: caso.priority === "urgente" || caso.priority === "alta" ? 3 : 2,
-      texto: caso.title, href: `/gestao/${caso.id}`,
-    });
-  }
   ps.push(...despesasEmFalta(a, e));
   return ps.sort(ordenar);
-}
-
-export function problemasPorPredio(e: EntradaDeProblemas): Map<string, Problema[]> {
-  const porPredio = new Map<string, Problema[]>();
-  for (const { property } of e.snap.ativos) {
-    const { chave } = chaveDoPredio(property.matriz_article, property.id);
-    const ps = porPredio.get(chave) ?? [];
-    ps.push(...problemasDaFracao(property.id, e));
-    porPredio.set(chave, ps);
-  }
-  for (const ps of porPredio.values()) ps.sort(ordenar);
-  return porPredio;
-}
-
-export function contarPorGravidade(ps: Problema[]): { g3: number; g2: number; g1: number } {
-  const contagem = { g3: 0, g2: 0, g1: 0 };
-  for (const p of ps) contagem[`g${p.gravidade}`] += 1;
-  return contagem;
 }

@@ -12,7 +12,6 @@ const contrato: ContratoDoControlo = {
 };
 const contexto: ContextoDoControlo = {
   contratos: [contrato], hoje: "2026-11-13",
-  ultimoContactoPorContrato: new Map(), mesesEmAtrasoPorContrato: new Map(),
 };
 function recibo(p: Partial<Observacao> = {}): Observacao {
   return {
@@ -185,31 +184,17 @@ for (const [receivedDate, n] of [["2026-11-13", 0], ["2026-11-14", 1],
 assert.equal(doTipo("data_estranha", [recibo({ receivedDate: "2026-11-14" }),
   recibo({ state: "anulado", receivedDate: "2026-11-14" })]).length, 1);
 
-for (const [meses, contacto, gravidade] of [
-  [1, undefined, 0], [2, undefined, 2], [3, undefined, 2], [4, undefined, 3],
-  [2, "2026-10-14", 0], [2, "2026-10-13", 2], [2, "2026-11-13", 0],
-  [2, "2026-11-14", 2],
-] as const) {
-  const ctx = { ...contexto, mesesEmAtrasoPorContrato: new Map([[contrato.id, meses]]),
-    ultimoContactoPorContrato: new Map(contacto ? [[contrato.id, contacto]] : []) };
-  const s = doTipo("atraso_sem_contacto", [recibo()], ctx);
-  assert.equal(s.length, gravidade ? 1 : 0, `${meses} meses, contacto ${contacto}`);
-  if (gravidade) assert.equal(s[0].gravidade, gravidade);
-}
-const atraso = { ...contexto, mesesEmAtrasoPorContrato: new Map([[contrato.id, 4]]) };
-assert.equal(doTipo("atraso_sem_contacto", [], atraso).length, 1, "não exige observações");
-
 assert.deepEqual(sinais([], contexto), []);
 assert.deepEqual(resumoDoControlo([]), { emissao_tardia: 0, lote: 0, anulado_sem_substituto: 0,
   anulado_reemitido: 0, valor_diferente: 0, retencao_inconsistente: 0, mes_saltado: 0,
-  data_estranha: 0, atraso_sem_contacto: 0 });
+  data_estranha: 0 });
 const todos = [...lote, anulado, recibo({ firstSeen: "2026-11-05", amount: 550 }),
   mensal("2026-06", { withholding: 0 }), recibo({ receiptKey: "futuro", receivedDate: "2026-12-01" })];
 const antes = JSON.stringify(todos);
-const resultado = sinais(todos, atraso);
+const resultado = sinais(todos, contexto);
 assert.equal(JSON.stringify(todos), antes, "não altera observações");
-assert.deepEqual(sinais([...todos].reverse(), atraso), resultado, "ordem de entrada não muda sinais nem ids");
-assert.deepEqual(sinais([...todos, ...todos], atraso), resultado, "observações repetidas não duplicam factos");
+assert.deepEqual(sinais([...todos].reverse(), contexto), resultado, "ordem de entrada não muda sinais nem ids");
+assert.deepEqual(sinais([...todos, ...todos], contexto), resultado, "observações repetidas não duplicam factos");
 assert.equal(new Set(resultado.map((s) => s.id)).size, resultado.length);
 assert.equal(Object.values(resumoDoControlo(resultado)).reduce((a, b) => a + b, 0), resultado.length);
 for (let i = 1; i < resultado.length; i++) {

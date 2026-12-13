@@ -23,10 +23,6 @@ export async function requireAdmin() {
   return exigirPapel(["admin"], "Apenas o administrador pode alterar dados.");
 }
 
-export async function requireGestor() {
-  return exigirPapel(["admin", "gestor"], "Só o administrador ou um gestor podem registar isto.");
-}
-
 export function fail(e: unknown): { ok: false; error: string } {
   const msg = e instanceof Error ? e.message : String(e);
   return { ok: false, error: msg };

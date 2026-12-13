@@ -1,9 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, requireGestor, fail, type ActionResult } from "./util";
+import { requireAdmin, fail, type ActionResult } from "./util";
 import { eData, eNumero, exigir } from "../validar";
-import { parseAllocations, receiptCandidates, validMonth, type ManagementCase } from "../gestao";
+import { parseAllocations, receiptCandidates, validMonth } from "../gestao";
 import { linhas } from "../supabase/dados";
 import { BUCKET, escopoSeguro } from "../documentos";
 import { todayISO } from "../format";

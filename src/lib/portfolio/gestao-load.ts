@@ -4,8 +4,6 @@ import { paginateAll } from "../paginate";
 import { linhas } from "../supabase/dados";
 import type { Receipt } from "../types";
 import type {
-  ManagementCase,
-  ManagementEvent,
   OperationHistory,
   PaymentAllocation,
   PaymentMovement,
@@ -22,9 +20,7 @@ async function all<T>(client: Client, table: string, order: string) {
 export const getManagement = cache(async () => {
   const { supabase, user } = await getSession();
   if (!user) throw new Error("Sessão expirada, volta a entrar.");
-  const [cases, events, movements, allocations, confirmations, receiptLinks] = await Promise.all([
-    all<ManagementCase>(supabase, "management_cases", "id"),
-    all<ManagementEvent>(supabase, "management_events", "id"),
+  const [movements, allocations, confirmations, receiptLinks] = await Promise.all([
     all<PaymentMovement>(supabase, "payment_movements", "id"),
     paginateAll<PaymentAllocation>(async (from, to) =>
       linhas<PaymentAllocation>(
@@ -60,7 +56,7 @@ export const getManagement = cache(async () => {
       ),
     ),
   ]);
-  return { cases, events, movements, allocations, confirmations, receiptLinks };
+  return { movements, allocations, confirmations, receiptLinks };
 });
 export const getReceiptsInPeriod = cache(async (from: string, to: string): Promise<Receipt[]> => {
   const { supabase, user } = await getSession();

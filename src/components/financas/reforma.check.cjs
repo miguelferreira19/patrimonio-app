@@ -58,14 +58,9 @@ function controlo() {
   const m = carregar("src/components/controlo/modelo.ts");
   const contrato = { id: "c1", pf_contract_no: "pf1", tenant_name: "Oficina Azul, Lda", tenant_nif: null };
   const atualizacao = { contract_id: "c1", new_rent: 510 };
-  const diario = [{ contratoId: "c1", tipo: "nota", dia: "2026-11-13" },
-    { contratoId: "c1", tipo: "contacto", dia: "2026-10-05" }];
-  const ctx = m.contextoDoControlo([contrato], [atualizacao],
-    [{ contratos: [{ contract: contrato, meses: 3 }] }], diario, "2026-11-13");
+  const ctx = m.contextoDoControlo([contrato], [atualizacao], "2026-11-13");
   assert.equal(ctx.contratos[0].empresa, true);
   assert.deepEqual(ctx.contratos[0].atualizacoes, [atualizacao]);
-  assert.equal(ctx.mesesEmAtrasoPorContrato.get("c1"), 3);
-  assert.equal(ctx.ultimoContactoPorContrato.get("c1"), "2026-10-05");
   for (const nif of ["512345678", "612345678", "912345678"]) {
     assert.equal(m.eEmpresa({ tenant_nif: nif, tenant_name: "Azul" }), true);
   }
@@ -74,7 +69,7 @@ function controlo() {
   }
   assert.equal(m.eEmpresa({ tenant_nif: "212345678", tenant_name: "Joana Silva" }), false);
   const sinais = [{ id: "a", tipo: "emissao_tardia" }, { id: "b", tipo: "anulado_reemitido" },
-    { id: "c", tipo: "atraso_sem_contacto" }, { id: "d", tipo: "valor_diferente" }];
+    { id: "c", tipo: "valor_diferente" }, { id: "d", tipo: "valor_diferente" }];
   const estados = [{ kind: "controlo", subject: "a", dismissed_at: "2026-11-13", note: "Visto" },
     { kind: "controlo", subject: "b", dismissed_at: "2026-11-13", note: "Justificado" },
     { kind: "prazo", subject: "c", dismissed_at: "2026-11-13" }];

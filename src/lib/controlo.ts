@@ -20,15 +20,12 @@ export type Sinal = {
 };
 export type ContextoDoControlo = {
   contratos: ContratoDoControlo[]; hoje: string;
-  /** Chaves dos dois mapas: id interno do contrato. */
-  ultimoContactoPorContrato: Map<string, string>;
-  mesesEmAtrasoPorContrato: Map<string, number>;
 };
 type Indexada = { obs: Observacao; meses: string[] };
 type Extra = Partial<Pick<Sinal, "dia" | "valor" | "dias">>;
 const TIPOS: TipoDeSinal[] = ["emissao_tardia", "lote", "anulado_sem_substituto",
   "anulado_reemitido", "valor_diferente", "retencao_inconsistente", "mes_saltado",
-  "data_estranha", "atraso_sem_contacto"];
+  "data_estranha"];
 const centimos = (v: number) => Math.round(v * 100);
 const diaDaObservacao = (o: Observacao) => o.firstSeen ?? o.receivedDate ?? o.periodStart;
 const diasEntre = (a: string, b: string) =>
@@ -152,19 +149,6 @@ function sinaisDaJanela(emitidos: Indexada[], c: ContratoDoControlo | undefined,
   }
   return saida;
 }
-function sinalDeContacto(c: ContratoDoControlo, recibos: Indexada[], ctx: ContextoDoControlo): Sinal[] {
-  const meses = ctx.mesesEmAtrasoPorContrato.get(c.id) ?? 0;
-  const contacto = ctx.ultimoContactoPorContrato.get(c.id);
-  const diasSemContacto = contacto ? diasEntre(contacto, ctx.hoje) : Infinity;
-  if (meses < 2 || (diasSemContacto >= 0 && diasSemContacto <= 30)) return [];
-  const ultima = [...recibos].sort((a, b) =>
-    diaDaObservacao(b.obs).localeCompare(diaDaObservacao(a.obs)))[0]?.obs;
-  return [{ id: `atraso_sem_contacto:${c.pf_contract_no}:${toMonthKey(ctx.hoje)}`,
-    tipo: "atraso_sem_contacto", gravidade: meses >= 4 ? 3 : 2,
-    contrato: c.pf_contract_no ?? "", inquilino: nomeProprio(c.tenant_name), conta: ultima?.conta ?? "",
-    dia: ctx.hoje, texto: `O contrato tem ${meses} meses em atraso sem contacto registado nos últimos 30 dias.` }];
-}
-
 export function sinais(obs: Observacao[], ctx: ContextoDoControlo): Sinal[] {
   const fim = toMonthKey(ctx.hoje), inicio = addMonthsKey(fim, 1 - JANELA_DO_CONTROLO_MESES);
   const naJanela = (r: Indexada) => r.meses.some((m) => m >= inicio && m <= fim);
@@ -186,9 +170,6 @@ export function sinais(obs: Observacao[], ctx: ContextoDoControlo): Sinal[] {
     saida.push(...sinaisDeLotes(recibos.filter(naJanela), c), ...sinaisDaJanela(emitidos, c, ctx.hoje));
     for (const r of anulados.filter(naJanela)) saida.push(...sinalDeAnulacao(r, emitidos, c));
     for (const r of emitidos.filter(naJanela)) saida.push(...sinalDeValor(r, c, totais, ctx.hoje));
-  }
-  for (const c of ctx.contratos) {
-    if (c.pf_contract_no) saida.push(...sinalDeContacto(c, porContrato.get(c.pf_contract_no) ?? [], ctx));
   }
   return [...new Map(saida.map((s) => [s.id, s])).values()].sort((a, b) =>
     b.gravidade - a.gravidade || b.dia.localeCompare(a.dia) || a.id.localeCompare(b.id));

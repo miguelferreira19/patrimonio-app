@@ -1,6 +1,5 @@
 import type { ContextoDoControlo, Sinal, TipoDeSinal } from "@/lib/controlo";
-import { ultimoContacto, type EventoDoDiario } from "@/lib/portfolio/diario";
-import { chaveDoInquilino, type Devedor } from "@/lib/portfolio/inquilinos";
+import { chaveDoInquilino } from "@/lib/portfolio/inquilinos";
 import type { Contract, InsightState, RentUpdate } from "@/lib/types";
 
 export const FILTROS: Array<{ id: string; rotulo: string; tipos: TipoDeSinal[] }> = [
@@ -8,7 +7,6 @@ export const FILTROS: Array<{ id: string; rotulo: string; tipos: TipoDeSinal[] }
   { id: "emissao", rotulo: "Emissão", tipos: ["emissao_tardia", "lote", "data_estranha"] },
   { id: "anulados", rotulo: "Anulados", tipos: ["anulado_sem_substituto", "anulado_reemitido"] },
   { id: "valores", rotulo: "Valores", tipos: ["valor_diferente", "retencao_inconsistente", "mes_saltado"] },
-  { id: "tolerancia", rotulo: "Tolerância", tipos: ["atraso_sem_contacto"] },
 ];
 
 export function eEmpresa(c: Pick<Contract, "tenant_nif" | "tenant_name">): boolean {
@@ -16,19 +14,12 @@ export function eEmpresa(c: Pick<Contract, "tenant_nif" | "tenant_name">): boole
 }
 
 export function contextoDoControlo(
-  contratos: Contract[], atualizacoes: RentUpdate[], dividas: Devedor[],
-  diario: EventoDoDiario[], hoje: string,
+  contratos: Contract[], atualizacoes: RentUpdate[], hoje: string,
 ): ContextoDoControlo {
-  const ultimoContactoPorContrato = new Map<string, string>();
-  for (const c of contratos) {
-    const ultimo = ultimoContacto(diario.filter((e) => e.contratoId === c.id && e.dia <= hoje));
-    if (ultimo) ultimoContactoPorContrato.set(c.id, ultimo.dia);
-  }
   return {
-    hoje, ultimoContactoPorContrato,
+    hoje,
     contratos: contratos.map((c) => ({ ...c, empresa: eEmpresa(c),
       atualizacoes: atualizacoes.filter((a) => a.contract_id === c.id) })),
-    mesesEmAtrasoPorContrato: new Map(dividas.flatMap((d) => d.contratos.map((c) => [c.contract.id, c.meses]))),
   };
 }
 

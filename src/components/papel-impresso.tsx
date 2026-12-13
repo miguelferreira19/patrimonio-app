@@ -43,16 +43,3 @@ export function PapelImpresso({
   );
 }
 
-/** Linhas de assinatura no fim da folha. Uma por interveniente. */
-export function Assinaturas({ legendas }: { legendas: string[] }) {
-  return (
-    <div className="mt-16 space-y-10">
-      {legendas.map((l) => (
-        <div key={l}>
-          <div className="h-px w-64 bg-zinc-400" />
-          <p className="mt-1.5 text-xs text-zinc-500">{l}</p>
-        </div>
-      ))}
-    </div>
-  );
-}

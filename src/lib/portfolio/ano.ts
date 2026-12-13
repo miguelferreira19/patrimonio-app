@@ -28,7 +28,6 @@ import type {
   Landlord,
   Property,
   PropertyOwner,
-  Receipt,
 } from "../types";
 import { linhas } from "../supabase/dados";
 

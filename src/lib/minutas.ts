@@ -10,7 +10,7 @@
 
 import { fmtDate } from "./format";
 import {
-  NOTAS_COBRANCA, dataPorExtenso, identificaLocado, minutaAcordoPorPreencher,
+  NOTAS_COBRANCA, identificaLocado, minutaAcordoPorPreencher,
   minutaInterpelacao, minutaLembrete, minutaResolucao, type DividaDaCarta,
 } from "./minutas-cobranca";
 import { MINUTA_RENDA, NOTA_OPOSICAO, minutaOposicao } from "./minutas-contrato";

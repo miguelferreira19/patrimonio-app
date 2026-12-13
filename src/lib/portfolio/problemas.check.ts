@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { contarPorGravidade, problemasDaFracao, problemasPorPredio } from "./problemas";
-import type { CasoAberto, DespesaAnual, EntradaDeProblemas, TipoDeProblema } from "./problemas";
+import { problemasDaFracao } from "./problemas";
+import type { DespesaAnual, EntradaDeProblemas, TipoDeProblema } from "./problemas";
 import { buildSnapshot } from "./snapshot";
 import type { RawData } from "./load";
 import type { Contract, Expense, Property } from "../types";
@@ -20,16 +20,12 @@ const contrato = (over: Partial<Contract> = {}): Contract => ({
 const pagamento = (contract_id: string, ref_month: string, amount = 400) => ({
   contract_id, ref_month, amount, received_date: ref_month,
 });
-const caso = (over: Partial<CasoAberto> = {}): CasoAberto => ({
-  id: "avaria", property_id: "p", kind: "manutencao", title: "Reparar canalização",
-  status: "aberto", priority: "normal", ...over,
-});
 const despesa = (over: Partial<Expense> = {}): DespesaAnual => ({
   id: "despesa", property_id: "p", landlord_id: null, category: "imi",
   expense_date: "2024-12-31", amount: 200, description: null, origem: "registada", ...over,
 });
 function entrada(
-  raw: Partial<RawData> = {}, casos: CasoAberto[] = [], despesas: DespesaAnual[] = [], hoje = HOJE,
+  raw: Partial<RawData> = {}, despesas: DespesaAnual[] = [], hoje = HOJE,
 ): EntradaDeProblemas {
   const snap = buildSnapshot({
     properties: [fracao()], contracts: [contrato()], owners: [], landlords: [], benchmarks: [],
@@ -37,7 +33,7 @@ function entrada(
     coefficients: [{ year: 2026, coefficient: 1.02 }], receiptsThisMonth: [], receiptsRecentes: [],
     orphanReceipts: 0, insightState: [], historicoCarregado: true, ...raw,
   }, new Date(`${hoje}T12:00:00Z`));
-  return { snap, casos, despesas, hoje };
+  return { snap, despesas, hoje };
 }
 const doTipo = (e: EntradaDeProblemas, tipo: TipoDeProblema, id = "p") =>
   problemasDaFracao(id, e).filter((p) => p.tipo === tipo);
@@ -49,7 +45,6 @@ function diaDaquiA(dias: number): string {
 
 assert.deepEqual(problemasDaFracao("p", entrada()), [], "fração sem problemas");
 assert.deepEqual(problemasDaFracao("inexistente", entrada()), []);
-assert.deepEqual(problemasPorPredio(entrada({ properties: [], contracts: [] })), new Map());
 
 function comAtraso(meses: 2 | 3): EntradaDeProblemas {
   return entrada({
@@ -150,45 +145,32 @@ assert.deepEqual(doTipo(entrada({
 }), "prazo_desconhecido"), []);
 assert.deepEqual(doTipo(vaga(null), "prazo_desconhecido"), []);
 
-for (const priority of ["baixa", "normal", "alta", "urgente"] as const) {
-  for (const status of ["aberto", "em_curso", "adiado"] as const) {
-    const [p] = doTipo(entrada({}, [caso({ priority, status })]), "avaria");
-    assert.ok(p);
-    assert.equal(p.gravidade, priority === "alta" || priority === "urgente" ? 3 : 2);
-    assert.equal(p.texto, "Reparar canalização");
-    assert.equal(p.href, "/gestao/avaria");
-  }
-}
-for (const over of [{ status: "concluido" }, { kind: "tarefa" }, { property_id: "outra" }] as const) {
-  assert.deepEqual(doTipo(entrada({}, [caso(over)]), "avaria"), []);
-}
-
 for (const category of ["imi", "condominio", "seguro"] as const) {
   const anterior = despesa({ category });
   const atual = despesa({ category, expense_date: "2025-12-31", amount: 250 });
-  const [p] = doTipo(entrada({}, [], [anterior]), "despesa_em_falta");
+  const [p] = doTipo(entrada({}, [anterior]), "despesa_em_falta");
   assert.ok(p);
   assert.equal(p.gravidade, 1);
   assert.equal(p.valor, 200);
   assert.ok(p.texto.includes("2025"));
-  assert.deepEqual(doTipo(entrada({}, [], [anterior, atual]), "despesa_em_falta"), []);
-  assert.deepEqual(doTipo(entrada({}, [], [atual]), "despesa_em_falta"), []);
+  assert.deepEqual(doTipo(entrada({}, [anterior, atual]), "despesa_em_falta"), []);
+  assert.deepEqual(doTipo(entrada({}, [atual]), "despesa_em_falta"), []);
   for (const origem of ["espelhada", "estimada"] as const) {
-    assert.deepEqual(doTipo(entrada({}, [], [{ ...anterior, origem }]), "despesa_em_falta"), []);
-    assert.equal(doTipo(entrada({}, [], [anterior, { ...atual, origem }]), "despesa_em_falta").length, 1);
+    assert.deepEqual(doTipo(entrada({}, [{ ...anterior, origem }]), "despesa_em_falta"), []);
+    assert.equal(doTipo(entrada({}, [anterior, { ...atual, origem }]), "despesa_em_falta").length, 1);
   }
 }
 for (const category of ["obras", "conservacao", "financiamento", "outras"] as const) {
-  assert.deepEqual(doTipo(entrada({}, [], [despesa({ category })]), "despesa_em_falta"), []);
+  assert.deepEqual(doTipo(entrada({}, [despesa({ category })]), "despesa_em_falta"), []);
 }
 for (const over of [
   { expense_date: "2023-12-31" }, { expense_date: "2026-01-01" },
   { property_id: "outra" }, { property_id: null },
 ]) {
-  assert.deepEqual(doTipo(entrada({}, [], [despesa(over)]), "despesa_em_falta"), []);
+  assert.deepEqual(doTipo(entrada({}, [despesa(over)]), "despesa_em_falta"), []);
 }
-assert.equal(doTipo(entrada({}, [], [despesa(), despesa({ amount: 50 })]), "despesa_em_falta")[0].valor, 250);
-assert.equal(doTipo(entrada({}, [], [despesa({
+assert.equal(doTipo(entrada({}, [despesa(), despesa({ amount: 50 })]), "despesa_em_falta")[0].valor, 250);
+assert.equal(doTipo(entrada({}, [despesa({
   expense_date: "2025-01-01",
 })], "2027-01-01"), "despesa_em_falta").length, 1, "o ano fechado muda em janeiro");
 const coproprietarios = entrada({
@@ -197,48 +179,21 @@ const coproprietarios = entrada({
     { id: "l2", name: "Titular B", nif: null, notes: null },
   ],
   owners: [{ property_id: "p", landlord_id: "l1", quota: 50 }, { property_id: "p", landlord_id: "l2", quota: 50 }],
-}, [], [despesa({ landlord_id: "l1", amount: 100 }), despesa({ landlord_id: "l2", amount: 100 })]);
+}, [despesa({ landlord_id: "l1", amount: 100 }), despesa({ landlord_id: "l2", amount: 100 })]);
 assert.equal(doTipo(coproprietarios, "despesa_em_falta")[0].valor, 200, "sem duplicar IMI de comproprietários");
 const umTitular = { ...coproprietarios, despesas: [coproprietarios.despesas[0]] };
 assert.equal(doTipo(umTitular, "despesa_em_falta")[0].valor, 200, "reconstrói o valor por inteiro");
 
 const conjunto = comAtraso(3);
-conjunto.casos = [caso(), caso({ id: "grave", priority: "urgente", title: "Reparar telhado" })];
 conjunto.despesas = [despesa(), despesa({ category: "condominio", amount: 500 })];
 const antes = JSON.stringify(conjunto);
 const ps = problemasDaFracao("p", conjunto);
 assert.deepEqual(ps.map((p) => [p.tipo, p.gravidade, p.valor]), [
-  ["em_atraso", 3, 1200], ["avaria", 3, undefined], ["avaria", 2, undefined],
+  ["em_atraso", 3, 1200],
   ["despesa_em_falta", 1, 500], ["despesa_em_falta", 1, 200],
 ]);
-assert.deepEqual(contarPorGravidade(ps), { g3: 2, g2: 1, g1: 2 });
-assert.deepEqual(contarPorGravidade([]), { g3: 0, g2: 0, g1: 0 });
 assert.equal(JSON.stringify(conjunto), antes, "não altera a entrada");
 assert.deepEqual(problemasDaFracao("p", conjunto), ps, "resultado determinístico");
 assert.ok(ps.every((p) => !/[€—]|undefined|NaN/.test(p.texto)));
 
-const agrupavel = entrada({
-  properties: [fracao(), fracao({ id: "b", matriz_article: "123456-U-10-B" }), fracao({ id: "isolada", matriz_article: null })],
-  contracts: [contrato(), contrato({ id: "cb", property_id: "b" }), contrato({ id: "ci", property_id: "isolada" })],
-  payments: [pagamento("c", "2026-10-01"), pagamento("cb", "2026-10-01"), pagamento("ci", "2026-10-01")],
-}, [caso()], [despesa({ property_id: "b", amount: 600 })]);
-const porPredio = problemasPorPredio(agrupavel);
-assert.equal(porPredio.size, 2);
-assert.deepEqual(porPredio.get("123456-U-10"), [
-  ...problemasDaFracao("p", agrupavel), ...problemasDaFracao("b", agrupavel),
-]);
-assert.deepEqual(porPredio.get("fracao:isolada"), [], "inclui prédio sem problemas");
-const ordemPredio = entrada({
-  properties: [fracao(), fracao({ id: "b", matriz_article: "123456-U-10-B" })],
-  contracts: [contrato(), contrato({ id: "cb", property_id: "b" })],
-  payments: [pagamento("c", "2026-10-01"), pagamento("cb", "2026-10-01")],
-}, [caso(), caso({ id: "urgente", property_id: "b", priority: "alta" })]);
-assert.deepEqual(problemasPorPredio(ordemPredio).get("123456-U-10")!.map((p) => p.gravidade), [3, 2]);
-const valoresPredio = entrada({
-  properties: [fracao(), fracao({ id: "b", matriz_article: "123456-U-10-B" })],
-  contracts: [contrato(), contrato({ id: "cb", property_id: "b" })],
-  payments: [pagamento("c", "2026-10-01"), pagamento("cb", "2026-10-01")],
-}, [], [despesa(), despesa({ property_id: "b", amount: 600 })]);
-assert.deepEqual(problemasPorPredio(valoresPredio).get("123456-U-10")!.map((p) => p.valor), [600, 200]);
-
-console.log("problemas.check.ts: OK (7 tipos, limites, valores por inteiro, agrupamento e ordenação)");
+console.log("problemas.check.ts: OK (6 tipos, limites e valores por inteiro)");

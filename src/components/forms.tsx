@@ -17,13 +17,10 @@ import type { ActionResult } from "@/lib/actions/util";
 import { fmtEur, todayISO } from "@/lib/format";
 import type {
   Contract,
-  Expense,
-  ExpenseCategory,
   Landlord,
   Property,
   PropertyOwner,
 } from "@/lib/types";
-import { EXPENSE_CATEGORY_LABEL } from "@/lib/types";
 import { numeroParaCampo, parseAmount } from "@/lib/parse";
 import { Button, Field, Input, Modal, Select, Textarea } from "./ui";
 

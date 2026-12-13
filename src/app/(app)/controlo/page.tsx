@@ -17,6 +17,6 @@ export default async function Controlo({ searchParams }: {
   if (resultado.tabelaEmFalta) return <EmptyState>
     O controlo começa a funcionar depois de aplicar a migração e da primeira recolha.
   </EmptyState>;
-  const [dados, sp] = await Promise.all([carregarControlo(supabase, resultado.observacoes), searchParams]);
+  const [dados, sp] = await Promise.all([carregarControlo(resultado.observacoes), searchParams]);
   return <Painel dados={dados} ver={sp.ver} />;
 }

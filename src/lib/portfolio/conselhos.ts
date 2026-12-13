@@ -19,7 +19,7 @@
 
 import { nomeDaFracao } from "./predios";
 import { fmtEur, fmtPct } from "../format";
-import type { Grupo, Insight } from "./insights";
+import type { Insight } from "./insights";
 import type { CapacidadeDeInvestimento, MesProjetado, ResumoDaProjecao } from "./futuro";
 import type { Concentracao, RendaParada } from "./renda";
 import type { Snapshot } from "./snapshot";

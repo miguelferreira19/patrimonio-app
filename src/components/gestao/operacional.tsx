@@ -10,7 +10,7 @@ import { Money } from "@/components/kit/money";
 import { AMBITO_LABEL } from "@/lib/gestao";
 import { ESTADO_MES_LABEL, type EstadoMes } from "@/lib/monthcell";
 import { nomeDaFracao } from "@/lib/portfolio/predios";
-import { fmtDate, monthLabel, nomeProprio } from "@/lib/format";
+import { monthLabel, nomeProprio } from "@/lib/format";
 import type { OperationalQuery, operationalData } from "@/lib/portfolio/operacional";
 import type { Landlord } from "@/lib/types";
 
@@ -153,7 +153,7 @@ export function OperationalTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-regua">
-            {data.rows.map(({ contract, property, share, statement: s, next }) => {
+            {data.rows.map(({ contract, property, share, statement: s }) => {
               const parte = (v: number) => (share === null ? null : v * share);
               return (
                 <tr key={`${contract.id}/${s.month}`} className="align-top hover:bg-vellum/50">
@@ -181,10 +181,9 @@ export function OperationalTable({
                     {share === null && <p className="text-xs text-tinta-2">Quota desconhecida</p>}
                   </td>
                   <td className="px-4 py-4">
-                    <Link href={next ? `/gestao/${next.id}` : mesHref(contract.id, s.month)} className="text-acao hover:underline">
-                      {next?.next_step || next?.title || "Abrir o mês"}
+                    <Link href={mesHref(contract.id, s.month)} className="text-acao hover:underline">
+                      Abrir o mês
                     </Link>
-                    {next?.due_date && <p className="mt-1 text-xs text-tinta-2">Até {fmtDate(next.due_date)}</p>}
                   </td>
                 </tr>
               );

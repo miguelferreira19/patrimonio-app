@@ -26,7 +26,7 @@ import { sum } from "@/lib/calc";
 import { getSession } from "@/lib/data";
 import { getSnapshotComRaw } from "@/lib/portfolio";
 import { OwnerSelection } from "@/components/gestao/operacional";
-import { shareOf, AMBITO_LABEL, type Ambito } from "@/lib/gestao";
+import { shareOf, type Ambito } from "@/lib/gestao";
 import { fmtEur, fmtNum, fmtPct } from "@/lib/format";
 
 

@@ -65,13 +65,7 @@ export async function operationalData(q: OperationalQuery) {
       if (statement.status === "fora" && !statement.documented && !statement.confirmed) return [];
       if (q.estado && statement.status !== q.estado) return [];
       return [
-        {
-          contract,
-          property,
-          share,
-          statement,
-          next: management.cases.find((c) => c.contract_id === contract.id && c.status !== "concluido"),
-        },
+        { contract, property, share, statement },
       ];
     });
   });

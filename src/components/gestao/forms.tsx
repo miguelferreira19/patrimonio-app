@@ -7,10 +7,6 @@ import { Carregar } from "@/components/documentos/carregar";
 import { parseAmount } from "@/lib/parse";
 import { todayISO } from "@/lib/format";
 import {
-  CASE_STATUS_LABEL,
-  AVAILABILITY_LABEL,
-  type CaseKind,
-  type ManagementCase,
   type PaymentMovement,
 } from "@/lib/gestao";
 import type { Contract, Property, Receipt } from "@/lib/types";

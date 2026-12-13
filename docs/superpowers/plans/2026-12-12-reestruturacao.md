@@ -13,12 +13,12 @@ distintos, cada um com a sua `CHECK_DIR`.
 - [x] Servidor em Dublin (`vercel.json`, commit b8599f8 no `main`, em produção).
 - [x] Medição depois: Início ~1,0 s (era 9,9 s na abertura), Rendas 0,7 s (era 4,4 s),
   Imóveis 0,5 s (era 2,5 s).
-- [ ] Reavaliar o Início novo; cache por recolha só se continuar acima de 1 s.
+- [x] Reavaliar o Início novo; cache por recolha só se continuar acima de 1 s. Medido em produção: Início 0,8 s, Rendas 0,45 s, Imóveis 0,54 s, Finanças 0,62 s. Sem cache.
 
 ## Peça 2 · Ecrãs e navegação (agente Sonnet)
-- [ ] Regra do dia 8, Início "Quem deve", Rendas, Imóveis, fichas e remoção do diário, dos
+- [x] Regra do dia 8, Início "Quem deve", Rendas, Imóveis, fichas e remoção do diário, dos
   casos e das despesas manuais.
-- [ ] Revisão do Opus, gates e browser com dados de produção.
+- [x] Revisão do Opus, gates e browser com dados de produção.
 
 ## Peça 4 · Cartas (agente Sonnet, em paralelo)
 - [x] Seis minutas reescritas, .docx formal, sugestão de carta pelos meses em atraso.
@@ -26,10 +26,10 @@ distintos, cada um com a sua `CHECK_DIR`.
 
 ## Peça 3 · Dados do Portal
 - [x] Schema aditivo aplicado em produção (pf_contract_details, pf_properties, 5 colunas em contracts, categoria selo e origem portal em expenses). tax_notices adiado.
-- [ ] Recolha alargada em `dados/recolher_recibos.py`, testada com `--seco` no HP.
-- [ ] Import e uso na app: ficha, Impostos, Calendário, Imposto do Selo.
+- [x] Recolha alargada em `dados/recolher_recibos.py`, testada com `--seco` no HP. Pai: 57 contratos, 30 imóveis, 29 VPT, 96 selos. Herança: 0 contratos, 12 imóveis, 5 VPT. Importação real feita a 13/12; segunda corrida idempotente.
+- [~] Import e uso na app: ficha, Impostos, Calendário, Imposto do Selo. Feito: ficha (NIF, uso, retenção) e Imposto do Selo como despesa (origem portal, fora do fisco até confirmação). Por fazer: Impostos usar `purpose`.
 
 ## Fecho
-- [ ] Limpeza final de código morto.
-- [ ] Gates, commit, merge no `main`, deploy, verificação em produção.
+- [x] Limpeza final de código morto: -985 linhas (diário, casos, sinal "atraso sem contacto" no Controlo, exports mortos).
+- [x] Gates, commit, merge no `main`, deploy, verificação em produção (13/12, ~00:20).
 - [ ] Relatório ao utilizador.

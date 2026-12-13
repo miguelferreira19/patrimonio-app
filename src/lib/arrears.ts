@@ -29,15 +29,6 @@ export const STALE_MONTHS = 12;
 
 export type ArrearsSeverity = "ok" | "atencao" | "atraso" | "critico" | "ritmo_proprio";
 
-/** Ordem de gravidade para ordenar a tabela (0 = mais grave). */
-export const SEVERITY_RANK: Record<ArrearsSeverity, number> = {
-  critico: 0,
-  atraso: 1,
-  atencao: 2,
-  ritmo_proprio: 3,
-  ok: 4,
-};
-
 export const SEVERITY_LABEL: Record<ArrearsSeverity, string> = {
   critico: "Crítico",
   atraso: "Atraso",

@@ -11,21 +11,6 @@ export const AMBITO_LABEL: Record<Ambito, string> = {
   carteira: "Parte dos proprietários da carteira",
   proprietario: "Parte do proprietário selecionado",
 };
-export type CaseKind = "cobranca" | "tarefa" | "manutencao" | "vaga";
-export type CaseStatus = "aberto" | "em_curso" | "adiado" | "concluido";
-export const CASE_STATUS_LABEL: Record<CaseStatus, string> = {
-  aberto: "Aberto",
-  em_curso: "Em curso",
-  adiado: "Adiado",
-  concluido: "Concluído",
-};
-export const AVAILABILITY_LABEL = {
-  disponivel: "Disponível",
-  em_obras: "Em obras",
-  uso_proprio: "Uso próprio",
-  reservado: "Reservado",
-  indisponivel: "Indisponível",
-};
 export interface PaymentMovement {
   id: string;
   contract_id: string;
@@ -53,44 +38,6 @@ export interface PeriodConfirmation {
   note: string;
   confirmed_at: string;
   confirmed_by: string | null;
-}
-export interface ManagementCase {
-  id: string;
-  kind: CaseKind;
-  property_id: string | null;
-  contract_id: string | null;
-  title: string;
-  description: string | null;
-  status: CaseStatus;
-  responsible: string | null;
-  due_date: string | null;
-  next_step: string | null;
-  priority: "baixa" | "normal" | "alta" | "urgente";
-  supplier: string | null;
-  budget: number | null;
-  approved_budget: number | null;
-  availability_state: keyof typeof AVAILABILITY_LABEL | null;
-  available_from: string | null;
-  vacancy_start: string | null;
-  vacancy_end: string | null;
-  target_rent: number | null;
-  preparation: string | null;
-  listing_url: string | null;
-  document_paths: string[];
-  request_id: string;
-  created_by: string | null;
-  created_at: string;
-  updated_at: string;
-}
-export interface ManagementEvent {
-  id: string;
-  case_id: string;
-  kind: "nota" | "contacto" | "acordo" | "visita";
-  occurred_on: string;
-  note: string;
-  next_step: string | null;
-  due_date: string | null;
-  created_at: string;
 }
 export interface OperationHistory {
   id: number;

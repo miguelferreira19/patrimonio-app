@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import type {
   ContractStatus,
-  ExpenseCategory,
   PropertyStatus,
   Role,
 } from "@/lib/types";
@@ -13,7 +12,6 @@ import {
   exigir,
   validarAtualizacaoRenda,
   validarContrato,
-  validarDespesa,
   validarPositivoOpcional,
   validarTitulares,
 } from "../validar";

@@ -40,35 +40,6 @@ export async function saveBenchmark(input: BenchmarkInput): Promise<ActionResult
   }
 }
 
-/** Import em lote (ficheiro do INE convertido em linhas no browser). */
-export async function importBenchmarks(rows: BenchmarkInput[]): Promise<ActionResult> {
-  try {
-    const { supabase } = await requireAdmin();
-    if (rows.length === 0) return { ok: false, error: "Sem linhas para importar." };
-    const clean = rows
-      .filter((r) => r.dicofre && r.period)
-      .map((r) => ({
-        dicofre: r.dicofre.trim(),
-        parish_name: r.parish_name || null,
-        municipality: r.municipality || null,
-        period: r.period.trim(),
-        rent_median_m2: r.rent_median_m2 ?? null,
-        sale_median_m2: r.sale_median_m2 ?? null,
-        level: r.level,
-        source: r.source ?? "ine",
-      }));
-    const { error, data } = await supabase
-      .from("market_benchmarks")
-      .upsert(clean, { onConflict: "dicofre,period,source" })
-      .select("id");
-    if (error) throw new Error(error.message);
-    revalidatePath("/", "layout");
-    return { ok: true, info: `${data?.length ?? 0} benchmarks gravados.` };
-  } catch (e) {
-    return fail(e);
-  }
-}
-
 export async function refreshIne(): Promise<ActionResult> {
   try {
     const { supabase } = await requireAdmin();

@@ -84,10 +84,6 @@ const despesa = (id, expense_date) => ({
   id, property_id: "p", expense_date, category: "imi", amount: 50,
   landlord_id: null, description: null, origem: "registada",
 });
-const caso = (id, over = {}) => ({
-  id, property_id: "p", kind: "manutencao", status: "aberto", priority: "alta",
-  title: "Canalização urgente", ...over,
-});
 function preparar(admin = false, vazio = false, over = {}) {
   const raw = {
     properties: vazio ? [] : [propriedade("p", "Zulu", "123456-U-10-A"), propriedade("v", "Vaga", "123456-U-20-A", "vago"), propriedade("a", "Alfa", "123456-U-30-A")],
@@ -99,23 +95,21 @@ function preparar(admin = false, vazio = false, over = {}) {
   };
   const { buildSnapshot } = require("../../lib/portfolio/snapshot.ts");
   const snap = buildSnapshot(raw, new Date("2026-11-13T12:00:00Z"));
-  const supabase = cliente({ management_cases: vazio ? [] : [caso("avaria")], expenses: raw.expenses });
+  const supabase = cliente({ expenses: raw.expenses });
   contexto = { raw, snap, sessao: { supabase, isAdmin: admin, isGestor: admin, user: { id: "sintetico" } } };
 }
 
 async function verificarLoader() {
   const { carregarEntradaDeProblemas } = require("../../lib/portfolio/problemas-load.ts");
   preparar();
-  const casos = Array.from({ length: 1001 }, (_, i) => caso(String(i).padStart(4, "0")));
   const despesas = Array.from({ length: 1001 }, (_, i) => despesa(String(i).padStart(4, "0"), i % 2 ? "2024-01-01" : "2025-12-31"));
-  const c = cliente({ management_cases: [...casos, caso("feito", { status: "concluido" }), caso("outro", { kind: "cobranca" })], expenses: [...despesas, despesa("antiga", "2023-12-31"), despesa("atual", "2026-01-01")] });
+  const c = cliente({ expenses: [...despesas, despesa("antiga", "2023-12-31"), despesa("atual", "2026-01-01")] });
   const entrada = await carregarEntradaDeProblemas(c, contexto.snap, "2026-11-13");
   assert.equal(entrada.snap, contexto.snap);
   assert.equal(entrada.hoje, "2026-11-13");
-  assert.equal(entrada.casos.length, 1001);
   assert.equal(entrada.despesas.length, 1001);
-  assert.equal(c.consultas.length, 4, "pagina as duas tabelas acima de mil linhas");
-  for (const tabela of ["management_cases", "expenses"]) await assert.rejects(
+  assert.equal(c.consultas.length, 2, "pagina as despesas acima de mil linhas");
+  for (const tabela of ["expenses"]) await assert.rejects(
     carregarEntradaDeProblemas(cliente({}, tabela), contexto.snap, "2026-11-13"), new RegExp(tabela),
   );
 }
@@ -135,8 +129,7 @@ async function verificarPaginas() {
   assert.doesNotMatch(todos, /Com problemas|Prédios com vagas|Valor patrimonial/, "sem filtros nem problemas na lista");
   assert.match(todos, /\/imoveis\/123456-U-20/);
   const predio = await pagina("imoveis/[chave]", predioDe("123456-U-10"));
-  assert.match(predio, /Problemas/); assert.match(predio, /\/gestao\/avaria/);
-  assert.match(predio, /Pessoa de Teste/);
+    assert.match(predio, /Pessoa de Teste/);
   assert.match(predio, /‹ Imóveis/, "link de volta ao pai");
   assert.match(predio, /Em dia/);
   assert.match(predio, /\/inquilinos\/nome%3Apessoa%20de%20teste/, "a fração com contrato leva à ficha do inquilino");
