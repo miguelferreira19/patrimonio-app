@@ -1,5 +1,5 @@
 import type { ContextoDoControlo, Sinal, TipoDeSinal } from "@/lib/controlo";
-import { chaveDoInquilino } from "@/lib/portfolio/inquilinos";
+import { chaveDoInquilino, rotaDoInquilino } from "@/lib/portfolio/inquilinos";
 import type { Contract, InsightState, RentUpdate } from "@/lib/types";
 
 export const FILTROS: Array<{ id: string; rotulo: string; tipos: TipoDeSinal[] }> = [
@@ -35,6 +35,6 @@ export function listaDeSinais(sinais: Sinal[], marcados: InsightState[], filtro:
 
 export function ligacaoDoContrato(numero: string, contratos: Contract[]): string | undefined {
   const c = contratos.find((c) => c.pf_contract_no === numero);
-  return c ? `/inquilinos/${encodeURIComponent(chaveDoInquilino(c))}` : undefined;
+  return c ? rotaDoInquilino(chaveDoInquilino(c)) : undefined;
 }
 

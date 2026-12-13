@@ -1,6 +1,6 @@
 // Self-check de inquilinos.ts. Corre com `npm run check`.
 import assert from "node:assert/strict";
-import { chaveDoInquilino, devedores, fichaDoInquilino, fichasDeInquilinos } from "./inquilinos";
+import { chaveDoInquilino, chaveDoUrl, devedores, fichaDoInquilino, fichasDeInquilinos, idPublico, rotaDoInquilino } from "./inquilinos";
 import { addMonthsKey } from "../format";
 import type { Ativo, Snapshot } from "./snapshot";
 import type { ArrearsRow } from "../arrears";
@@ -162,4 +162,15 @@ function snapshot(ativos: Ativo[], pagamentosRecentes: Payment[] = []): Snapshot
   assert.equal(lista[1].contratos[0].desde, "2026-06-01");
 }
 
-console.log("inquilinos.check.ts: OK (A, B, C, D)");
+// E) URL opaco: o NIF não aparece, o id é estável e distingue chaves.
+{
+  const id = idPublico("nif:123456789");
+  assert.equal(id, idPublico("nif:123456789"));
+  assert.notEqual(id, idPublico("nif:123456780"));
+  assert.ok(!id.includes("123456789") && /^i[0-9a-z]+$/.test(id));
+  assert.equal(rotaDoInquilino("nif:123456789"), `/inquilinos/${id}`);
+  const vazio = { fracoes: [], ativos: [] } as unknown as Snapshot;
+  assert.equal(chaveDoUrl(vazio, encodeURIComponent("nif:123456789")), "nif:123456789");
+}
+
+console.log("inquilinos.check.ts: OK (A, B, C, D, E)");

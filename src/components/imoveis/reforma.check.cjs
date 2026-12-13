@@ -132,7 +132,7 @@ async function verificarPaginas() {
     assert.match(predio, /Pessoa de Teste/);
   assert.match(predio, /‹ Imóveis/, "link de volta ao pai");
   assert.match(predio, /Em dia/);
-  assert.match(predio, /\/inquilinos\/nome%3Apessoa%20de%20teste/, "a fração com contrato leva à ficha do inquilino");
+  assert.match(predio, /\/inquilinos\/i[0-9a-z]+"/, "a fração com contrato leva à ficha do inquilino");
   assert.doesNotMatch(predio, />Em atraso</, "sem caixa de atraso quando a dívida é zero");
   await assert.rejects(pagina("imoveis/[chave]", predioDe("inexistente")), /404/);
   preparar(false, true);
@@ -186,7 +186,7 @@ async function verificarEstadosEspeciais() {
   assert.match(parada, /Sem informação/);
   assert.doesNotMatch(parada, />Em dia</);
   const props = { params: Promise.resolve({ id: "p" }), searchParams: Promise.resolve({}) };
-  await assert.rejects(pagina("fracoes/[id]", props), /REDIRECT:\/inquilinos\/nome%3Apessoa%20de%20teste/,
+  await assert.rejects(pagina("fracoes/[id]", props), /REDIRECT:\/inquilinos\/i[0-9a-z]+/,
     "com contrato ativo, a fração é a ficha do inquilino");
   for (const [status, rotulo] of [["terreno", "Terreno"], ["vendido", "Vendida"]]) {
     preparar(false, false, { properties: [propriedade("p", "Casa de teste", "123456-U-10", status)], contracts: [] });

@@ -9,7 +9,7 @@ import {
 } from "./minutas";
 import { efeitosDaRenda } from "./minutas-contrato";
 import { paragrafosDaFolha } from "./minutas-docx";
-import { montarFolha, textoDaFolha } from "./minutas-folha";
+import { faltaNoRemetente, montarFolha, moradaPostal, remetenteDosSenhorios, textoDaFolha } from "./minutas-folha";
 
 const BASE: FactosDaFracao = {
   hoje: "2026-07-30",
@@ -285,3 +285,44 @@ const DADOS: MinutaDados = {
 }
 
 console.log("minutas.check: OK");
+
+// Remetente: morada e IBAN vêm dos senhorios; sem eles a carta fica com a linha e o ecrã avisa.
+{
+  const IBAN = "PT50000201231234567890154"; // IBAN de ensaio com dígitos de controlo válidos
+  const umaMorada = remetenteDosSenhorios([{ address: "Rua de Ensaio, 2, 1000-001 Lisboa", iban: null }]);
+  assert.equal(umaMorada.senhorioMorada, "Rua de Ensaio, 2, 1000-001 Lisboa");
+  assert.equal(umaMorada.senhorioIban, null);
+  // Vários senhorios com a mesma morada: uma linha só; o IBAN é o do primeiro que o tenha.
+  const varios = remetenteDosSenhorios([
+    { address: "Rua de Ensaio, 2", iban: null }, { address: "Rua de Ensaio, 2", iban: IBAN },
+    { address: "Rua de Ensaio, 2", iban: "PT50999" },
+  ]);
+  assert.equal(varios.senhorioMorada, "Rua de Ensaio, 2");
+  assert.equal(varios.senhorioIban, IBAN);
+  // Moradas diferentes: ambas, por ordem.
+  assert.equal(remetenteDosSenhorios([{ address: "A" }, { address: "B" }]).senhorioMorada, "A; B");
+  assert.deepEqual(remetenteDosSenhorios([{}]), { senhorioMorada: null, senhorioIban: null });
+
+  const divida = { meses: [{ mes: "2026-10-01", valor: 500 }], total: 500 };
+  const completa = { ...DADOS, ...varios, divida };
+  const folha = textoDaFolha(montarFolha(MINUTAS.lembrete.construir(completa, divida), completa));
+  assert.match(folha, /Morada: Rua de Ensaio, 2\n/);
+  assert.match(folha, /IBAN PT50 0002 0123 1234 5678 9015 4,/);
+  assert.doesNotMatch(folha, /Morada: _|IBAN _/);
+  assert.equal(faltaNoRemetente(MINUTAS.lembrete.construir(completa, divida), completa), null);
+
+  const vazia = { ...DADOS, divida };
+  const m = MINUTAS.lembrete.construir(vazia, divida);
+  assert.match(textoDaFolha(montarFolha(m, vazia)), /Morada: _{10,}[\s\S]*IBAN _{10,}/);
+  assert.equal(faltaNoRemetente(m, vazia), "Falta a morada e o IBAN do senhorio");
+  const semIban = { ...vazia, senhorioMorada: "Rua de Ensaio, 2" };
+  assert.equal(faltaNoRemetente(m, semIban), "Falta o IBAN do senhorio");
+
+  // Morada postal: "Nº:" do Portal vira vírgula, freguesia fora, concelho sem gritar,
+  // andar só em frações de propriedade horizontal.
+  const base = { id: "p", name: "2PESQ", address: "Rua Nova da Esculca Nº: 54", postal_code: "3500-001",
+    municipality: "VISEU", parish: "UNIÃO DAS FREGUESIAS", matriz_article: "1-U-4260-2PES", typology: null };
+  assert.equal(moradaPostal(base as never), "Rua Nova da Esculca, 54, 2.º Post. Esq., 3500-001 Viseu");
+  assert.equal(moradaPostal({ ...base, name: "Casa", matriz_article: "1-U-99" } as never), "Rua Nova da Esculca, 54, 3500-001 Viseu");
+  assert.equal(moradaPostal({ ...base, address: "Rua de Ensaio", matriz_article: null } as never), "Rua de Ensaio, 3500-001 Viseu");
+}

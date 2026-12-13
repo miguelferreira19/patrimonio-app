@@ -7,7 +7,7 @@ import { getSession } from "@/lib/data";
 import { nomeProprio } from "@/lib/format";
 import { getSnapshot } from "@/lib/portfolio";
 import { resumirPredios } from "@/lib/portfolio/imoveis";
-import { chaveDoInquilino } from "@/lib/portfolio/inquilinos";
+import { chaveDoInquilino, rotaDoInquilino } from "@/lib/portfolio/inquilinos";
 import { nomeDaFracao, normalizarMorada } from "@/lib/portfolio/predios";
 import { problemasDaFracao } from "@/lib/portfolio/problemas";
 import { carregarEntradaDeProblemas } from "@/lib/portfolio/problemas-load";
@@ -40,7 +40,7 @@ export default async function Predio({ params }: { params: Promise<{ chave: stri
     <Seccao titulo="Frações">
       {fracoes.length === 0 ? <div className="vazio">Sem frações.</div> : <ul className="stagger divide-y divide-regua rounded-[20px] bg-carta px-4">
         {fracoes.map((f) => <li key={f.property.id}>
-          <Linha href={f.activeContract ? `/inquilinos/${encodeURIComponent(chaveDoInquilino(f.activeContract))}` : `/fracoes/${f.property.id}`}
+          <Linha href={f.activeContract ? rotaDoInquilino(chaveDoInquilino(f.activeContract)) : `/fracoes/${f.property.id}`}
             titulo={f.rotulo} tom={f.estado === "em_atraso" ? "perda" : "tinta"}
             sub={f.activeContract ? nomeProprio(f.activeContract.tenant_name) : undefined}
             valor={f.activeContract && <Money value={f.activeContract.rent} escala="lg" />}

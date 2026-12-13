@@ -1,9 +1,10 @@
+import { rotaDoInquilino } from "@/lib/portfolio/inquilinos";
 import { Barra, Bloco, Linha, MesesEmFalta, Money, Seccao } from "@/components/kit";
 import { monthLabel } from "@/lib/format";
 import type { QuemDeve } from "@/lib/portfolio/quem-deve";
 
 const MOEDA_HERDADA = "text-inherit text-[length:inherit] md:text-[length:inherit] font-[number:inherit]";
-const ficha = (chave: string) => `/inquilinos/${encodeURIComponent(chave)}`;
+const ficha = rotaDoInquilino;
 
 /** O bloco do total em atraso e a barra "Este mês: X de Y pagaram". */
 export function ResumoInicio({ q }: { q: QuemDeve }) {
@@ -32,7 +33,10 @@ export function PrediosEmDivida({ q, hoje }: { q: QuemDeve; hoje: string }) {
       </div>
       <ul className="divide-y divide-regua">
         {p.linhas.map((l) => <li key={`${l.chave}:${l.fracao}`}>
-          <Linha href={ficha(l.chave)} titulo={l.fracao === p.nome ? l.nome : <>{l.fracao} · {l.nome}</>} tom="perda"
+          <Linha href={ficha(l.chave)} titulo={l.fracao === p.nome ? l.nome : <>
+            {/* A fração numa linha própria, pequena e cinzenta: o nome da pessoa fica sozinho e legível. */}
+            <span className="mb-0.5 block text-[13px] font-semibold tracking-wide text-tinta-2">{l.fracao}</span>{l.nome}
+          </>} tom="perda"
             valor={<Money value={l.valor} escala="md" tom="perda" />}>
             <MesesEmFalta meses={l.meses} hoje={hoje} />
           </Linha>

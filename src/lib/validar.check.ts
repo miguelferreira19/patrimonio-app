@@ -2,6 +2,11 @@
 import assert from "node:assert/strict";
 import {
   eData,
+  fmtIban,
+  ibanValido,
+  mascararIban,
+  validarIban,
+  validarMorada,
   validarAtualizacaoRenda,
   validarContrato,
   validarTitulares,
@@ -45,4 +50,23 @@ assert.throws(
 validarAtualizacaoRenda({ new_rent: 868.7, effective_date: "2026-11-01" });
 assert.throws(() => validarAtualizacaoRenda({ new_rent: 0, effective_date: "2026-11-01" }), /acima de zero/);
 
-console.log("validar.check.ts: OK (A, B, C, D)");
+// E. IBAN (de ensaio): mod-97, espaços/minúsculas normalizados, vazio dá null.
+const IBAN = "PT50000201231234567890154";
+assert.equal(ibanValido(IBAN), true);
+assert.equal(validarIban("pt50 0002 0123 1234 5678 9015 4"), IBAN);
+assert.equal(validarIban("  "), null);
+assert.equal(validarIban(null), null);
+assert.equal(ibanValido("PT50000201231234567890155"), false); // dígito trocado
+assert.equal(ibanValido("PT5000020123123456789015"), false); // PT tem 25 caracteres
+assert.equal(ibanValido("GB82WEST12345698765432"), true); // exemplo público da norma
+assert.throws(() => validarIban("PT50 0002 0123 1234 5678 9015 5"), /IBAN não é válido/);
+assert.throws(() => validarIban("abc"), /IBAN não é válido/);
+assert.equal(fmtIban(IBAN), "PT50 0002 0123 1234 5678 9015 4");
+assert.equal(mascararIban(IBAN), "PT50 •••• •••• 0154");
+
+// F. Morada: até 200 caracteres, quebras de linha viram vírgulas, vazio dá null.
+assert.equal(validarMorada("Rua de Ensaio, 2\n1000-001 Lisboa"), "Rua de Ensaio, 2, 1000-001 Lisboa");
+assert.equal(validarMorada("   "), null);
+assert.throws(() => validarMorada("x".repeat(201)), /200 caracteres/);
+
+console.log("validar.check.ts: OK (A, B, C, D, E, F)");

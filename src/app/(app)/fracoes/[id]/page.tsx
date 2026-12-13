@@ -9,7 +9,7 @@ import { DocumentosFracao } from "@/components/fracao/documentos";
 import { DespesasFracao } from "@/components/fracao/despesas";
 import { NavegacaoFracao, TABS } from "@/components/fracao/navegacao";
 import { getSnapshot } from "@/lib/portfolio";
-import { chaveDoInquilino } from "@/lib/portfolio/inquilinos";
+import { chaveDoInquilino, rotaDoInquilino } from "@/lib/portfolio/inquilinos";
 import { chaveDoPredio } from "@/lib/portfolio/predios";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +20,7 @@ export default async function FracaoPage({ params, searchParams }: {
   const [{ id }, query, snap] = await Promise.all([params, searchParams, getSnapshot()]);
   // Com contrato ativo, a ficha da fração é a do inquilino; aqui só fica a fração vaga.
   const contrato = snap.ativos.find((a) => a.property.id === id)?.activeContract;
-  if (contrato) redirect(`/inquilinos/${encodeURIComponent(chaveDoInquilino(contrato))}`);
+  if (contrato) redirect(rotaDoInquilino(chaveDoInquilino(contrato)));
   const tab = TABS.some(([k]) => k === query.tab) ? query.tab! : "resumo";
   const dados = await carregarFracao(id);
   const { chave } = chaveDoPredio(dados.property.matriz_article, id);

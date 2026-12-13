@@ -5,7 +5,7 @@ import { getSession } from "@/lib/data";
 import { criarDocx, nomeDeFicheiro } from "@/lib/docx";
 import { todayISO } from "@/lib/format";
 import { paragrafosDaFolha } from "@/lib/minutas-docx";
-import { montarFolha } from "@/lib/minutas-folha";
+import { montarFolha, remetenteDosSenhorios } from "@/lib/minutas-folha";
 import { MINUTAS, MINUTA_RENDA, isMinutaTipo, minutaAtualizacaoRenda, type Minuta, type MinutaDados } from "@/lib/minutas";
 import type { Contract, Landlord, Property, PropertyOwner, RentUpdate, UpdateCoefficient } from "@/lib/types";
 import { linha, linhas } from "@/lib/supabase/dados";
@@ -60,7 +60,7 @@ async function contextoLegado(supabase: Supabase, contractId: string) {
     .flatMap((o) => senhorios.get(o.landlord_id) ?? []);
   const dados: MinutaDados = {
     senhorio: todos.map((l) => l.name).join(" e "), senhorioNif: todos.length === 1 ? landlord.nif : null,
-    senhorios: todos.map((l) => ({ nome: l.name, nif: l.nif })),
+    senhorios: todos.map((l) => ({ nome: l.name, nif: l.nif })), ...remetenteDosSenhorios(todos),
     inquilino: contract.tenant_name, inquilinoNif: contract.tenant_nif,
     morada: [property.address, property.postal_code, property.parish, property.municipality]
       .filter(Boolean).join(", ") || property.name,

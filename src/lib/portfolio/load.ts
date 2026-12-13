@@ -65,7 +65,7 @@ export interface RawData {
    *  `landlord_id` e `issue_date` dão a fronteira de cada fonte (`horizontePorContrato`). */
   receiptsRecentes: Array<
     Pick<Receipt, "contract_id" | "ref_month" | "amount"> &
-      Partial<Pick<Receipt, "landlord_id" | "issue_date">>
+      Partial<Pick<Receipt, "landlord_id" | "issue_date" | "withholding" | "cancelled">>
   >;
   /** Contagem, nunca as linhas: são >5000 e só interessa saber quantos estão órfãos. */
   orphanReceipts: number;
@@ -195,7 +195,7 @@ export async function loadRaw(
       async (from, to) => {
         const { data, error } = await supabase
           .from("receipts")
-          .select("contract_id,ref_month,amount,landlord_id,issue_date")
+          .select("contract_id,ref_month,amount,landlord_id,issue_date,withholding,cancelled")
           .gte("ref_month", recuar12Meses(thisMonth))
           .order("id", { ascending: true })
           .range(from, to);

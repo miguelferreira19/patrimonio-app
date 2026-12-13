@@ -7,7 +7,7 @@
 
 import { escopoSeguro } from "../documentos";
 import { nomeProprio } from "../format";
-import { chaveDoInquilino } from "./inquilinos";
+import { chaveDoInquilino, rotaDoInquilino } from "./inquilinos";
 import { agruparPredios, nomeDaFracao, type FracaoBase } from "./predios";
 
 export type TipoResultado = "predio" | "fracao" | "inquilino" | "documento";
@@ -71,7 +71,7 @@ export function construirIndice(input: {
           titulo: inquilino,
           sub: `${nome}${f.activeContract.tenant_nif ? ` · NIF ${f.activeContract.tenant_nif}` : ""}`,
           href: input.isAdmin
-            ? `/inquilinos/${encodeURIComponent(chaveDoInquilino(f.activeContract))}`
+            ? rotaDoInquilino(chaveDoInquilino(f.activeContract))
             : `/fracoes/${f.property.id}`,
           chave: normalizar(`${f.activeContract.tenant_name} ${f.activeContract.tenant_nif ?? ""}`),
         });

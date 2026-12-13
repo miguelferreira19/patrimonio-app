@@ -22,6 +22,7 @@ import type {
   PropertyOwner,
 } from "@/lib/types";
 import { numeroParaCampo, parseAmount } from "@/lib/parse";
+import { fmtIban } from "@/lib/validar";
 import { Button, Field, Input, Modal, Select, Textarea } from "./ui";
 
 /** Número escrito à portuguesa ("1.200", "1.234,56 €", "50%"). Vazio ou ilegível dá null.
@@ -556,13 +557,18 @@ export function LandlordFormButton({ landlord }: { landlord?: Landlord }) {
     name: landlord?.name ?? "",
     nif: landlord?.nif ?? "",
     notes: landlord?.notes ?? "",
+    address: landlord?.address ?? "",
+    iban: landlord?.iban ? fmtIban(landlord.iban) : "",
   }));
   const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }));
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     run(
-      saveLandlord({ id: landlord?.id, name: f.name, nif: f.nif || null, notes: f.notes || null }),
+      saveLandlord({
+        id: landlord?.id, name: f.name, nif: f.nif || null, notes: f.notes || null,
+        address: f.address || null, iban: f.iban || null,
+      }),
       () => setOpen(false),
     );
   }
@@ -585,6 +591,12 @@ export function LandlordFormButton({ landlord }: { landlord?: Landlord }) {
           </Field>
           <Field label="NIF">
             <Input value={f.nif} onChange={(e) => set("nif", e.target.value)} />
+          </Field>
+          <Field label="Morada (remetente das cartas)">
+            <Textarea value={f.address} onChange={(e) => set("address", e.target.value)} rows={2} maxLength={200} />
+          </Field>
+          <Field label="IBAN (para as rendas)">
+            <Input value={f.iban} onChange={(e) => set("iban", e.target.value)} placeholder="PT50 0000 0000 0000 0000 0000 0" />
           </Field>
           <Field label="Notas">
             <Textarea value={f.notes} onChange={(e) => set("notes", e.target.value)} rows={2} />

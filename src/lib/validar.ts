@@ -74,3 +74,43 @@ export function validarAtualizacaoRenda(u: { new_rent: number; effective_date: s
 export function validarPositivoOpcional(v: number | null | undefined, campo: string): void {
   exigir(v == null || (eNumero(v) && v > 0), `${campo} tem de ser um valor acima de zero.`);
 }
+
+/** IBAN sem espaços e em maiúsculas. */
+export function normalizarIban(v: string): string {
+  return v.replace(/\s+/g, "").toUpperCase();
+}
+
+/** Estrutura + mod-97 (ISO 13616); IBAN português tem 25 caracteres. */
+export function ibanValido(v: string): boolean {
+  const s = normalizarIban(v);
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(s) || (s.startsWith("PT") && s.length !== 25)) return false;
+  let resto = 0;
+  for (const c of s.slice(4) + s.slice(0, 4)) {
+    resto = Number.parseInt(c, 36) < 10 ? (resto * 10 + Number(c)) % 97 : (resto * 100 + Number.parseInt(c, 36)) % 97;
+  }
+  return resto === 1;
+}
+
+/** Vazio dá null; inválido lança com mensagem para o utilizador. */
+export function validarIban(v: string | null | undefined): string | null {
+  const s = normalizarIban(v ?? "");
+  if (!s) return null;
+  exigir(ibanValido(s), "O IBAN não é válido. Confirma os dígitos.");
+  return s;
+}
+
+/** Morada do remetente: texto curto, até 200 caracteres; vazio dá null. */
+export function validarMorada(v: string | null | undefined): string | null {
+  const s = (v ?? "").replace(/\s*\n\s*/g, ", ").trim();
+  exigir(s.length <= 200, "A morada tem de ter no máximo 200 caracteres.");
+  return s || null;
+}
+
+export function fmtIban(s: string): string {
+  return s.replace(/(.{4})/g, "$1 ").trim();
+}
+
+/** PT50 •••• •••• 1234, para leitura no ecrã. */
+export function mascararIban(s: string): string {
+  return `${s.slice(0, 4)} •••• •••• ${s.slice(-4)}`;
+}

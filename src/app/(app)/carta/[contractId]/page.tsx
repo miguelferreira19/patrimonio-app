@@ -8,7 +8,7 @@ import { rentUpdateEligibility } from "@/lib/calc";
 import { getSession } from "@/lib/data";
 import { fmtDate, todayISO } from "@/lib/format";
 import { minutaAtualizacaoRenda, type MinutaDados } from "@/lib/minutas";
-import { montarFolha } from "@/lib/minutas-folha";
+import { montarFolha, remetenteDosSenhorios } from "@/lib/minutas-folha";
 import type { Contract, Landlord, Property, PropertyOwner, RentUpdate, UpdateCoefficient } from "@/lib/types";
 import { linha, linhas } from "@/lib/supabase/dados";
 
@@ -137,7 +137,7 @@ export default async function CartaPage({ params }: { params: Promise<{ contract
     .flatMap((o) => landlordById.get(o.landlord_id) ?? []);
   const dados: MinutaDados = {
     senhorio: todos.map((l) => l.name).join(" e "), senhorioNif: todos.length === 1 ? landlord.nif : null,
-    senhorios: todos.map((l) => ({ nome: l.name, nif: l.nif })),
+    senhorios: todos.map((l) => ({ nome: l.name, nif: l.nif })), ...remetenteDosSenhorios(todos),
     inquilino: contract.tenant_name, inquilinoNif: contract.tenant_nif, morada: fracaoMorada,
     fracaoRef: property.address || property.name, contratoNo: contract.pf_contract_no,
     inicio: contract.start_date, renda: contract.rent, hoje: todayISO(),

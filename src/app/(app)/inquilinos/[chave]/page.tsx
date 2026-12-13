@@ -8,17 +8,18 @@ import { RegistarPagamento } from "@/components/registar-pagamento";
 import { getSession } from "@/lib/data";
 import { lastMonthsKeys } from "@/lib/format";
 import { getSnapshotComRaw } from "@/lib/portfolio";
-import { devedores, fichaDoInquilino } from "@/lib/portfolio/inquilinos";
+import { chaveDoUrl, devedores, fichaDoInquilino } from "@/lib/portfolio/inquilinos";
 import { chaveDoPredio, nomeDaFracao } from "@/lib/portfolio/predios";
 import { resumirPredios } from "@/lib/portfolio/imoveis";
 import { linhasDeRendas, type LinhaDeRenda } from "@/lib/portfolio/rendas";
 
 export const dynamic = "force-dynamic";
 
-async function carregarFicha(chave: string) {
+async function carregarFicha(segmento: string) {
   const [{ isAdmin }, { snap, raw }] = await Promise.all([getSession(), getSnapshotComRaw()]);
-  const ficha = fichaDoInquilino(snap, chave);
-  if (!ficha) notFound();
+  const chave = chaveDoUrl(snap, segmento);
+  const ficha = chave ? fichaDoInquilino(snap, chave) : undefined;
+  if (!ficha || !chave) notFound();
   const ids = ficha.contratos.map((c) => c.contract.id);
   const devedor = devedores(snap).find((d) => d.chave === chave);
   const linha: LinhaDeRenda = linhasDeRendas(snap).find((l) => l.chave === chave) ?? {
@@ -53,8 +54,8 @@ function Contratos({ ficha }: { ficha: NonNullable<ReturnType<typeof fichaDoInqu
 
 export default async function InquilinoPage({ params }: { params: Promise<{ chave: string }> }) {
   const { chave } = await params;
-  // A chave ("nome:..." ou "nif:...") chega codificada do URL; sem isto a ficha dá 404.
-  const f = await carregarFicha(decodeURIComponent(chave));
+  // O URL leva o id opaco (`idPublico`); o formato antigo `nif:`/`nome:` continua a abrir.
+  const f = await carregarFicha(chave);
   return <div className="mx-auto w-full max-w-2xl space-y-5 tabular-nums">
     <CabecalhoInquilino linha={f.linha} predio={f.predio} hoje={f.snap.hoje} />
     <CartasInquilino atrasos={f.devedor?.contratos ?? []} />

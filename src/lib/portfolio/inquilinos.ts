@@ -22,6 +22,29 @@ export function chaveDoInquilino(c: Pick<Contract, "tenant_nif" | "tenant_name">
   return nif ? `nif:${nif}` : `nome:${normalizarNome(c.tenant_name)}`;
 }
 
+/** Identificador opaco da ficha: o NIF ou o nome não vão para o URL (ficariam no histórico do
+ *  browser e nos registos do servidor). FNV-1a de 64 bits (dois de 32), em base 36. */
+export function idPublico(chave: string): string {
+  let a = 0x811c9dc5, b = 0x050c5d1f;
+  for (let i = 0; i < chave.length; i++) {
+    const c = chave.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193) >>> 0;
+    b = Math.imul(b ^ c, 0x01000193) >>> 0;
+  }
+  return `i${a.toString(36)}${b.toString(36)}`;
+}
+
+export function rotaDoInquilino(chave: string): string {
+  return `/inquilinos/${idPublico(chave)}`;
+}
+
+/** Do segmento do URL à chave interna. Aceita o formato antigo (`nif:`/`nome:`) por compatibilidade. */
+export function chaveDoUrl(snap: Snapshot, segmento: string): string | undefined {
+  const texto = decodeURIComponent(segmento);
+  if (texto.startsWith("nif:") || texto.startsWith("nome:")) return texto;
+  return fichasDeInquilinos(snap).find((f) => idPublico(f.chave) === texto)?.chave;
+}
+
 export interface ContratoDoInquilino {
   contract: Contract;
   property: Property;

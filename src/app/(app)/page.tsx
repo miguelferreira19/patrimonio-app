@@ -1,3 +1,4 @@
+import { SemanaInicio } from "@/components/inicio/semana";
 import { AFazer } from "@/components/inicio/a-fazer";
 import { EmDiaESemRecibos, PrediosEmDivida, ResumoInicio } from "@/components/inicio/resumo";
 import { prazosDoInicio, tarefasDoInicio } from "@/components/inicio/tarefas";
@@ -6,6 +7,7 @@ import { getSession } from "@/lib/data";
 import { mesPorExtenso } from "@/lib/format";
 import { getSnapshotComRaw } from "@/lib/portfolio";
 import { quemDeve } from "@/lib/portfolio/quem-deve";
+import { semanaDoSnapshot } from "@/lib/portfolio/semana";
 import { estadoDaRecolha } from "@/lib/portfolio/recolha";
 import { carregarCorridasDaRecolha } from "@/lib/portfolio/recolha-load";
 
@@ -17,6 +19,7 @@ export default async function Inicio() {
     getSnapshotComRaw(), carregarCorridasDaRecolha(supabase),
   ]);
   const q = quemDeve(snap);
+  const semana = semanaDoSnapshot(snap, raw.receiptsRecentes);
   const recolha = estadoDaRecolha(corridas, snap.hoje);
   const tarefas = tarefasDoInicio(snap, prazosDoInicio(snap, raw), isAdmin);
   const mes = mesPorExtenso(snap.hoje);
@@ -27,6 +30,7 @@ export default async function Inicio() {
     </header>
     {snap.correntes.every((a) => !a.activeContract) ? <div className="vazio">Ainda não há rendas</div> : <>
       <ResumoInicio q={q} />
+      <SemanaInicio semana={semana} />
       <PrediosEmDivida q={q} hoje={snap.hoje} />
       <EmDiaESemRecibos q={q} />
       <AFazer tarefas={tarefas} hoje={snap.hoje} verTodas />

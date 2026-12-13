@@ -7,6 +7,7 @@ import { carregarCarta, construirCarta, tipoDeCarta, type QueryCarta } from "@/c
 import { LeituraCarta, PlanoAcordo } from "@/components/cartas/leitura";
 import { getSession } from "@/lib/data";
 import { MINUTAS, textoCurto } from "@/lib/minutas";
+import { faltaNoRemetente } from "@/lib/minutas-folha";
 import { planoDoAcordo } from "@/lib/portfolio/cartas";
 
 export const dynamic = "force-dynamic";
@@ -31,10 +32,12 @@ export default async function CartaPage({ params, searchParams }: {
   }
   const pesquisa = tipo === "acordo" ? `?${new URLSearchParams(Object.entries(planoDoAcordo(query, dados.hoje))
     .map(([k, v]) => [k, String(v)]))}` : "";
+  const falta = faltaNoRemetente(minuta, dados);
   return <div className="mx-auto w-full max-w-2xl space-y-5 tabular-nums">
     <Link href="/cartas" className="inline-flex min-h-11 items-center text-sm font-semibold">‹ Cartas</Link>
     <Lede title={spec.label} />
     <LeituraCarta minuta={minuta} dados={dados} />
+    {falta && <p className="text-sm text-tinta-3">{falta}: <Link href="/senhorios" className="font-semibold underline">preencher em Senhorios</Link></p>}
     {tipo === "acordo" && <PlanoAcordo query={query} hoje={dados.hoje} />}
     <div className="space-y-2 text-base text-tinta-2">
       <p>{minuta.nota}</p>

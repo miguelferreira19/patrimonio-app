@@ -10,6 +10,8 @@ import { fail, requireAdmin, type ActionResult } from "./util";
 import {
   eData,
   exigir,
+  validarIban,
+  validarMorada,
   validarAtualizacaoRenda,
   validarContrato,
   validarPositivoOpcional,
@@ -26,11 +28,16 @@ export async function saveLandlord(input: {
   name: string;
   nif?: string | null;
   notes?: string | null;
+  address?: string | null;
+  iban?: string | null;
 }): Promise<ActionResult> {
   try {
     const { supabase } = await requireAdmin();
     exigir(input.name?.trim(), "Falta o nome do senhorio.");
-    const row = { name: input.name.trim(), nif: input.nif?.trim() || null, notes: input.notes || null };
+    const row = {
+      name: input.name.trim(), nif: input.nif?.trim() || null, notes: input.notes || null,
+      address: validarMorada(input.address), iban: validarIban(input.iban),
+    };
     if (input.id) {
       const { error } = await supabase.from("landlords").update(row).eq("id", input.id);
       if (error) throw new Error(error.message);

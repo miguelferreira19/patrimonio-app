@@ -21,6 +21,9 @@ export interface Landlord {
   nif: string | null;
   notes: string | null;
   in_portfolio?: boolean;
+  /** Remetente das cartas (preenchido em Senhorios). */
+  address?: string | null;
+  iban?: string | null;
 }
 
 // "terreno" (não arrendável) e "vendido" (já não é da família) saem de todas as

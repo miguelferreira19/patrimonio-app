@@ -1334,4 +1334,8 @@ alter table public.expenses drop constraint if exists expenses_origem_check;
 alter table public.expenses add constraint expenses_origem_check
   check (origem in ('registada', 'espelhada', 'estimada', 'portal'));
 
+-- Remetente das cartas de cobrança: morada e IBAN do senhorio (preenchidos em Senhorios).
+alter table public.landlords add column if not exists address text;
+alter table public.landlords add column if not exists iban text;
+
 notify pgrst, 'reload schema';

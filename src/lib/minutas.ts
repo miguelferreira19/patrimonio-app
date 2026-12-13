@@ -31,8 +31,10 @@ export interface MinutaDados {
   senhorioNif: string | null;
   /** Todos os senhorios da fração, por quota. Quando existe, manda sobre `senhorio`. */
   senhorios?: Senhorio[];
-  /** Morada do remetente e localidade da carta: a app não as tem, ficam em branco. */
+  /** Morada do remetente (de Senhorios) e localidade da carta; em branco quando faltam. */
   senhorioMorada?: string | null;
+  /** IBAN do primeiro senhorio que o tenha, normalizado (sem espaços). */
+  senhorioIban?: string | null;
   localidade?: string | null;
   inquilino: string;
   inquilinoNif: string | null;

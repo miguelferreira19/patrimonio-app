@@ -1,3 +1,4 @@
+import { rotaDoInquilino } from "@/lib/portfolio/inquilinos";
 import { nomeProprio } from "@/lib/format";
 import { aimiPorSenhorio, prazosDoAno, proximosPrazos, somarDias, type PrazoDoAno } from "@/lib/portfolio/agenda";
 import { cartaSugerida, ROTULO_DA_CARTA_SUGERIDA } from "@/lib/portfolio/carta-sugerida";
@@ -12,7 +13,7 @@ export type TarefaDoInicio = {
 };
 /** Linhas do "A fazer" no Início; o resto vai para /tarefas. */
 export const LINHAS_NO_INICIO = 3;
-const ficha = (chave: string) => `/inquilinos/${encodeURIComponent(chave)}`;
+const ficha = rotaDoInquilino;
 
 function cartasSugeridas(snap: Snapshot): TarefaDoInicio[] {
   return devedores(snap).map((d) => ({

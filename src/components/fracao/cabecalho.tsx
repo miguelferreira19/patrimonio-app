@@ -4,7 +4,7 @@ import { DeletePropertyButton, EndContractButton, PropertyFormButton } from "@/c
 import { Bloco, Figure, Money } from "@/components/kit";
 import { ListaProblemas } from "@/components/imoveis/problemas";
 import { fmtNum, fmtPct, nomeProprio } from "@/lib/format";
-import { chaveDoInquilino } from "@/lib/portfolio/inquilinos";
+import { chaveDoInquilino, rotaDoInquilino } from "@/lib/portfolio/inquilinos";
 import { normalizarMorada } from "@/lib/portfolio/predios";
 import type { DadosFracao } from "./dados";
 
@@ -33,7 +33,7 @@ export function CabecalhoFracao({ dados: d }: { dados: DadosFracao }) {
     <header>
       <Bloco tom={tom} tamanho="heroi" rotulo={estado}>
         <h1 className="font-display text-2xl font-bold leading-tight">{d.rotulo}</h1>
-        {d.active ? <Link href={`/inquilinos/${encodeURIComponent(chaveDoInquilino(d.active))}`}
+        {d.active ? <Link href={rotaDoInquilino(chaveDoInquilino(d.active))}
           className="inline-flex min-h-11 items-center text-base font-semibold underline">{nomeProprio(d.active.tenant_name)}</Link>
           : <span className="text-sm">Sem contrato</span>}
         {d.active && <div className="text-sm"><Money value={d.active.rent} escala="xl" className="text-inherit" /> por mês</div>}

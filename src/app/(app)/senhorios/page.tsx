@@ -6,6 +6,7 @@ import { currentProperties } from "@/lib/calc";
 import { expenseShare, quotaPctByProperty } from "@/lib/irs";
 import { getSession } from "@/lib/data";
 import { currentMonthKey, fmtEur } from "@/lib/format";
+import { mascararIban } from "@/lib/validar";
 import type {
   Contract,
   Expense,
@@ -244,7 +245,10 @@ export default async function SenhoriosPage() {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.landlord.id} className="hover:bg-vellum">
-                  <Td className="font-medium">{r.landlord.name}</Td>
+                  <Td className="font-medium">
+                    {r.landlord.name}
+                    {r.landlord.iban && <span className="block font-mono text-xs font-normal text-tinta-3">{mascararIban(r.landlord.iban)}</span>}
+                  </Td>
                   <Td className="font-mono text-xs">{r.landlord.nif ?? "n/d"}</Td>
                   <Td className="text-right tabular-nums">{r.nProps}</Td>
                   <Td className="text-xs text-tinta-3">{statusSummary(r.statusCounts)}</Td>
@@ -294,6 +298,7 @@ export default async function SenhoriosPage() {
                 <div>
                   <p className="font-medium text-tinta">{r.landlord.name}</p>
                   <p className="font-mono text-xs text-tinta-3">{r.landlord.nif ?? "n/d"}</p>
+                  {r.landlord.iban && <p className="font-mono text-xs text-tinta-3">{mascararIban(r.landlord.iban)}</p>}
                 </div>
                 {isAdmin && <LandlordFormButton landlord={r.landlord} />}
               </div>

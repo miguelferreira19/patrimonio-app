@@ -3,7 +3,7 @@ import { ContractFormButton, DeleteContractButton, RentUpdateButton } from "@/co
 import { Money } from "@/components/kit";
 import { Badge, Card, buttonClass } from "@/components/ui";
 import { fmtDate, nomeProprio } from "@/lib/format";
-import { chaveDoInquilino } from "@/lib/portfolio/inquilinos";
+import { chaveDoInquilino, rotaDoInquilino } from "@/lib/portfolio/inquilinos";
 import type { DadosFracao } from "./dados";
 
 function ContratosDaFracao({ dados: d }: { dados: DadosFracao }) {
@@ -12,7 +12,7 @@ function ContratosDaFracao({ dados: d }: { dados: DadosFracao }) {
       : <ul className="divide-y divide-regua">{d.contracts.map((c) => <li key={c.id}
         className="flex flex-wrap items-center justify-between gap-3 py-3">
         <div className="min-w-0">
-          <Link href={"/inquilinos/" + encodeURIComponent(chaveDoInquilino(c))}
+          <Link href={rotaDoInquilino(chaveDoInquilino(c))}
             className="inline-flex min-h-11 items-center font-medium text-tinta">{nomeProprio(c.tenant_name)}</Link>
           <div className="text-xs text-tinta-3">{fmtDate(c.start_date)} a {c.end_date ? fmtDate(c.end_date) : "hoje"}</div>
         </div>

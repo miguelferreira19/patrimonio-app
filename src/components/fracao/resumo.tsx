@@ -5,7 +5,7 @@ import { DeviationBadge, Money } from "@/components/kit";
 import { Card, buttonClass } from "@/components/ui";
 import { fmtDate, fmtPct, monthLabel, nomeProprio } from "@/lib/format";
 import { classifyUso } from "@/lib/irs";
-import { chaveDoInquilino } from "@/lib/portfolio/inquilinos";
+import { chaveDoInquilino, rotaDoInquilino } from "@/lib/portfolio/inquilinos";
 import { tabDaFracao, type DadosFracao } from "./dados";
 import { LinhaDoTempo } from "./linha-do-tempo";
 
@@ -26,7 +26,7 @@ function ContratoAtual({ dados: d }: { dados: DadosFracao }) {
   const c = d.active;
   return <Card title="Contrato">
     {c ? <dl className="grid grid-cols-2 gap-x-5 gap-y-4 text-sm">
-      <Facto rotulo="Inquilino"><Link href={"/inquilinos/" + encodeURIComponent(chaveDoInquilino(c))}
+      <Facto rotulo="Inquilino"><Link href={rotaDoInquilino(chaveDoInquilino(c))}
         className="inline-flex min-h-11 items-center">{nomeProprio(c.tenant_name)}</Link></Facto>
       <Facto rotulo="Renda"><Money value={c.rent} decimals={2} escala="lg" /></Facto>
       <Facto rotulo="Desde">{fmtDate(c.start_date)}</Facto>

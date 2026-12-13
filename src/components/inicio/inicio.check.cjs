@@ -106,7 +106,7 @@ async function verificarPaginas() {
   assert.match(html, /Este mês: 1 de 2 pagaram/);
   assert.match(html, /Leitura de recibos por configurar/);
   assert.match(html, />500\s*<span class="money-minor/, "total em atraso no Início");
-  assert.match(html, /inquilinos\/nome%3Ajoao%20silva/, "a linha leva à ficha do inquilino");
+  assert.match(html, /inquilinos\/i[0-9a-z]+"/, "a linha leva à ficha do inquilino");
   assert.match(html, />out</, "o mês em atraso em pílula");
   assert.match(html, /Em dia: 1 prédio/);
   assert.doesNotMatch(html, /Oportunidades|FluxoMensal|Ver quem deve/);
@@ -145,9 +145,26 @@ async function verificarFonteParada() {
   assert.match(html, /Este mês: 1 de 1 pagaram/, "a fonte parada fica fora da barra do mês");
 }
 
+function verificarSemana() {
+  const { SemanaInicio } = require("./semana.tsx");
+  const g = (n, total, nomes) => ({ inquilinos: n, total, pessoas: nomes.map((nome, i) => ({ chave: `nome:${i}`, nome, valor: 1 })) });
+  const vazia = renderToStaticMarkup(React.createElement(SemanaInicio, { semana: { pagaram: g(0, 0, []), atraso: g(0, 0, []), vazia: true } }));
+  assert.match(vazia, /Sem novidades nos últimos 7 dias/);
+  const html = renderToStaticMarkup(React.createElement(SemanaInicio, { semana: {
+    pagaram: g(5, 1500, ["ANA COSTA", "BRUNO DIAS", "CARLA REIS", "DUARTE LIMA", "EVA SOUSA"]),
+    atraso: g(1, 300, ["FILIPE NUNES"]), vazia: false } }));
+  assert.match(html, /Pagaram/);
+  assert.match(html, /Passaram a atraso/);
+  assert.match(html, /e mais 2/, "só três nomes e o resto contado");
+  assert.match(html, /1 inquilino</, "singular");
+  assert.match(html, /grid-cols-2/, "dois cartões lado a lado");
+  assert.doesNotMatch(html, /<a /, "sem ligações pequenas: as fichas estão na lista de prédios");
+}
+
 verificarSeccoes();
+verificarSemana();
 verificarTarefas();
 verificarLimiteDeCartas();
 verificarPaginas().then(verificarFonteParada)
-  .then(() => console.log("OK: Início e Rendas, totais, prédios, fontes, secções, pesquisa, cartas sugeridas, limite de 3 linhas e vazios (SSR sintético)."))
+  .then(() => console.log("OK: Início e Rendas, totais, prédios, fontes, secções, pesquisa, cartas sugeridas, limite de 3 linhas, últimos 7 dias e vazios (SSR sintético)."))
   .catch((erro) => { console.error(erro); process.exitCode = 1; });

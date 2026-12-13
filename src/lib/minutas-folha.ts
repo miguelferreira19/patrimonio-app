@@ -7,6 +7,19 @@
 
 import { dataPorExtenso, LINHA } from "./minutas-cobranca";
 import type { Minuta, MinutaDados, Senhorio } from "./minutas";
+import { fmtIban } from "./validar";
+import { nomeProprio } from "./format";
+import { rotuloDaFracao, type FracaoBase } from "./portfolio/predios";
+
+/** Morada para envelope: "Rua X, 23, 3500-005 Viseu" (o Portal dá "Rua X Nº: 23", a freguesia
+ *  em maiúsculas e o concelho; a freguesia não faz falta ao correio). */
+export function moradaPostal(p: FracaoBase["property"] & { postal_code?: string | null }): string {
+  const rua = (p.address ?? "").replace(/\s+N\.?\s*[º°]\s*:?\s*/, ", ").replace(/\s+,/g, ",").trim();
+  // Fração em propriedade horizontal (artigo com sufixo): o andar distingue os vizinhos.
+  const andar = (p.matriz_article ?? "").split("-").length > 3 ? rotuloDaFracao(p) : null;
+  const localidade = [p.postal_code, nomeProprio(p.municipality)].filter(Boolean).join(" ");
+  return [rua, andar, localidade].filter(Boolean).join(", ");
+}
 
 export const MENCAO_REGISTADA = "Carta registada com aviso de receção";
 const FECHO = "Com os melhores cumprimentos,";
@@ -30,6 +43,22 @@ export interface Folha {
 
 export function listaDeSenhorios(d: MinutaDados): Senhorio[] {
   return d.senhorios?.length ? d.senhorios : [{ nome: d.senhorio, nif: d.senhorioNif }];
+}
+
+/** Remetente a partir dos senhorios, por ordem de quota: moradas distintas (uma linha
+ *  se iguais) e o IBAN do primeiro que o tenha. */
+export function remetenteDosSenhorios(ls: Array<{ address?: string | null; iban?: string | null }>) {
+  const moradas = [...new Set(ls.map((l) => l.address?.trim()).filter((m): m is string => Boolean(m)))];
+  return { senhorioMorada: moradas.join("; ") || null, senhorioIban: ls.find((l) => l.iban)?.iban ?? null };
+}
+
+/** O que falta preencher à mão na carta (só para o ecrã). Vazio quando está completa. */
+export function faltaNoRemetente(m: Minuta, d: MinutaDados): string | null {
+  const falta = [
+    m.formato === "carta" && !d.senhorioMorada && "a morada",
+    m.paragrafos.some((p) => p.includes("IBAN")) && !d.senhorioIban && "o IBAN",
+  ].filter(Boolean);
+  return falta.length ? `Falta ${falta.join(" e ")} do senhorio` : null;
 }
 
 function referencia(d: MinutaDados): string {

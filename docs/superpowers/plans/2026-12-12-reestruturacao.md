@@ -33,3 +33,14 @@ distintos, cada um com a sua `CHECK_DIR`.
 - [x] Limpeza final de código morto: -985 linhas (diário, casos, sinal "atraso sem contacto" no Controlo, exports mortos).
 - [x] Gates, commit, merge no `main`, deploy, verificação em produção (13/12, ~00:20).
 - [ ] Relatório ao utilizador.
+
+## Fase 2 · Melhorias contínuas até às 9h (pedido do utilizador: "sê mais ambicioso")
+Cada melhoria: gates, browser com dados de produção, commit no `main`, deploy. Sem emissão de recibos.
+- [x] Cartas: morada e IBAN dos senhorios (campos em Senhorios, aviso na carta), nomes completos dos locadores do Portal, morada postal com andar.
+- [x] Início: "Últimos 7 dias" em cartões (quem pagou, quem passou a atraso).
+- [x] Fichas com URL opaco (sem NIF no endereço); formato antigo continua a abrir.
+- [x] Início: fração numa linha própria por cima do nome; Rendas com "pago até".
+- [ ] Auditoria visual a 375 px (Início, Rendas, Imóveis, prédio, ficha, cartas) e correções.
+- [ ] Ficha do inquilino: histórico de 12 meses legível sem abrir Detalhes.
+- [ ] Impostos usam a finalidade do Portal (habitação/não habitação) quando existe.
+- [ ] Relatório final ao utilizador.

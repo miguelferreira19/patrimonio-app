@@ -79,7 +79,8 @@ function controlo() {
   assert.equal(lista.contagens.anulados, 1);
   assert.equal(lista.estados.get("b"), "Justificado");
   assert.deepEqual(m.listaDeSinais(sinais, estados, "emissao").visiveis.map((s) => s.id), ["a"]);
-  assert.equal(m.ligacaoDoContrato("pf1", [contrato]), "/inquilinos/nome%3Aoficina%20azul%2C%20lda");
+  // O URL da ficha é opaco (idPublico): o nome/NIF não aparece.
+  assert.match(m.ligacaoDoContrato("pf1", [contrato]), /^\/inquilinos\/i[0-9a-z]+$/);
   assert.equal(m.ligacaoDoContrato("desconhecido", [contrato]), undefined);
 }
 

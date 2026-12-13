@@ -11,6 +11,7 @@
 
 import { addMonthsKey, endOfMonthISO, fmtEur, mesPorExtenso, monthLabel } from "./format";
 import type { Minuta, MinutaDados } from "./minutas";
+import { fmtIban } from "./validar";
 
 export type DividaDaCarta = { meses: Array<{ mes: string; valor: number }>; total: number };
 
@@ -121,7 +122,8 @@ export function indemnizacao(divida: DividaDaCarta | undefined): string {
   return divida ? fmtEur(Math.round(centimos(divida.total) * 0.2) / 100, 2) : LINHA;
 }
 
-const FORMA_PAGAMENTO = `A transferência bancária deve ser feita para o IBAN ${LINHA}, ` +
+const formaPagamento = (d: MinutaDados) =>
+  `A transferência bancária deve ser feita para o IBAN ${d.senhorioIban ? fmtIban(d.senhorioIban) : LINHA}, ` +
   "com indicação dos meses a que respeita.";
 
 // ---------- as quatro peças de cobrança ----------
@@ -137,7 +139,7 @@ export function minutaLembrete(d: MinutaDados, divida = d.divida): Minuta {
       ...textoDivida(divida),
       "Nos termos do artigo 1038.º, alínea a), do Código Civil, V. Ex.ª está obrigado(a) a pagar a renda.",
       `O pagamento deve ser regularizado até ao dia ${limite}, ou seja, no prazo de ${PRAZO_PAGAMENTO_DIAS} dias a contar da data desta carta.`,
-      FORMA_PAGAMENTO,
+      formaPagamento(d),
       `Caso o pagamento já tenha sido efetuado, ${verbo(d, "solicito", "solicitamos")} o envio do respetivo comprovativo.`,
       "Qualquer impossibilidade de pagar nessa data deve ser comunicada por escrito antes de ela terminar.",
       "Na falta de pagamento até ao dia indicado, será enviada interpelação formal, com a indemnização prevista no artigo 1041.º do Código Civil.",
@@ -158,7 +160,7 @@ export function minutaInterpelacao(d: MinutaDados, divida = d.divida): Minuta {
       ...textoDivida(divida),
       `Fica V. Ex.ª interpelado(a) para pagar o valor total em dívida até ao dia ${limite}, ` +
         `no prazo de ${PRAZO_PAGAMENTO_DIAS} dias a contar da data desta carta.`,
-      FORMA_PAGAMENTO,
+      formaPagamento(d),
       `Nos termos do artigo 1041.º do Código Civil, a mora no pagamento da renda confere ${plural(d) ? "aos senhorios" : "ao senhorio"} o direito ` +
         `a uma indemnização igual a 20% do valor em dívida, que neste caso é de ${indemnizacao(divida)}, ` +
         "salvo se o contrato for resolvido com fundamento na falta de pagamento.",
