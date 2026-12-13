@@ -147,6 +147,8 @@ export const EXPENSE_DEDUCTIBILITY: Record<ExpenseCategory, ExpenseDeductibility
   outras: "a_confirmar",
   seguro: "excluida",
   financiamento: "excluida",
+  // Art.º 41.º, n.º 1 CIRS: o imposto do selo deduz. Só chega ao fisco se for `registada`.
+  selo: "dedutivel",
 };
 
 // ---------------------------------------------------------------------------
