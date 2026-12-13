@@ -9,11 +9,15 @@ export function FactosInquilino({ ficha, atualizacao, diaHabitual }: {
   ficha: FichaInquilino; atualizacao: string | null; diaHabitual: number | null;
 }) {
   const ativos = ficha.contratos.filter((c) => c.contract.status === "ativo");
+  const portal = ativos.find((c) => c.contract.purpose_label)?.contract;
   const factos: Array<{ nome: string; valor: React.ReactNode }> = [
     { nome: "Renda por mês", valor: <Money value={ficha.rendaMensal} /> },
     { nome: "Contrato desde", valor: ficha.desde ? monthLabel(ficha.desde) : SEM_INFORMACAO },
     { nome: "Última atualização", valor: atualizacao ? fmtDate(atualizacao) : SEM_INFORMACAO },
     ...(ficha.nif ? [{ nome: "NIF", valor: ficha.nif }] : []),
+    ...(portal?.purpose_label ? [{ nome: "Uso", valor: portal.purpose_label.replace(/\s*\(.*\)/, "") }] : []),
+    ...(portal?.withholding_regime ? [{ nome: "Retenção na fonte",
+      valor: portal.withholding_regime.includes("25%") ? "25%" : "Sem retenção" }] : []),
     ...(diaHabitual === null ? [] : [{ nome: "Costuma pagar ao dia", valor: new Intl.NumberFormat("pt-PT").format(diaHabitual) }]),
   ];
   return <Seccao titulo="Contrato">

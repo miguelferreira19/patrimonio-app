@@ -74,6 +74,9 @@ export interface Contract {
   notice_days_tenant?: number | null;
   term_source?: string | null;
   terms_confirmed_at?: string | null;
+  /** Do Portal das Finanças (importar_portal.py). */
+  purpose_label?: string | null;
+  withholding_regime?: string | null;
 }
 
 export interface RentUpdate {
@@ -132,6 +135,8 @@ export type ExpenseCategory =
   | "seguro"
   | "obras"
   | "financiamento"
+  /** Imposto do Selo do contrato, liquidado pela AT (vem do Portal). */
+  | "selo"
   | "outras";
 
 export const EXPENSE_CATEGORY_LABEL: Record<ExpenseCategory, string> = {
@@ -141,6 +146,7 @@ export const EXPENSE_CATEGORY_LABEL: Record<ExpenseCategory, string> = {
   seguro: "Seguro",
   obras: "Obras",
   financiamento: "Financiamento",
+  selo: "Imposto do Selo",
   outras: "Outras",
 };
 
@@ -149,7 +155,8 @@ export const EXPENSE_CATEGORY_LABEL: Record<ExpenseCategory, string> = {
  *  `espelhada`: copiada de um comproprietário documentado (caderneta predial).
  *  `estimada`: qualquer outra inferência.
  *  Só `registada` chega ao Anexo F — ver `expenseTotalsByProperty` em irs.ts. */
-export type ExpenseOrigem = "registada" | "espelhada" | "estimada";
+/** `portal`: liquidação lida do Portal das Finanças (Imposto do Selo). */
+export type ExpenseOrigem = "registada" | "espelhada" | "estimada" | "portal";
 
 export interface Expense {
   id: string;
