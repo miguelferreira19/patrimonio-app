@@ -1,8 +1,8 @@
 # CLAUDE.md · património-app
 
 Contexto operacional sobre o estado atual. Roteiro ativo:
-**docs/superpowers/specs/2026-11-11-reforma-design.md**.
-Implementação: `docs/superpowers/plans/2026-11-11-reforma.md`.
+**docs/superpowers/specs/2026-12-12-reestruturacao-design.md** (tudo automático, sem entrada manual).
+Progresso: `docs/superpowers/plans/2026-12-12-reestruturacao.md`. Reforma de novembro em `2026-11-11-reforma*`.
 Domínio: **PLANO.md**, Apêndice A obrigatório antes de mexer em atrasos, import ou schema;
 Apêndice B para pendências do utilizador. Arranque inicial: `SETUP.md`.
 Histórico: `docs/historico/`, incluindo `PLANO_CLAREZA.md`, `AUDITORIA_CLAREZA.md`,
@@ -80,7 +80,8 @@ Vocabulário `ESTADO_MES_LABEL` (`monthcell.ts`): **Pago**, **Em atraso**, **Por
 **Sem informação**, **Sem contrato**. `MonthCellStatus` só desenha a célula da faixa.
 - Pago: recibo emitido ≥90% da referência (`isMonthSettled`) ou pagamento manual. Um recibo
   emitido conta como renda paga: é o senhorio que o emite quando recebe.
-- Em atraso: mês já terminado de fonte ativa, sem recibo. `lastDueMonthKey` é o mês anterior.
+- Em atraso: mês já terminado de fonte ativa, sem recibo, a partir do dia 8 do mês seguinte
+  (`lastDueMonthKey`: M-1 desde o dia 8, M-2 antes; `mesVencido` em monthcell.ts).
   Por receber: mês corrente. Fonte parada ou por importar: sem informação.
 - Horizonte por fonte (`horizontePorContrato`): última emissão há 2+ meses significa fonte parada.
 - Pagamentos manuais (`payment_movements`/allocations) substituem o recibo do contrato-mês
@@ -95,10 +96,10 @@ Vocabulário `ESTADO_MES_LABEL` (`monthcell.ts`): **Pago**, **Em atraso**, **Por
 
 ## Navegação e superfícies
 Cinco destinos no computador e no telemóvel (`components/shell.tsx`):
-- **Início** (`/`): estado do mês, pagas/por receber, três maiores devedores, fontes e recolha.
-  "A fazer": até seis linhas; até três de cartas, depois promessas, prazos e tarefas de admin.
-  Se houver mais de três cartas, a terceira linha agrega as restantes e abre `/cartas`.
-- **Rendas** (`/rendas`): inquilinos por estado, pesquisa e A vigiar; `/rendas/extrato` só admin.
+- **Início** (`/`): total em atraso, "Este mês: X de Y pagaram", prédios com dívida (fração,
+  inquilino, só meses em falta; `lib/portfolio/quem-deve.ts`), em dia e fontes sem recibos.
+  "A fazer": até três linhas; o resto em `/tarefas`.
+- **Rendas** (`/rendas`): pesquisa e Em atraso / Em dia / Sem informação; `/rendas/extrato` só admin.
 - **Imóveis** (`/imoveis`): prédios; Com problemas só gravidade 2/3, gravidade 1 a acompanhar.
   Fichas em `/imoveis/[chave]` e `/fracoes/[id]`; histórico mensal continua na faixa.
 - **Finanças** (`/financas`): Resultado, Impostos, Calendário e Poupança. Mercado dentro de
@@ -107,10 +108,11 @@ Cinco destinos no computador e no telemóvel (`components/shell.tsx`):
   Poupança por contrato (art. 72.º), despesas por lançar e englobamento por senhorio.
 - **Mais** (`/mais`): Tarefas, Contratos, Documentos, Cartas e Conta; admin também vê Controlo,
   Senhorios, Saúde dos dados e Administração. Rotas antigas redirecionam em `next.config.ts`.
-- A ficha `/inquilinos/[chave]` é o centro: estado, tira, registo, cartas em escada, diário e factos.
+- A ficha `/inquilinos/[chave]` é o centro: estado, carta sugerida, factos (NIF, uso e retenção do
+  Portal) e faixa em Detalhes. `/fracoes/[id]` com contrato redireciona para a ficha.
   Prédio = artigo sem fração; frações por `nomeDaFracao()`, pessoas por `nomeProprio()`.
 - Papéis: admin, gestor, viewer. `getSession()` dá role/isAdmin/isGestor; `pode(role, acao)` em
-  `lib/papeis.ts`. Gestor regista pagamentos, diário e casos; viewer só lê. Controlo só admin,
+  `lib/papeis.ts`. Sem entrada manual: diário e casos foram removidos; só admin regista pagamento sem recibo; viewer só lê. Controlo só admin,
   protegido na página, ações e RLS das observações. Menu e botões respeitam o papel.
 
 ## Design system · direção C "Sinal"
@@ -132,9 +134,10 @@ Cinco destinos no computador e no telemóvel (`components/shell.tsx`):
 - Páginas server; carteira só por `getSnapshot()`/`getSnapshotComRaw()` (`portfolio/load.ts`).
   Módulos puros sem I/O, React, Next ou Supabase; hoje recebido como argumento.
 - `faixa/` é a única grelha mensal. Pagamento sem recibo regista-se no extrato, por RPC idempotente.
-- Diário: `registarNoDiario` (`lib/actions/diario.ts`), contacto/promessa/carta/nota, com autor/data.
-  Registar em folha própria; botões só com isGestor. Promessas têm data e montante.
-- Cartas: lembrete, interpelação, resolução; passos saltados ficam Dispensado. Também acordo,
+- Nada se lança à mão (decisão de 12/12/2026): sem diário, casos ou despesas manuais. Despesas só
+  automáticas (Imposto do Selo vem do Portal: categoria `selo`, origem `portal`, fora do fisco).
+- Cartas: carta sugerida pelos meses em atraso (1-2 lembrete, 3+ interpelação; `carta-sugerida.ts`),
+  registada com AR, prazo de 15 dias. Resolução: mora igual ou superior a três meses. Também acordo,
   atualização e oposição. Texto em `lib/minutas.ts`, .docx em `api/minuta/[tipo]/[contractId]`.
 - Arquivo privado `documentos`, caminho `<artigo matricial>__<ficheiro>` (`lib/documentos.ts`).
   CTAs de navegação por `buttonClass(...)`. Charts: recebido contra referência, nunca despesas
