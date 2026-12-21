@@ -92,7 +92,7 @@ export default async function DocumentosPage({
     hoje: snap.hoje,
     temContratoAtivo: contrato !== null,
     inicioContrato: contrato?.start_date ?? null,
-    rendaElegivel: escolhida.rendaAtualizavel?.eligible ?? false,
+    rendaElegivel: escolhida.rendaAtualizavel?.podeEnviarCarta ?? false,
     rendaElegivelDesde: escolhida.rendaAtualizavel?.eligibleSince ?? null,
     // Sem coeficiente registado o `rentUpdateEligibility` não consegue sugerir renda —
     // é o mesmo facto, e evita uma segunda leitura da tabela só para o confirmar.

@@ -5,9 +5,13 @@
 // cinco frações pagas e uma em falta tem um mês em falta. É a leitura certa para quem
 // pergunta "está tudo bem nesta casa?"; o detalhe fração a fração está um toque abaixo.
 
+import { comparavelComHabitacao } from "../calc";
+import { isRustico } from "../irs";
+import { ehBarata } from "./baratas";
 import { emAtrasoDaCarteira } from "./insights";
 import { agruparPredios } from "./predios";
 import type { Ativo, Snapshot } from "./snapshot";
+import { somarValores, type ValorDoConjunto } from "./valor";
 import type { MonthCellStatus } from "../monthcell";
 
 /** Os meses de um cartão: os fechados que a app conhece, mais o mês em curso. */
@@ -35,6 +39,10 @@ export interface ResumoPredio {
   atualizaveis: number;
   /** Independente do estado principal: pode haver atraso e fonte parada. */
   recibosParados: boolean;
+  /** Quanto vale o conjunto das frações (estimativa). */
+  valor: ValorDoConjunto;
+  /** Frações com a renda barata (ver baratas.ts). */
+  baratas: number;
 }
 
 export const MESES_NO_CARTAO = 6;
@@ -108,12 +116,14 @@ export function resumirPredios(snap: Entrada): ResumoPredio[] {
         (f) => f.rendaAtualizavel?.eligible && (f.rendaAtualizavel.suggestedRent ?? 0) > f.activeContract!.rent,
       ).length,
       recibosParados: parado,
+      valor: somarValores(p.fracoes),
+      baratas: comContrato.filter(ehBarata).length,
     };
   });
 }
 
 export type FiltroImoveis = "todos" | "atraso" | "parados" | "vagas" | "atualizavel";
-export type OrdemImoveis = "estado" | "renda" | "nome";
+export type OrdemImoveis = "valor" | "renda" | "rendimento" | "estado" | "nome";
 
 const PESO: Record<EstadoPredio, number> = { atraso: 0, parado: 1, vaga: 2, em_dia: 3, terreno: 4, vendido: 5 };
 
@@ -132,5 +142,37 @@ export function filtrarPredios(
   const porNome = (a: ResumoPredio, b: ResumoPredio) => a.nome.localeCompare(b.nome, "pt", { numeric: true });
   if (ordem === "nome") return out.sort(porNome);
   if (ordem === "renda") return out.sort((a, b) => b.renda - a.renda || porNome(a, b));
+  if (ordem === "valor") return out.sort((a, b) => b.valor.valor - a.valor.valor || porNome(a, b));
+  if (ordem === "rendimento") {
+    return out.sort((a, b) => (b.valor.rendimento ?? -1) - (a.valor.rendimento ?? -1) || porNome(a, b));
+  }
   return out.sort((a, b) => PESO[a.estado] - PESO[b.estado] || b.divida - a.divida || porNome(a, b));
+}
+
+export interface CasaVazia {
+  ativo: Ativo;
+  /** O Portal diz que está arrendada mas não há contrato: não é uma vaga certa. */
+  semContratoRegistado: boolean;
+  /** Primeiro dia sem contrato, quando se conhece o fim do anterior. */
+  desde: string | null;
+  /** Renda por mês: a do contrato anterior ou a mediana do INE para a área. */
+  podiaRender: number | null;
+}
+
+/** Habitação corrente sem contrato ativo, e quantas garagens e arrumos estão vagos. */
+export function casasVazias(ativos: Ativo[]): { casas: CasaVazia[]; anexos: number } {
+  // "outro" é uso próprio ou semelhante: não está por arrendar.
+  const semContrato = ativos.filter((a) => a.corrente && !a.activeContract && a.property.status !== "outro" && !isRustico(a.property.matriz_article));
+  const casas = semContrato.filter((a) => comparavelComHabitacao(a.property.typology)).map((a): CasaVazia => {
+    const area = a.property.area_m2, mediana = a.mercado.benchmarkRentM2;
+    return {
+      ativo: a,
+      semContratoRegistado: a.property.status === "arrendado",
+      desde: a.vazios.find((v) => v.gapEnd === null)?.gapStart ?? null,
+      podiaRender: a.contracts[0]?.rent || (area && mediana ? area * mediana : null),
+    };
+  });
+  const anexos = semContrato.filter((a) => a.property.status !== "arrendado"
+    && /garag|arrum|arrecad/i.test(a.property.typology ?? ""));
+  return { casas, anexos: anexos.length };
 }

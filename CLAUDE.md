@@ -15,7 +15,7 @@ recibos do Portal das Finanças, cobranças, despesas, rentabilidade e IRS. **PT
 Respostas diretas e visuais: caixas, barras, tiras de meses. Explicações só em "Detalhes".
 
 ## Ambiente (Windows)
-- Node NÃO está no PATH global. Antes de npm/npx, em PowerShell:
+- O Node pode não estar no PATH global (desde dezembro de 2026 há um v24). Se faltar, em PowerShell:
   `$env:PATH = "C:\Users\migue\AppData\Local\Logi\LogiPluginService\PluginHosts\node22\node;" + $env:PATH`
   Em Git Bash:
   `export PATH="/c/Users/migue/AppData/Local/Logi/LogiPluginService/PluginHosts/node22/node:$PATH"`
@@ -38,6 +38,8 @@ Respostas diretas e visuais: caixas, barras, tiras de meses. Explicações só e
   repetida no fim do schema. GRANTs são necessários (sem eles, 42501).
 
 ## Regras de trabalho
+- Trabalho pesado (ecrãs, módulos, testes) vai para agentes Sonnet 5.6; o modelo principal desenha,
+  distribui ficheiros disjuntos, revê e verifica no browser.
 - Sem dependências novas sem justificação forte; usar as bibliotecas já instaladas.
 - Sem commits/push sem pedido explícito. Pedido de deploy inclui build e check verdes,
   deploy, commit e push. Gate vermelho impede deploy e commit. Respeitar o ramo e o caderno ativo.
@@ -89,6 +91,21 @@ Vocabulário `ESTADO_MES_LABEL` (`monthcell.ts`): **Pago**, **Em atraso**, **Por
 - Dívida única: `emAtrasoDaCarteira` (`insights.ts`), usada em Início, Rendas, Imóveis e fichas.
   Contratos stale, sem recibos há 12+ meses, fora da dívida/por receber e com tarefa própria.
 
+## Valor, rendas baratas e concentração (21/12/2026)
+- Última subida de renda lida dos recibos (`comSubidasDosRecibos`, `rent.ts`): `rent_updates` está
+  vazia. Conta só um patamar com 3 meses iguais. Coeficientes oficiais 2024-2027 no código
+  (`COEFICIENTES_OFICIAIS`) ganham à tabela; usa-se o do ano em que a subida produz efeito.
+- Valor (`valor.ts`): habitação = área × mediana de venda do INE; resto = VPT, dito "valor das
+  Finanças". Rústicos e vendidos sem valor. Quota da família abaixo de 50% conta só essa parte.
+- "T?" é habitação só para o mercado (`comparavelComHabitacao`); `classifyUso` é fiscal, não mexer.
+- Baratas (`baratas.ts`): "podes subir já" (coeficiente) e "diferença para o mercado" (só em
+  contrato novo) nunca se somam. Dependência (`dependencia.ts`): sobre a renda contratada.
+- Terrenos agrupam-se por `isRustico`, não por `status`.
+- A carta de atualização abre 60 dias antes de fazer 12 meses (`podeEnviarCarta`); `eligible` é só "já fez 12 meses".
+  Vale num dia 1, 30 dias depois de recebida, com 10 de correio (`limiteDaCarta`); arredonda ao cêntimo superior (art. 25.º).
+  Fonte sem recibos: "podes subir já" pede confirmação (`semRecibosDesde`).
+  O ganho de uma subida nunca entra no "a pagar" do calendário; cartas do mesmo dia juntam-se numa linha.
+
 ## Saúde dos dados: o que NÃO é anomalia
 - `renda_desalinhada` só se os recibos não confirmarem a renda; retenção de 25% explica diferenças.
 - `contratos_sobrepostos` só entre ativos; snapshot escolhe o mais recente.
@@ -96,15 +113,15 @@ Vocabulário `ESTADO_MES_LABEL` (`monthcell.ts`): **Pago**, **Em atraso**, **Por
 
 ## Navegação e superfícies
 Cinco destinos no computador e no telemóvel (`components/shell.tsx`):
-- **Início** (`/`): total em atraso, "Este mês: X de Y pagaram", prédios com dívida (fração,
-  inquilino, só meses em falta; `lib/portfolio/quem-deve.ts`), em dia e fontes sem recibos.
-  "A fazer": até três linhas; o resto em `/tarefas`.
-- **Rendas** (`/rendas`): pesquisa e Em atraso / Em dia / Sem informação; `/rendas/extrato` só admin.
-- **Imóveis** (`/imoveis`): prédios; Com problemas só gravidade 2/3, gravidade 1 a acompanhar.
-  Fichas em `/imoveis/[chave]` e `/fracoes/[id]`; histórico mensal continua na faixa.
-- **Finanças** (`/financas`): Resultado, Impostos, Calendário e Poupança. Mercado dentro de
-  Resultado; Despesas e Projeção só admin. Calendário com valores estimados e estados feitos;
-  IMI pelo ano mais recente com despesas do titular, até três anos atrás; feed `.ics` mantido.
+- **Início** (`/`): quem deve (nome, fração, meses, valor), "Este mês: X de Y pagaram", quanto entra
+  por mês (`BarrasMes`), quanto vale, "A vigiar" (`antecipar.ts`), últimos 7 dias e "A fazer".
+- **Rendas** (`/rendas`): pesquisa e Em atraso / Em dia / Sem informação com totais;
+  `/rendas/extrato` só admin.
+- **Imóveis** (`/imoveis`): valor total, mapa de áreas (valor ou renda), casas vazias, cartões por
+  ordem (`?ordem=`), terrenos à parte. Fichas em `/imoveis/[chave]` e `/fracoes/[id]`.
+- **Finanças** (`/financas`): Resultado, Rendas baratas, Concentração, Impostos, Calendário e Poupança.
+  Despesas e Projeção só admin. Calendário com valores estimados e estados feitos; IMI pelo ano
+  mais recente com despesas do titular, até três anos atrás; feed `.ics` mantido.
   Poupança por contrato (art. 72.º), despesas por lançar e englobamento por senhorio.
 - **Mais** (`/mais`): Tarefas, Contratos, Documentos, Cartas e Conta; admin também vê Controlo,
   Senhorios, Saúde dos dados e Administração. Rotas antigas redirecionam em `next.config.ts`.
@@ -133,6 +150,8 @@ Cinco destinos no computador e no telemóvel (`components/shell.tsx`):
   `Lede`; exemplos em `/admin/catalogo`. Reutilizar, sem estilos ou primitivas paralelos.
 - Páginas server; carteira só por `getSnapshot()`/`getSnapshotComRaw()` (`portfolio/load.ts`).
   Módulos puros sem I/O, React, Next ou Supabase; hoje recebido como argumento.
+- Gráficos em `components/graficos/`: `BarrasMes`, `MapaDeAreas`, `Halteres` (HTML/CSS, botões reais,
+  painel que responde ao toque; tipos em `lib/portfolio/graficos.ts`). Usar estes antes de criar outros.
 - `faixa/` é a única grelha mensal. Pagamento sem recibo regista-se no extrato, por RPC idempotente.
 - Nada se lança à mão (decisão de 12/12/2026): sem diário, casos ou despesas manuais. Despesas só
   automáticas (Imposto do Selo vem do Portal: categoria `selo`, origem `portal`, fora do fisco).

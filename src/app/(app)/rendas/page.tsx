@@ -15,6 +15,7 @@ export default async function Rendas() {
   const seccoes = seccoesDeRendas(linhasDeRendas(snap)).map((s) => ({
     id: s.id, titulo: s.titulo,
     linhas: s.linhas.map((linha) => ({ chave: linha.chave, nome: linha.nome,
+      renda: linha.rendaMensal, atraso: linha.valorEmAtraso,
       conteudo: <LinhaDaRenda linha={linha} hoje={snap.hoje} /> })),
   }));
   return <div className="mx-auto w-full min-w-0 max-w-2xl space-y-5 pb-16 tabular-nums md:pb-0">

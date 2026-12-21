@@ -1,0 +1,120 @@
+// QUE RENDAS ESTÃO BARATAS (21/12/2026). Módulo PURO.
+//
+// Duas coisas diferentes, que nunca se somam:
+//   · "podes subir já": o coeficiente anual, em contratos que já fizeram 12 meses;
+//   · "diferença para o mercado": a mediana do INE para NOVOS contratos. Só se apanha
+//     quando a casa muda de inquilino, e mesmo aí a lei pode limitar a renda nova.
+
+import { addMonthsKey, nomeProprio } from "../format";
+import { chaveDoInquilino, rotaDoInquilino } from "./inquilinos";
+import { nomeDaFracao } from "./predios";
+import type { Ativo, Snapshot } from "./snapshot";
+import { valorPorInteiro } from "./valor";
+
+/** Menos 20% que a mediana já não é ruído de estado, andar ou rua. */
+export const DESVIO_BARATA = -0.2;
+/** Loja ou garagem que rende por ano menos de 2% do valor das Finanças. */
+export const RENDIMENTO_BAIXO = 0.02;
+
+export interface RendaBarata {
+  id: string;
+  nome: string;
+  inquilino: string;
+  href: string;
+  renda: number;
+  /** Renda mediana para a mesma área; null quando não há comparação de mercado. */
+  mercado: number | null;
+  /** Fração abaixo do mercado (-0.4 = 40% abaixo). */
+  desvio: number | null;
+  /** Renda anual ÷ valor das Finanças, só onde não há mercado. */
+  rendimento: number | null;
+}
+
+export interface SubidaPossivel {
+  contratoId: string;
+  nome: string;
+  inquilino: string;
+  renda: number;
+  nova: number;
+  /** Data mais cedo em que pode valer. */
+  desde: string;
+  /** Data da última subida ou do início do contrato. */
+  parada: string;
+  /** Primeiro mês sem recibos, se a fonte parou: a renda pode já ter subido sem a app saber. */
+  semRecibosDesde: string | null;
+}
+
+export interface RendasBaratas {
+  subir: SubidaPossivel[];
+  /** As que fazem 12 meses em breve (carta já possível), pela data em que podem valer. */
+  breve: SubidaPossivel[];
+  /** Σ da subida pelo coeficiente, por ano, só das que já podem subir. */
+  subirAno: number;
+  baratas: RendaBarata[];
+  /** Σ (mercado − renda), por mês, só das baratas com mercado. */
+  diferencaMes: number;
+  /** Quantas rendas de habitação se puderam comparar. */
+  comparadas: number;
+}
+
+export function ehBarata(a: Pick<Ativo, "property" | "mercado" | "titulares" | "activeContract">): boolean {
+  if (!a.activeContract) return false;
+  if (a.mercado.deviation !== null) return a.mercado.deviation <= DESVIO_BARATA;
+  const v = valorPorInteiro(a);
+  return !!v && v.fonte === "financas" && (a.activeContract.rent * 12) / v.valor < RENDIMENTO_BAIXO;
+}
+
+function linhaBarata(a: Ativo): RendaBarata {
+  const c = a.activeContract!, area = a.property.area_m2;
+  const temMercado = a.mercado.deviation !== null && a.mercado.benchmarkRentM2 !== null && !!area;
+  const v = valorPorInteiro(a);
+  return {
+    id: a.property.id, nome: nomeDaFracao(a.property), inquilino: nomeProprio(c.tenant_name),
+    href: rotaDoInquilino(chaveDoInquilino(c)), renda: c.rent,
+    mercado: temMercado ? a.mercado.benchmarkRentM2! * area! : null,
+    desvio: temMercado ? a.mercado.deviation : null,
+    rendimento: !temMercado && v ? (c.rent * 12) / v.valor : null,
+  };
+}
+
+/** Um contrato já elegível e com subida a sério (a app não manda cartas de cêntimos). */
+export function podeSubir(a: Pick<Ativo, "activeContract" | "rendaAtualizavel">): boolean {
+  return !!a.activeContract && !!a.rendaAtualizavel?.eligible
+    && (a.rendaAtualizavel.suggestedRent ?? 0) > a.activeContract.rent;
+}
+
+/** Ainda não fez 12 meses, mas faz em breve: é agora que a carta tem de seguir. */
+export function vaiPoderSubir(a: Pick<Ativo, "activeContract" | "rendaAtualizavel">): boolean {
+  const r = a.rendaAtualizavel;
+  return !!a.activeContract && !!r && !r.eligible && r.podeEnviarCarta && (r.suggestedRent ?? 0) > a.activeContract.rent;
+}
+
+type ComFontes = Pick<Snapshot, "correntes"> & Partial<Pick<Snapshot, "fontes" | "fonteDoContrato">>;
+
+function inicioDaFalha(snap: ComFontes, contratoId: string): string | null {
+  const fonte = snap.fontes?.find((f) => f.parada && f.landlord.id === snap.fonteDoContrato?.[contratoId]);
+  return fonte ? addMonthsKey(fonte.horizonte, 1) : null;
+}
+
+const linhaDeSubida = (snap: ComFontes) => (a: Ativo): SubidaPossivel => ({
+  contratoId: a.activeContract!.id, nome: nomeDaFracao(a.property),
+  inquilino: nomeProprio(a.activeContract!.tenant_name), renda: a.activeContract!.rent,
+  nova: a.rendaAtualizavel!.suggestedRent!, desde: a.rendaAtualizavel!.effectiveFrom!,
+  parada: a.rendaAtualizavel!.baseDate!,
+  // Antes dos 12 meses não pode ter havido outra subida: só há dúvida nas que já os fizeram.
+  semRecibosDesde: a.rendaAtualizavel!.eligible ? inicioDaFalha(snap, a.activeContract!.id) : null,
+});
+
+export function rendasBaratas(snap: ComFontes): RendasBaratas {
+  const subir = snap.correntes.filter(podeSubir).map(linhaDeSubida(snap))
+    .sort((x, y) => (y.nova - y.renda) - (x.nova - x.renda));
+  const breve = snap.correntes.filter(vaiPoderSubir).map(linhaDeSubida(snap))
+    .sort((x, y) => x.desde.localeCompare(y.desde) || x.nome.localeCompare(y.nome, "pt", { numeric: true }));
+  const baratas = snap.correntes.filter(ehBarata).map(linhaBarata)
+    .sort((x, y) => ((y.mercado ?? y.renda) - y.renda) - ((x.mercado ?? x.renda) - x.renda));
+  return {
+    subir, breve, subirAno: subir.reduce((s, x) => s + (x.nova - x.renda) * 12, 0),
+    baratas, diferencaMes: baratas.reduce((s, b) => s + (b.mercado !== null ? b.mercado - b.renda : 0), 0),
+    comparadas: snap.correntes.filter((a) => a.activeContract && a.mercado.deviation !== null).length,
+  };
+}

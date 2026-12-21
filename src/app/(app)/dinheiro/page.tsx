@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 export default async function Dinheiro({ searchParams }: { searchParams: Promise<{ tab?: string; ano?: string; senhorio?: string }> }) {
   const sp = await searchParams;
   if (sp.tab === "analise") redirect("/financas?tab=projecao");
-  if (sp.tab === "mercado") redirect("/financas?tab=mercado");
+  if (sp.tab === "mercado") redirect("/financas?tab=baratas");
   const q = new URLSearchParams(Object.entries({ ano: sp.ano, senhorio: sp.senhorio }).filter((e): e is [string, string] => !!e[1]));
   redirect(`/impostos${q.size ? `?${q}` : ""}`);
 }

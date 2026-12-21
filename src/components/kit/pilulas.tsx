@@ -10,7 +10,7 @@ export function Pilulas({ itens, ativo }: {
       {itens.map(({ id, rotulo, n, href }) => (
         <Link key={id} href={href} aria-current={id === ativo ? "page" : undefined}
           className={cn("inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full px-4 text-[15px] font-semibold",
-            id === ativo ? "bg-tinta text-papel" : "bg-carta text-tinta")}
+            id === ativo ? "bg-tinta text-papel [scroll-initial-target:nearest]" : "bg-carta text-tinta")}
         >
           {rotulo}{n != null && <span className="tabular-nums">{n}</span>}
         </Link>

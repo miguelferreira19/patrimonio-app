@@ -1,6 +1,6 @@
 // Self-check de imoveis.ts. Corre com `npm run check`.
 import assert from "node:assert/strict";
-import { filtrarPredios, piorEstado, resumirPredios } from "./imoveis";
+import { casasVazias, filtrarPredios, piorEstado, resumirPredios } from "./imoveis";
 import type { MonthCellStatus } from "../monthcell";
 import type { Snapshot } from "./snapshot";
 
@@ -12,20 +12,22 @@ assert.equal(piorEstado([]), "fora");
 
 // B. Agregados por prédio a partir de um snapshot mínimo.
 const cel = (...s: MonthCellStatus[]) => s.map((status, i) => ({ month: `2026-0${i + 1}-01`, status, paid: 0, expected: 0 }));
-const ativo = (id: string, matriz: string, o: { contrato?: string; renda?: number; faixa?: MonthCellStatus[]; corrente?: boolean; senhorio?: string; atualizavel?: boolean } = {}) => ({
-  property: { id, name: id, matriz_article: matriz, address: "Rua das Flores Nº: 1", parish: null, municipality: null, typology: null },
+const ativo = (id: string, matriz: string, o: { contrato?: string; renda?: number; faixa?: MonthCellStatus[]; corrente?: boolean; senhorio?: string; atualizavel?: boolean; valor?: number; desvio?: number; tipologia?: string; estado?: string } = {}) => ({
+  property: { id, name: id, matriz_article: matriz, address: "Rua das Flores Nº: 1", parish: null, municipality: null, typology: o.tipologia ?? null, area_m2: 50, vpt: null, status: o.estado ?? "arrendado" },
+  mercado: { estimatedValue: o.valor ?? null, deviation: o.desvio ?? null, benchmarkRentM2: 8 },
+  contracts: [], vazios: [],
   activeContract: o.contrato ? { id: o.contrato, rent: o.renda ?? 0 } : null,
   corrente: o.corrente ?? true,
   faixa: cel(...(o.faixa ?? ["pago", "pago", "pago", "pago", "pago", "pago"])),
-  titulares: [{ landlord: { id: o.senhorio ?? "L1" } }],
+  titulares: [{ landlord: { id: o.senhorio ?? "L1" }, quota: 100 }],
   rendaAtualizavel: o.atualizavel ? { eligible: true, suggestedRent: (o.renda ?? 0) + 10 } : null,
 });
 const snap = {
   ativos: [
-    ativo("a", "1-U-10-A", { contrato: "ca", renda: 400, faixa: ["pago", "pago", "pago", "pago", "pago", "falta"] }),
+    ativo("a", "1-U-10-A", { contrato: "ca", renda: 400, faixa: ["pago", "pago", "pago", "pago", "pago", "falta"], valor: 100000, desvio: -0.3 }),
     ativo("b", "1-U-10-B", { contrato: "cb", renda: 300 }),
     ativo("c", "1-U-10-C"), // vaga
-    ativo("d", "1-U-20", { contrato: "cd", renda: 500, senhorio: "L2", atualizavel: true }),
+    ativo("d", "1-U-20", { contrato: "cd", renda: 500, senhorio: "L2", atualizavel: true, valor: 60000 }),
     ativo("e", "1-U-30", { contrato: "ce", renda: 200 }),
     ativo("t", "1-R-5", { corrente: false }),
   ],
@@ -61,4 +63,28 @@ assert.equal(filtrarPredios(predios, { ordem: "renda" })[0].chave, "1-U-10");
 assert.deepEqual(filtrarPredios(predios, { filtro: "parados" }).map((p) => p.chave), ["1-U-30"]);
 assert.equal(filtrarPredios([{ ...p10, recibosParados: true }], { filtro: "parados" }).length, 1, "atraso não esconde uma fonte parada");
 
-console.log("imoveis.check.ts: OK (A, B, C)");
+// D. Valor, rendas baratas e as ordens novas (sem rendimento no fim).
+assert.equal(p10.valor.valor, 100000);
+assert.equal(p10.valor.semValor, 2);
+assert.equal(p10.baratas, 1);
+assert.equal(p20.baratas, 0);
+assert.deepEqual(filtrarPredios(predios, { ordem: "valor" }).slice(0, 2).map((p) => p.chave), ["1-U-10", "1-U-20"]);
+assert.deepEqual(filtrarPredios(predios, { ordem: "rendimento" }).slice(0, 2).map((p) => p.chave), ["1-U-20", "1-U-10"]);
+assert.equal(filtrarPredios(predios, { ordem: "rendimento" }).at(-1)!.valor.rendimento, null);
+
+// E. Casas vazias: só habitação corrente e não rústica; garagens só se contam.
+const vazias = casasVazias([
+  ativo("h", "1-U-40-A", { tipologia: "T2", estado: "vago" }),
+  ativo("i", "1-U-40-B", { tipologia: "T1" }),
+  ativo("g", "1-U-40-C", { tipologia: "garagem", estado: "vago" }),
+  ativo("j", "1-U-40-E", { tipologia: "arrecadação" }),
+  ativo("r", "1-R-9", { tipologia: "T2", estado: "vago" }),
+  ativo("o", "1-U-40-D", { tipologia: "T2", estado: "terreno", corrente: false }),
+] as unknown as Snapshot["ativos"]);
+assert.deepEqual(vazias.casas.map((c) => c.ativo.property.id), ["h", "i"]);
+assert.equal(vazias.anexos, 1);
+assert.equal(vazias.casas[0].podiaRender, 400, "sem contrato anterior: mediana × área");
+assert.equal(vazias.casas[0].semContratoRegistado, false);
+assert.equal(vazias.casas[1].semContratoRegistado, true);
+
+console.log("imoveis.check.ts: OK (A a E)");

@@ -1,6 +1,6 @@
 // Self-check de calc.ts. Corre com `npm run check`.
 import assert from "node:assert/strict";
-import { benchmarkForMetric, currentProperties, isCurrentProperty, marketView, missingFichaFields, rentUpdateEligibility, upcomingContractEnds, vacancyGaps } from "./calc";
+import { benchmarkForMetric, currentProperties, isCurrentProperty, marketView, missingFichaFields, limiteDaCarta, rentUpdateEligibility, upcomingContractEnds, vacancyGaps } from "./calc";
 import { dicofreFromGeocod } from "./ine";
 import type { Contract, MarketBenchmark, Property, RentUpdate, UpdateCoefficient } from "./types";
 
@@ -47,7 +47,21 @@ function property(over: Partial<Property> = {}): Property {
     { year: 2026, coefficient: 1.0216 },
   ];
   const r = rentUpdateEligibility(contract({ rent: 500, start_date: "2020-01-01" }), [], coefs, "2026-06-01");
-  assert.equal(r.suggestedRent, 510.8, "500 x 1.0216 arredondado a 2 casas");
+  assert.equal(r.suggestedRent, 510.8, "500 x 1.0216 é exato: não sobe");
+}
+
+// A carta: 30 dias desde a receção, dia 1 do mês, coeficiente do ano em que vale, cêntimo acima.
+{
+  const coefs: UpdateCoefficient[] = [{ year: 2026, coefficient: 1.0224 }, { year: 2027, coefficient: 1.0256 }];
+  const em = (inicio: string, hoje: string, rent = 317) =>
+    rentUpdateEligibility(contract({ rent, start_date: inicio }), [], coefs, hoje);
+  assert.equal(em("2020-01-01", "2026-12-21").effectiveFrom, "2027-02-01", "20 de janeiro não dá para o correio");
+  assert.equal(em("2020-01-01", "2026-12-21", 318).suggestedRent, 326.15, "326,1408 sobe ao cêntimo");
+  assert.equal(em("2020-01-01", "2026-11-22").effectiveFrom, "2027-01-01", "atravessa o fim do ano");
+  assert.equal(em("2020-01-01", "2026-11-22").coefficient?.year, 2027);
+  assert.equal(em("2020-01-01", "2026-10-22").effectiveFrom, "2026-12-01", "40 dias certos: mantém");
+  assert.equal(em("2026-02-15", "2026-12-21").effectiveFrom, "2027-03-01", "a meio do mês: dia 1 seguinte");
+  assert.equal(limiteDaCarta("2027-02-01"), "2026-12-23");
 }
 
 // Sem data-base (sem início nem atualização) nunca é elegível.
@@ -228,6 +242,7 @@ function property(over: Partial<Property> = {}): Property {
     const r = rentUpdateEligibility(contract({ start_date: "2025-03-30" }), [], [], "2026-03-29");
     assert.equal(r.eligibleSince, "2026-03-30");
     assert.equal(r.eligible, false, "ainda não passou o ano no dia 29");
+    assert.equal(r.podeEnviarCarta, true, "a carta segue antes de fazer o ano");
     const fim = vacancyGaps(
       [
         contract({ id: "a", property_id: "p", start_date: "2025-01-01", end_date: "2026-03-28", status: "cessado" }),

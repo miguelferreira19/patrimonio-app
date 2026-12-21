@@ -1,12 +1,15 @@
-import { Bloco, Figure, Linha, Money, Seccao } from "@/components/kit";
-import { Badge } from "@/components/ui";
+import { Bloco, Money, Seccao } from "@/components/kit";
+import { BarrasMes } from "@/components/graficos/barras-mes";
 import { quotasDeclarantes, scopedExpense } from "@/lib/gestao";
-import { fmtPct, lastMonthsKeys, monthLabel, nomeProprio } from "@/lib/format";
+import { fmtEur, lastMonthsKeys, monthLabel, nomeProprio } from "@/lib/format";
 import { getSnapshotComRaw } from "@/lib/portfolio";
+import { entradasPorMes } from "@/lib/portfolio/entradas";
 import { getReceiptsInPeriod } from "@/lib/portfolio/gestao-load";
-import { construirFila, fontesParadas, type Insight } from "@/lib/portfolio/insights";
+import { fontesParadas } from "@/lib/portfolio/insights";
 import { rentabilidade } from "@/lib/portfolio/rentabilidade";
-import { ORDENACAO, PorPredio, TabelaDeFracoes, Top, type Ordem } from "./resultado-listas";
+import { valorPorInteiro } from "@/lib/portfolio/valor";
+import { custosPorCategoria, custosPorRegistar } from "./modelo";
+import { ORDENACAO, PorPredio, TabelaDeFracoes, type Ordem } from "./resultado-listas";
 
 async function carregarResultado() {
   const { snap, raw } = await getSnapshotComRaw();
@@ -24,47 +27,51 @@ async function carregarResultado() {
   const paradas = snap.horizon && fim < snap.horizon ? fontesParadas(snap)
     .map((f) => nomeProprio(f.landlord.name) === "Miguel" ? "a herança do avô" : nomeProprio(f.landlord.name)) : [];
   const porque = paradas.length ? `. Acaba aqui porque ${paradas.join(" e ")} não tem recibos importados depois` : "";
-  return { meses, fim, porque, oportunidades: construirFila(snap).itens.filter((i) => i.grupo === "poupar")
-    .sort((a, b) => Number(a.confianca === "assumido") - Number(b.confianca === "assumido")),
-    r: rentabilidade({ ativos: snap.correntes.map((a) => ({ property: a.property,
-      contracts: a.contracts, valor: a.mercado.estimatedValue })), recibos, despesas, fim }) };
+  const ativos = snap.correntes.map((a) => ({ property: a.property, contracts: a.contracts,
+    valor: valorPorInteiro(a)?.valor ?? null }));
+  const r = rentabilidade({ ativos, recibos, despesas, fim });
+  return { snap, r, meses, fim, porque,
+    custos: custosPorCategoria({ ativos, despesas, fim }, r.totais.custos),
+    porRegistar: custosPorRegistar(despesas, meses) };
 }
 
 export default async function Resultado({ ordem: pedida }: { ordem?: string }) {
   const ordem: Ordem = pedida && Object.hasOwn(ORDENACAO, pedida) ? pedida as Ordem : "resultado";
-  const { r, meses, fim, porque, oportunidades } = await carregarResultado();
-  const comRenda = r.fracoes.filter((l) => l.renda > 0);
-  const maior = Math.max(1, ...comRenda.map((l) => l.renda));
+  const { snap, r, meses, fim, porque, custos, porRegistar } = await carregarResultado();
   return <div className="space-y-6">
     <Bloco tom="tinta" tamanho="heroi" rotulo="Resultado dos últimos 12 meses"
       valor={<Money value={r.totais.resultado} escala="hero" className="text-inherit text-[length:inherit] md:text-[length:inherit]" />}
-      legenda={`${monthLabel(meses[0])} a ${monthLabel(fim)}${porque}`}>
-      <div className="mt-2 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-        <span>Renda <Money value={r.totais.renda} className="text-inherit" /></span>
-        <span>Custos <Money value={r.totais.custos} className="text-inherit" /></span>
-        {r.totais.renda > 0 && <span>Custos / renda <Figure value={fmtPct(r.totais.custos / r.totais.renda, 0)} className="text-inherit" /></span>}
-      </div>
-    </Bloco>
-    <Bloco tom="neutro" rotulo="% do valor"
-      valor={<Figure value={r.totais.rendimento === null ? "Sem informação" : fmtPct(r.totais.rendimento, 1)} escala="xl" />}
-      legenda="renda ÷ valor de mercado estimado" />
+      legenda={`cerca de ${fmtEur(Math.round(r.totais.resultado / 1200) * 100)} por mês, antes de IRS. De ${monthLabel(meses[0])} a ${monthLabel(fim)}${porque}`} />
+    <Cascata renda={r.totais.renda} custos={r.totais.custos} fica={r.totais.resultado} />
+    <div>
+      {porRegistar.map((frase) => <p key={frase} className="text-sm text-tinta-2">{frase}</p>)}
+      {custos.length > 0 && <details className="text-sm text-tinta-2">
+        <summary className="inline-flex min-h-11 cursor-pointer items-center">De que são os custos</summary>
+        <ul className="divide-y divide-regua">{custos.map((c) => <li key={c.categoria} className="flex justify-between gap-3 py-2">
+          <span>{c.nome}</span><Money value={c.valor} decimals={2} />
+        </li>)}</ul>
+      </details>}
+    </div>
+    <Seccao titulo="Mês a mês"><BarrasMes meses={entradasPorMes(snap)} /></Seccao>
     <details className="text-sm text-tinta-2"><summary className="inline-flex min-h-11 cursor-pointer items-center">Detalhes</summary>
-      <p>Valores por inteiro. Os custos só são de confiar no total da carteira: uma despesa nem sempre é lançada na fração onde foi feita. A percentagem do valor usa só a renda e um valor de mercado estimado.</p>
+      <p>Valores por inteiro. Os custos só são de confiar no total da carteira: uma despesa nem sempre é lançada na fração onde foi feita. As obras contam um terço por ano, durante três anos.</p>
     </details>
     <PorPredio predios={r.predios} />
-    <Top titulo="As 5 de maior renda" linhas={comRenda.slice(0, 5)} maximo={maior} />
-    <Top titulo="As 5 de menor renda" linhas={comRenda.slice(-5).reverse()} maximo={maior} />
-    {oportunidades.length > 0 && <Oportunidades itens={oportunidades} />}
-    <TabelaDeFracoes linhas={[...r.fracoes].sort(ORDENACAO[ordem])} ordem={ordem} />
+    <TabelaDeFracoes linhas={[...r.fracoes].sort(ORDENACAO[ordem])} ordem={ordem} aberta={pedida !== undefined} />
   </div>;
 }
 
-function Oportunidades({ itens }: { itens: Insight[] }) {
-  return <Seccao titulo="Oportunidades" valor={<span className="text-xs">por ano</span>}>
-    <ul className="divide-y divide-regua">{itens.map((o) => <li key={`${o.kind}:${o.subject ?? ""}`}>
-      <Linha titulo={o.titulo} href={o.acoes[0]?.href} valor={<Money value={o.euros} />}
-        etiqueta={<Badge tone={o.confianca === "assumido" ? "futuro" : "neutro"}>
-          {o.confianca === "assumido" ? "só na mudança de inquilino" : o.confianca}</Badge>} />
-    </li>)}</ul>
+/** Renda, Custos e o que Fica, na mesma escala. Os custos são contorno: laranja é só dívida. */
+function Cascata({ renda, custos, fica }: { renda: number; custos: number; fica: number }) {
+  const maior = Math.max(1, renda, custos, Math.abs(fica));
+  const barras = [["Renda", renda, "bg-tinta"], ["Custos", custos, "border-2 border-tinta-3"], ["Fica", fica, "bg-tinta"]] as const;
+  return <Seccao titulo="Para onde vai a renda">
+    <dl className="space-y-3">{barras.map(([nome, valor, estilo]) => <div key={nome}>
+      <div className="flex items-baseline justify-between gap-3">
+        <dt className="text-sm font-semibold">{nome}</dt><dd><Money value={valor} escala="lg" /></dd>
+      </div>
+      <div aria-hidden className={`barra-cresce mt-1 h-3 rounded-[6px] ${estilo}`}
+        style={{ width: `${(Math.max(0, valor) / maior) * 100}%` }} />
+    </div>)}</dl>
   </Seccao>;
 }

@@ -211,7 +211,7 @@ const GERADORES: Gerador[] = [
         acoes: elegiveis
           .slice(0, 1)
           .map((a) => ({ label: "Gerar carta", href: `/carta/${a.activeContract!.id}` }))
-          .concat([{ label: "Ver imóveis", href: "/imoveis?f=atualizavel" }]),
+          .concat([{ label: "Ver imóveis", href: "/financas?tab=baratas" }]),
       },
     ];
   },
@@ -269,7 +269,7 @@ const GERADORES: Gerador[] = [
         // "a ganhar este ano" prometia 46.833 € que nenhuma decisão deste ano capta.
         confianca: "assumido",
         conta: `${fmtEur(s.mercado.potencialMes)}/mês × 12. Mediana INE de NOVOS contratos: não é o que se pode exigir a um contrato em vigor.`,
-        acoes: [{ label: "Ver mercado", href: "/financas?tab=mercado" }],
+        acoes: [{ label: "Ver rendas baratas", href: "/financas?tab=baratas" }],
       },
     ];
   },

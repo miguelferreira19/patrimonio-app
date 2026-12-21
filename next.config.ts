@@ -56,7 +56,7 @@ const nextConfig: NextConfig = {
       // Eram rotas a sério, vivas ao mesmo tempo que os separadores que mostram o mesmo
       // ecrã: duas moradas para o mesmo conteúdo. Aqui, e não num `redirect()` de página,
       // porque com streaming esse devolve 200 e só se resolve no cliente.
-      { source: "/mercado", destination: "/financas?tab=mercado", permanent: false },
+      { source: "/mercado", destination: "/financas?tab=baratas", permanent: false },
       { source: "/despesas", destination: "/financas?tab=despesas", permanent: false },
       { source: "/analise", destination: "/financas?tab=projecao", permanent: false },
       { source: "/ano/:ano", destination: "/impostos?ano=:ano", permanent: false },

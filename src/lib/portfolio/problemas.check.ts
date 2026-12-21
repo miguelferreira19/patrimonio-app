@@ -30,7 +30,7 @@ function entrada(
   const snap = buildSnapshot({
     properties: [fracao()], contracts: [contrato()], owners: [], landlords: [], benchmarks: [],
     payments: [pagamento("c", "2026-10-01")], paymentsRecentes: [], expenses: [], rentUpdates: [],
-    coefficients: [{ year: 2026, coefficient: 1.02 }], receiptsThisMonth: [], receiptsRecentes: [],
+    coefficients: [{ year: 2027, coefficient: 1.02 }], receiptsThisMonth: [], receiptsRecentes: [],
     orphanReceipts: 0, insightState: [], historicoCarregado: true, ...raw,
   }, new Date(`${hoje}T12:00:00Z`));
   return { snap, despesas, hoje };
@@ -106,7 +106,7 @@ assert.equal(parada.desde, "2026-11-13");
 assert.deepEqual(doTipo(entrada({ contracts: [contrato({ start_date: "2025-11-14" })] }), "renda_parada"), []);
 for (const coefficient of [1, 0.99]) {
   assert.deepEqual(doTipo(entrada({
-    contracts: [contrato({ start_date: "2025-01-01" })], coefficients: [{ year: 2026, coefficient }],
+    contracts: [contrato({ start_date: "2025-01-01" })], coefficients: [{ year: 2027, coefficient }],
   }), "renda_parada"), []);
 }
 assert.deepEqual(doTipo(vaga("2025-01-31"), "renda_parada"), []);

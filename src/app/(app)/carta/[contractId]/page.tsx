@@ -4,12 +4,12 @@ import { TriangleAlert } from "lucide-react";
 import { Card, EmptyState } from "@/components/ui";
 import { PapelImpresso } from "@/components/papel-impresso";
 import { FolhaDaCarta } from "@/components/cartas/folha";
-import { rentUpdateEligibility } from "@/lib/calc";
 import { getSession } from "@/lib/data";
 import { fmtDate, todayISO } from "@/lib/format";
 import { minutaAtualizacaoRenda, type MinutaDados } from "@/lib/minutas";
 import { montarFolha, remetenteDosSenhorios } from "@/lib/minutas-folha";
-import type { Contract, Landlord, Property, PropertyOwner, RentUpdate, UpdateCoefficient } from "@/lib/types";
+import { atualizacaoDoContrato } from "@/lib/portfolio/atualizacao-load";
+import type { Contract, Landlord, Property, PropertyOwner } from "@/lib/types";
 import { linha, linhas } from "@/lib/supabase/dados";
 
 export const dynamic = "force-dynamic";
@@ -67,16 +67,11 @@ export default async function CartaPage({ params }: { params: Promise<{ contract
     );
   }
 
-  const [propQ, ownersQ, landlordsQ, updatesQ, coefficientsQ] = await Promise.all([
+  const [propQ, ownersQ, landlordsQ, eligibility] = await Promise.all([
     supabase.from("properties").select("*").eq("id", contract.property_id).maybeSingle(),
     supabase.from("property_owners").select("*").eq("property_id", contract.property_id),
     supabase.from("landlords").select("*"),
-    supabase
-      .from("rent_updates")
-      .select("*")
-      .eq("contract_id", contract.id)
-      .order("effective_date", { ascending: false }),
-    supabase.from("update_coefficients").select("*"),
+    atualizacaoDoContrato(supabase, contract),
   ]);
 
   const property = linha<Property>(propQ, "properties");
@@ -101,25 +96,13 @@ export default async function CartaPage({ params }: { params: Promise<{ contract
     );
   }
 
-  const coefficients = linhas<UpdateCoefficient>(coefficientsQ, "update_coefficients");
-  if (coefficients.length === 0) {
+  if (!eligibility.podeEnviarCarta || !eligibility.coefficient || eligibility.suggestedRent === null || !eligibility.effectiveFrom) {
     return (
       <NaoDisponivel propertyId={property.id}>
-        Ainda não há nenhum coeficiente de atualização registado. Regista o coeficiente do ano em
-        Admin antes de gerar a carta.
-      </NaoDisponivel>
-    );
-  }
-  const latestCoef = coefficients.slice().sort((a, b) => b.year - a.year)[0];
-
-  const rentUpdates = linhas<RentUpdate>(updatesQ, "rent_updates");
-  const eligibility = rentUpdateEligibility(contract, rentUpdates, coefficients, todayISO());
-
-  if (!eligibility.eligible || eligibility.suggestedRent === null || !eligibility.eligibleSince) {
-    return (
-      <NaoDisponivel propertyId={property.id}>
-        {eligibility.eligibleSince
-          ? `Este contrato ainda não é elegível para atualização de renda. Elegível a partir de ${fmtDate(eligibility.eligibleSince)}.`
+        {eligibility.podeEnviarCarta
+          ? "Ainda não foi publicado o coeficiente do ano em que a subida produz efeito."
+          : eligibility.eligibleSince
+          ? `Ainda é cedo: a renda só pode subir a partir de ${fmtDate(eligibility.eligibleSince)}. A carta faz-se nos 60 dias antes.`
           : "Não foi possível calcular a elegibilidade deste contrato: falta a data de início ou uma atualização de renda anterior."}
       </NaoDisponivel>
     );
@@ -143,8 +126,8 @@ export default async function CartaPage({ params }: { params: Promise<{ contract
     inicio: contract.start_date, renda: contract.rent, hoje: todayISO(),
   };
   const minuta = minutaAtualizacaoRenda(dados, {
-    ano: latestCoef.year, coeficiente: latestCoef.coefficient,
-    novaRenda: eligibility.suggestedRent, desde: eligibility.eligibleSince,
+    ano: eligibility.coefficient.year, coeficiente: eligibility.coefficient.coefficient,
+    novaRenda: eligibility.suggestedRent, desde: eligibility.effectiveFrom,
   });
 
   return (

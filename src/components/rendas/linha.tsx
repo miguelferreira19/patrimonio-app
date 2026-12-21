@@ -23,7 +23,8 @@ export function LinhaDaRenda({ linha, hoje }: { linha: LinhaDeRenda; hoje: strin
         </span>
       </span>
     </span>}
-    valor={atraso ? <Money value={linha.valorEmAtraso} escala="lg" tom="perda" /> : undefined}>
+    valor={atraso ? <Money value={linha.valorEmAtraso} escala="lg" tom="perda" />
+      : <><Money value={linha.rendaMensal} escala="lg" /><span className="text-xs font-normal text-tinta-2"> /mês</span></>}>
     {atraso && <MesesEmFalta meses={linha.mesesEmFalta} hoje={hoje} />}
   </Linha>;
 }

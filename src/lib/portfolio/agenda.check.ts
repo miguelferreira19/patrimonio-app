@@ -32,10 +32,10 @@ const renda = (o: Partial<RendaAtualizavel>): RendaAtualizavel => ({
   assert.ok(!aimi.detalhe.includes("Eva"), "quem não paga AIMI não aparece");
 }
 
-// B. A carta sai 30 dias antes da elegibilidade.
+// B. A carta sai 30 dias, mais 10 de correio, antes da elegibilidade.
 {
   const [p] = prazosDeRenda([renda({})], "2026-10-03", "2027-01-31");
-  assert.equal(p.data, "2026-11-01");
+  assert.equal(p.data, "2026-10-22");
   assert.equal(p.href, "/carta/c1");
   assert.ok(Math.abs(p.euros! - 207.36) < 0.01, "ganho anual = (sugerida − atual) × 12");
 }

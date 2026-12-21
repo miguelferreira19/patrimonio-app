@@ -12,8 +12,9 @@
 //     três datas e diz a regra, em vez de fingir que sabe quantas prestações há.
 //   - AIMI: pago durante setembro. O valor é o que a app já calcula para o /ano.
 //   - Atualização de renda: a carta tem de chegar com 30 dias de antecedência (art. 1077.º
-//     n.º 2 CC). O último dia para a enviar é a data de elegibilidade menos 30 dias.
+//     n.º 2 CC). O último dia para a enviar é o dia 1 em que a renda sobe menos 30 dias e o correio (`limiteDaCarta`).
 
+import { ANTECEDENCIA_DA_CARTA_DIAS, limiteDaCarta } from "../calc";
 import { fmtEur } from "../format";
 import { aimiExposure, expenseShare, quotaPctByProperty } from "../irs";
 import type { Expense, Landlord, Property, PropertyOwner } from "../types";
@@ -140,7 +141,6 @@ export function proximosPrazos(prazos: PrazoDoAno[], hoje: string, n: number): P
   return prazos.filter((p) => p.dia >= hoje && !p.feito).sort(porDiaETitulo).slice(0, Math.max(0, n));
 }
 
-export const ANTECEDENCIA_CARTA_DIAS = 30;
 
 export function somarDias(iso: string, dias: number): string {
   const d = new Date(`${iso}T00:00:00Z`);
@@ -212,7 +212,7 @@ export function prazosDeRenda(rendas: RendaAtualizavel[], hoje: string, ate: str
   for (const r of rendas) {
     if (r.elegivelDesde <= hoje) continue;
     if (r.rendaSugerida !== null && r.rendaSugerida <= r.renda) continue;
-    const limite = somarDias(r.elegivelDesde, -ANTECEDENCIA_CARTA_DIAS);
+    const limite = limiteDaCarta(r.elegivelDesde);
     const data = limite < hoje ? hoje : limite;
     if (data > ate) continue;
     const ganhoAno = r.rendaSugerida !== null ? (r.rendaSugerida - r.renda) * 12 : null;
@@ -223,7 +223,7 @@ export function prazosDeRenda(rendas: RendaAtualizavel[], hoje: string, ate: str
       titulo: `Enviar a carta de atualização: ${r.fracao}`,
       detalhe:
         `A renda de ${r.inquilino} pode subir a partir de ${r.elegivelDesde.split("-").reverse().join("/")}, ` +
-        `e a carta tem de chegar com ${ANTECEDENCIA_CARTA_DIAS} dias de antecedência (art. 1077.º do CC).` +
+        `e a carta tem de chegar com ${ANTECEDENCIA_DA_CARTA_DIAS} dias de antecedência (art. 1077.º do CC).` +
         (r.rendaSugerida !== null
           ? ` De ${fmtEur(r.renda, 2)} para ${fmtEur(r.rendaSugerida, 2)}.`
           : " Ainda falta o coeficiente do ano para calcular a nova renda."),

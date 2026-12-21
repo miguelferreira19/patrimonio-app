@@ -25,7 +25,7 @@ function cartasDoContrato(a: Ativo, snap: Snapshot, temCoeficiente: boolean) {
   const c = a.activeContract!;
   const enquadramento = enquadrarMinutas({
     hoje: snap.hoje, temContratoAtivo: true, inicioContrato: c.start_date,
-    rendaElegivel: a.rendaAtualizavel?.eligible ?? false,
+    rendaElegivel: a.rendaAtualizavel?.podeEnviarCarta ?? false,
     rendaElegivelDesde: a.rendaAtualizavel?.eligibleSince ?? null,
     temCoeficiente, mesesEmAtraso: 0,
   });

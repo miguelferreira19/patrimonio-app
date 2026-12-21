@@ -10,6 +10,7 @@ const { renderToStaticMarkup } = require("react-dom/server");
 const raiz = process.cwd();
 const original = Module._load;
 let contexto;
+let mapa;
 const botao = (nome) => (props) => React.createElement("button", { "data-form": nome }, props.label || nome);
 Module._load = function (nome, parent, main) {
   if (nome === "next/link") return ({ children, ...props }) => React.createElement("a", props, children);
@@ -27,6 +28,7 @@ Module._load = function (nome, parent, main) {
     "ContractFormButton", "DeleteContractButton", "DeletePropertyButton", "EndContractButton",
     "ExpenseFormButton", "PropertyFormButton", "RentUpdateButton",
   ].map((n) => [n, botao(n)]));
+  if (nome === "@/components/graficos/mapa-areas") return { MapaDeAreas: (props) => { mapa = props; return null; } };
   if (nome === "@/components/gestao/forms") return { QuotaEvidence: botao("QuotaEvidence") };
   if (nome === "@/components/documentos/carregar") return { Carregar: botao("Carregar") };
   if (nome === "@/components/documentos/lista") return {
@@ -118,12 +120,27 @@ async function pagina(caminho, props) {
   return renderToStaticMarkup(await require(path.join(raiz, "src/app/(app)", caminho, "page.tsx")).default(props));
 }
 const semParametros = { params: Promise.resolve({}), searchParams: Promise.resolve({}) };
+const porOrdem = (ordem) => ({ params: Promise.resolve({}), searchParams: Promise.resolve({ ordem }) });
+const area = (vista, id) => mapa.vistas[vista].areas.find((a) => a.id === id);
 const predioDe = (chave) => ({ params: Promise.resolve({ chave }), searchParams: Promise.resolve({}) });
 
 async function verificarPaginas() {
   preparar();
   const todos = await pagina("imoveis", semParametros);
-  assert.match(todos, /3 prédios · 3 frações · 1 vaga<\/p>/);
+  assert.match(todos, /3 prédios · 3 frações<\/p>/);
+  assert.match(todos, /Vale cerca de[\s\S]*150[\s\S]*estimativa · rendimento bruto de 9,6\s?% por ano/);
+  assert.match(todos, /Detalhes/);
+  assert.match(todos, /aria-current="page"[^>]*href="\/imoveis\?ordem=valor"|href="\/imoveis\?ordem=valor"[^>]*aria-current="page"/);
+  assert.equal(await pagina("imoveis", porOrdem("xpto")), todos, "ordem inválida cai no valor");
+  assert.match(await pagina("imoveis", porOrdem("nome")), /Alfa[\s\S]*Vaga[\s\S]*Zulu/);
+  assert.match(todos, /Casas vazias[\s\S]*vaga[\s\S]*/);
+  assert.deepEqual(mapa.vistas.map((v) => v.rotulo), ["Valor", "Renda por mês"]);
+  assert.equal(area(0, "123456-U-10").valor, 50000);
+  assert.equal(area(0, "123456-U-10").tom, "tinta");
+  assert.equal(area(0, "123456-U-20").tom, "neutro", "todo vazio");
+  assert.equal(area(1, "123456-U-20").valor, 0);
+  assert.equal(area(0, "123456-U-10").href, "/imoveis/123456-U-10");
+  assert.match(area(0, "123456-U-10").detalhe, /^1 fração · renda 400\s€ por mês · rende 9,6\s?% por ano$/);
   assert.match(todos, />1 vaga</, "selo de vaga");
   assert.match(todos, />em dia</, "selo de em dia");
   assert.doesNotMatch(todos, /Com problemas|Prédios com vagas|Valor patrimonial/, "sem filtros nem problemas na lista");
@@ -135,6 +152,8 @@ async function verificarPaginas() {
   assert.match(predio, /\/inquilinos\/i[0-9a-z]+"/, "a fração com contrato leva à ficha do inquilino");
   assert.doesNotMatch(predio, />Em atraso</, "sem caixa de atraso quando a dívida é zero");
   await assert.rejects(pagina("imoveis/[chave]", predioDe("inexistente")), /404/);
+  assert.match(predio, />Valor<[\s\S]*>50\s000[\s\S]*>estimativa<[\s\S]*Rendimento/);
+  assert.match(predio, /Valor das Finanças 50/);
   preparar(false, true);
   assert.match(await pagina("imoveis", semParametros), /class="vazio/);
 }
@@ -149,6 +168,31 @@ async function verificarAtraso() {
   const predio = await pagina("imoveis/[chave]", predioDe("123456-U-10"));
   assert.match(predio, />Em atraso</, "a dívida positiva conserva a caixa");
   assert.match(predio, />set</); assert.match(predio, />out</);
+}
+
+async function verificarValorEVazias() {
+  const benchmarks = [{ level: "concelho", dicofre: "1823", period: "2025", rent_median_m2: 12, sale_median_m2: 2000 }];
+  const casa = { ...propriedade("p", "Cara", "123456-U-10-A"), dicofre: "182341" };
+  preparar(false, false, { benchmarks, contracts: [contrato("c", "p"), contrato("g", "gar")],
+    payments: ["c", "g"].map((contract_id) => ({ contract_id, ref_month: "2026-10-01", amount: 400, received_date: null })), properties: [
+    casa,
+    { ...propriedade("gar", "Garagem funda", "123456-U-40-A"), typology: "garagem", vpt: 500000 },
+    propriedade("sem", "Sem contrato", "123456-U-50-A"),
+    propriedade("r", "Leira", "123456-R-7", "vago"),
+    { ...propriedade("gv", "Box", "123456-U-60-A", "vago"), typology: "garagem" },
+  ] });
+  const lista = await pagina("imoveis", semParametros);
+  assert.match(lista, />1 renda barata</);
+  assert.match(lista, /arrendada, sem contrato registado/);
+  assert.match(lista, /e mais 1 garagem ou arrumo vago/);
+  assert.match(lista, /Terrenos<[\s\S]*1 terreno</);
+  assert.doesNotMatch(lista.split("Casas vazias")[1].split("Filtrar lista")[0], /Leira/, "rústico não é casa vazia");
+  assert.equal(mapa.vistas[0].areas.length, 4, "sem terrenos no mapa");
+  assert.equal(area(0, "123456-U-10").tom, "futuro");
+  assert.match(await pagina("imoveis/[chave]", predioDe("123456-U-10")), /44\s?% abaixo do mercado/);
+  const garagem = await pagina("imoveis/[chave]", predioDe("123456-U-40"));
+  assert.match(garagem, />renda barata</);
+  assert.doesNotMatch(garagem, /abaixo do mercado/);
 }
 
 async function verificarFracao() {
@@ -202,7 +246,7 @@ async function verificarEstadosEspeciais() {
 
 async function main() {
   await verificarLoader(); verificarHistorico(); await verificarPaginas(); await verificarAtraso();
-  await verificarFracao(); await verificarEstadosEspeciais();
+  await verificarValorEVazias(); await verificarFracao(); await verificarEstadosEspeciais();
   console.log("OK: loader paginado, anos civis fechados, falhas visíveis, selos dos prédios, estados das frações, redirecionamento para a ficha e cinco separadores da fração vaga (SSR sintético).");
 }
 main().catch((erro) => { console.error(erro); process.exitCode = 1; });

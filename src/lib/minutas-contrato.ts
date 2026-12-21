@@ -5,9 +5,9 @@
 // (restituição do locado); art. 24.º da Lei n.º 6/2006 (NRAU: atualização anual da renda,
 // coeficiente publicado pelo INE, comunicação escrita com 30 dias de antecedência).
 
-import { addMonthsKey, fmtEur } from "./format";
+import { fmtEur } from "./format";
 import {
-  LINHA, dataPorExtenso, diasEntre, papel, somaDias, verbo,
+  LINHA, dataPorExtenso, diasEntre, papel, verbo,
 } from "./minutas-cobranca";
 import type { Minuta, MinutaDados } from "./minutas";
 
@@ -52,20 +52,12 @@ export const MINUTA_RENDA = {
   label: "Atualização de renda",
   descricao: "Comunicação da subida anual pelo coeficiente publicado em Diário da República.",
   base: "Artigo 24.º da Lei n.º 6/2006 (Novo Regime do Arrendamento Urbano)",
-  nota: "Art. 24.º da Lei n.º 6/2006: comunicar por escrito o coeficiente e a nova renda com pelo menos 30 dias de antecedência. A data de efeitos da carta nunca é anterior a 30 dias depois da data da carta. Enviar por carta registada com aviso de receção.",
+  nota: "Art. 24.º da Lei n.º 6/2006: comunicar por escrito o coeficiente e a nova renda com pelo menos 30 dias de antecedência. Os 30 dias contam de quando o inquilino a recebe: a data de efeitos é o dia 1 do mês e já conta 10 dias de correio. Enviar hoje, por carta registada com aviso de receção.",
   envio: "registada" as const,
 };
 
-/** Primeiro dia com efeitos: a data de elegibilidade, ou, se a carta sair em cima da hora,
- *  o dia 1 do mês que cumpre os 30 dias de antecedência. */
-export function efeitosDaRenda(hoje: string, desde: string): string {
-  const minimo = somaDias(hoje, 30);
-  if (desde >= minimo) return desde;
-  return minimo.endsWith("-01") ? minimo : addMonthsKey(minimo, 1);
-}
-
 export function minutaAtualizacaoRenda(d: MinutaDados, a: AtualizacaoRenda): Minuta {
-  const efeitos = dataPorExtenso(efeitosDaRenda(d.hoje, a.desde));
+  const efeitos = dataPorExtenso(a.desde);
   return {
     assunto: "Atualização anual da renda",
     formato: "carta", registada: true,

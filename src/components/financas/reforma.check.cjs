@@ -44,10 +44,17 @@ function calendario() {
   assert.equal(c.valor90Dias, 120.35);
   assert.equal(c.incluiEstimativas, true);
   assert.equal(m.calendarioVisivel([], "2026-12-31").proximo, null);
+  const cartas = ["r1", "r2"].map((id) => ({ ...prazo(id, "2026-11-13", 50), tipo: "renda" }));
+  const comCartas = m.calendarioVisivel([...cartas, prazo("imi", "2026-11-30", 10)], "2026-11-13");
+  assert.equal(comCartas.valor90Dias, 10, "o ganho das subidas não é dinheiro a pagar");
+  assert.equal(comCartas.tituloDoProximo, "Enviar 2 cartas de atualização de renda");
+  assert.deepEqual(m.juntarCartas(comCartas.meses[0].prazos).map((g) => g.length), [2, 1]);
   const estados = [{ kind: "prazo", subject: "hoje", dismissed_at: "2026-11-13" },
     { kind: "controlo", subject: "outro", dismissed_at: "2026-11-13" }];
   assert.deepEqual([...m.prazosFeitos(estados)], ["hoje"]);
-  assert.equal(m.separadorFinanceiro("mercado"), "resultado");
+  assert.equal(m.separadorFinanceiro("mercado"), "baratas");
+  assert.equal(m.separadorFinanceiro("baratas"), "baratas");
+  assert.equal(m.separadorFinanceiro("concentracao"), "concentracao");
   assert.equal(m.separadorFinanceiro("impostos"), "impostos");
   assert.equal(m.separadorFinanceiro("desconhecido"), "resultado");
   assert.equal(m.destinoImpostos({ ano: "2025", senhorio: "a b" }),
@@ -123,20 +130,25 @@ async function separadores() {
   const kit = Object.fromEntries(["Lede", "Pilulas", "Linha", "Seccao"].map((n) => [n, () => null]));
   const mocks = { "@/components/kit": kit };
   const componentes = ["impostos/ano", "financas/resultado", "financas/calendario", "financas/poupanca",
-    "rentabilidade/mercado", "rentabilidade/despesas", "rentabilidade/projecao"];
+    "financas/baratas", "financas/concentracao", "rentabilidade/despesas", "rentabilidade/projecao"];
   for (const nome of componentes) mocks[`@/components/${nome}`] = { default: () => null };
   const tipo = (nome) => mocks[`@/components/${nome}`].default;
   for (const isAdmin of [false, true]) {
     mocks["@/lib/data"] = { getSession: async () => ({ isAdmin }) };
     const pagina = carregar("src/app/(app)/financas/page.tsx", mocks).default;
-    for (const tab of [undefined, "mercado", "despesas", "projecao"]) {
+    for (const tab of [undefined, "mercado", "baratas", "concentracao", "despesas", "projecao"]) {
       // Cada análise abre sozinha; Despesas e Projeção só para admin (o resto vê o Resultado).
       const nos = elementos(await pagina({ searchParams: Promise.resolve({ tab }) }));
-      const abre = tab === "mercado" || (isAdmin && (tab === "despesas" || tab === "projecao"));
-      assert.equal(nos.some((n) => n.type === tipo("financas/resultado")), !abre);
-      assert.equal(nos.some((n) => n.type === tipo("rentabilidade/mercado")), tab === "mercado");
-      assert.equal(nos.some((n) => n.type === tipo("rentabilidade/despesas")), isAdmin && tab === "despesas");
-      assert.equal(nos.some((n) => n.type === tipo("rentabilidade/projecao")), isAdmin && tab === "projecao");
+      const abre = isAdmin && (tab === "despesas" || tab === "projecao");
+      const baratas = tab === "mercado" || tab === "baratas";
+      const tem = (nome) => nos.some((n) => n.type === tipo(nome));
+      assert.equal(tem("financas/resultado"), !abre && !baratas && tab !== "concentracao");
+      assert.equal(tem("financas/baratas"), baratas);
+      assert.equal(tem("financas/concentracao"), tab === "concentracao");
+      assert.equal(tem("rentabilidade/despesas"), isAdmin && tab === "despesas");
+      assert.equal(tem("rentabilidade/projecao"), isAdmin && tab === "projecao");
+      const maisAnalises = nos.some((n) => n.props?.titulo === "Mais análises");
+      assert.equal(maisAnalises, isAdmin && !abre && !baratas && tab !== "concentracao");
     }
     const nos = elementos(await pagina({ searchParams: Promise.resolve({ tab: "impostos", ano: "2025", senhorio: "s1" }) }));
     const ano = nos.find((n) => n.type === tipo("impostos/ano"));
@@ -154,6 +166,8 @@ async function redirecionamentos() {
   const destino = prepareDestination({ destination: regra.destination, appendParamsToQuery: true,
     params: {}, query: { ano: "2025", senhorio: "s1" } });
   assert.deepEqual({ ...destino.parsedDestination.query }, { ano: "2025", senhorio: "s1", tab: "impostos" });
+  const antiga = (await config.redirects()).find((r) => r.source === "/mercado");
+  assert.equal(antiga.destination, "/financas?tab=baratas");
   const pagina = carregar("src/app/(app)/impostos/page.tsx", {
     "next/navigation": { redirect: (url) => { throw new Error(url); } },
   }).default;
@@ -202,11 +216,89 @@ async function verificarPoupanca() {
   assert.match(vazio, /Sem poupança por realizar/);
 }
 
+function custos() {
+  const m = carregar("src/components/financas/modelo.ts");
+  const property = { id: "p1", name: "Ensaio", matriz_article: "1-U-1-A" };
+  const despesa = (category, amount, expense_date = "2025-12-31", property_id = "p1") =>
+    ({ category, amount, expense_date, property_id });
+  const despesas = [despesa("imi", 100.01), despesa("obras", 1000), despesa("conservacao", 1000),
+    despesa("condominio", 999, "2025-12-31", "fora")];
+  const entrada = { ativos: [{ property, contracts: [], valor: null }], despesas, fim: "2026-07-01" };
+  const { rentabilidade } = carregar("src/lib/portfolio/rentabilidade.ts");
+  const total = rentabilidade({ ...entrada, recibos: [] }).totais.custos;
+  const linhas = m.custosPorCategoria(entrada, total);
+  assert.equal(total, 766.68);
+  assert.equal(Math.round(linhas.reduce((s, l) => s + l.valor, 0) * 100), Math.round(total * 100));
+  assert.deepEqual(linhas.map((l) => l.categoria).sort(), ["conservacao", "imi", "obras"]);
+  assert.deepEqual(m.custosPorCategoria({ ...entrada, despesas: [] }, 0), []);
+  assert.deepEqual(m.custosPorRegistar(despesas, ["2025-08-01", "2026-07-01"]),
+    ["Ainda não há IMI nem condomínio de 2026 registados."]);
+}
+
+const React = require("react");
+const link = { default: ({ children, ...props }) => React.createElement("a", props, children) };
+const html = (no) => require("react-dom/server").renderToStaticMarkup(no).replace(/\s/g, " ");
+
+async function verificarBaratas() {
+  const itens = [];
+  let dados;
+  const real = carregar("src/lib/portfolio/baratas.ts");
+  const pagina = carregar("src/components/financas/baratas.tsx", {
+    "next/link": link,
+    "@/lib/portfolio": { getSnapshot: async () => ({ correntes: [] }) },
+    "@/lib/portfolio/baratas": { ehBarata: real.ehBarata, rendasBaratas: () => dados },
+    "@/components/graficos/halteres": { Halteres: (p) => { itens.push(...p.itens); return null; } },
+  }).default;
+  const barata = (id, mercado, rendimento) => ({ id, nome: `Casa ${id}`, inquilino: "Pessoa de ensaio",
+    href: `/inquilinos/${id}`, renda: 100, mercado, desvio: null, rendimento });
+  dados = { subirAno: 90.6, diferencaMes: 200, comparadas: 4,
+    subir: [{ contratoId: "c1", nome: "Casa de ensaio", inquilino: "Pessoa de ensaio", renda: 295, nova: 302.55,
+      desde: "2027-01-20", parada: "2024-01-01" }],
+    breve: [{ contratoId: "c2", nome: "Outra casa", inquilino: "Outra pessoa", renda: 300, nova: 307.68,
+      desde: "2027-02-01", parada: "2026-02-01" }],
+    baratas: [barata("a", 300, null), barata("loja", null, 0.002)] };
+  const admin = html(await pagina({ isAdmin: true }));
+  assert.match(admin, /href="\/carta\/c1"/);
+  assert.match(admin, /hoje 295 €, sem subir desde jan 2024[\s\S]*302,55 €/);
+  assert.match(admin, /vale a partir de 20 jan 2027/);
+  assert.match(admin, /1 de 4 casas comparadas/);
+  assert.match(admin, /Mais 1 pode subir até 1 fev 2027/);
+  assert.match(admin, /rende 0,2% por ano do valor das Finanças/);
+  assert.deepEqual(itens.map((i) => i.id), ["a"]);
+  assert.doesNotMatch(html(await pagina({ isAdmin: false })), /\/carta\//);
+  dados = { ...dados, subir: [], subirAno: 0 };
+  assert.match(html(await pagina({ isAdmin: true })), /Nenhuma renda pode subir agora/);
+}
+
+async function verificarConcentracao() {
+  let mapa;
+  let dados;
+  const real = carregar("src/lib/portfolio/dependencia.ts");
+  const pagina = carregar("src/components/financas/concentracao.tsx", {
+    "next/link": link,
+    "@/lib/portfolio": { getSnapshot: async () => ({}) },
+    "@/lib/portfolio/dependencia": { LIMITE_DE_DEPENDENCIA: real.LIMITE_DE_DEPENDENCIA, dependencia: () => dados },
+    "@/components/graficos/mapa-areas": { MapaDeAreas: (p) => { mapa = p; return null; } },
+  }).default;
+  const p = (chave, quota, contratos = 5) => ({ chave, nome: `Grupo ${chave}`, renda: quota * 1000, quota, contratos, href: null });
+  dados = { total: 1000, predio: [p("a", 0.26), p("b", 0.25, 1)], inquilino: [p("i", 0.11)],
+    concelho: [p("c", 0.9)], titular: [p("?", 0.5)] };
+  const saida = html(await pagina());
+  assert.match(saida, /26% da renda vem de um prédio/);
+  assert.match(saida, /Grupo a/);
+  assert.equal(mapa.seSair, true);
+  assert.deepEqual(mapa.vistas.map((v) => v.rotulo), ["Prédio", "Inquilino", "Concelho", "Titular"]);
+  assert.deepEqual(mapa.vistas.map((v) => v.areas.map((a) => a.tom)), [["futuro", "tinta"], ["futuro"], ["tinta"], ["neutro"]]);
+  assert.equal(mapa.vistas[0].areas[1].detalhe, "1 contrato");
+  dados = { total: 0, predio: [], inquilino: [], concelho: [], titular: [] };
+  assert.match(html(await pagina()), /Sem rendas em vigor/);
+}
+
 function verificarTipografia() {
   const pastas = ["rentabilidade", "impostos", "controlo", "fracao"];
   const ficheiros = pastas.flatMap((p) => fs.readdirSync(path.join(raiz, "src/components", p))
     .filter((f) => f.endsWith(".tsx")).map((f) => `src/components/${p}/${f}`));
-  ficheiros.push("src/components/financas/resultado.tsx", "src/components/financas/resultado-listas.tsx");
+  ficheiros.push(...["resultado", "resultado-listas", "baratas", "concentracao"].map((f) => `src/components/financas/${f}.tsx`));
   for (const f of ficheiros) assert.doesNotMatch(fs.readFileSync(path.join(raiz, f), "utf8"),
     /text-\[(?:[0-9]|1[01])px\]|text-(?:2xs|3xs)|text-\[0\.[0-6][0-9]*rem\]/, f);
 }
@@ -214,6 +306,9 @@ function verificarTipografia() {
 (async () => {
   verificarTipografia();
   calendario();
+  custos();
+  await verificarBaratas();
+  await verificarConcentracao();
   controlo();
   await autorizacao();
   await separadores();

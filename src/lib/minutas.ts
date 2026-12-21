@@ -230,7 +230,7 @@ export interface FactosDaFracao {
   temContratoAtivo: boolean;
   /** Início do contrato ativo, ISO. */
   inicioContrato: string | null;
-  /** `rentUpdateEligibility(...).eligible` do contrato ativo. */
+  /** `rentUpdateEligibility(...).podeEnviarCarta` do contrato ativo. */
   rendaElegivel: boolean;
   /** `rentUpdateEligibility(...).eligibleSince`, para dizer a partir de quando. */
   rendaElegivelDesde: string | null;

@@ -38,7 +38,8 @@ async function carregarFicha(segmento: string) {
   const primeira = ficha.contratos.find((c) => c.contract.status === "ativo") ?? ficha.contratos[0];
   const predio = primeira ? chaveDoPredio(primeira.property.matriz_article, primeira.property.id).chave : null;
   const nomePredio = predio ? resumirPredios(snap).find((p) => p.chave === predio)?.nome : undefined;
-  return { snap, ficha, linha, devedor, atualizacao, contratos, isAdmin,
+  const ativos = snap.ativos.filter((a) => contratos.some((c) => c.contract.id === a.activeContract?.id));
+  return { snap, ficha, linha, devedor, atualizacao, contratos, ativos, isAdmin,
     predio: predio && nomePredio ? { chave: predio, nome: nomePredio } : null,
     dia: diaHabitual(datas, snap.hoje) };
 }
@@ -59,7 +60,8 @@ export default async function InquilinoPage({ params }: { params: Promise<{ chav
   return <div className="mx-auto w-full max-w-2xl space-y-5 tabular-nums">
     <CabecalhoInquilino linha={f.linha} predio={f.predio} hoje={f.snap.hoje} />
     <CartasInquilino atrasos={f.devedor?.contratos ?? []} />
-    <FactosInquilino ficha={f.ficha} atualizacao={f.atualizacao} diaHabitual={f.dia} />
+    <FactosInquilino ficha={f.ficha} atualizacao={f.atualizacao} diaHabitual={f.dia}
+      ativos={f.ativos} isAdmin={f.isAdmin} />
     {f.isAdmin && <RegistarPagamento contratos={f.contratos} />}
     <details className="rounded-[20px] bg-carta px-4 py-2 text-sm text-tinta-2">
       <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-tinta">Detalhes</summary>

@@ -49,6 +49,13 @@ export function monthRoll(
     }));
 }
 
+/** Só para o MERCADO: "T?" é um apartamento de que não se sabe o número de quartos (a
+ *  caderneta diz "Habitação"), e a mediana do INE é por m², por isso compara-se na mesma.
+ *  `classifyUso` fica como está: é fiscal, e aí "T?" continua por confirmar. */
+export function comparavelComHabitacao(typology: string | null): boolean {
+  return classifyUso(typology) === "habitacao" || /^t\?$/i.test(typology?.trim() ?? "");
+}
+
 /**
  * Benchmark aplicável a uma fração para uma métrica (renda ou venda):
  * primeiro a freguesia (dicofre exato), na falta o concelho (prefixo do dicofre).
@@ -67,7 +74,7 @@ export function benchmarkForMetric(
   metric: "rent" | "sale",
 ): MarketBenchmark | undefined {
   if (!property.dicofre) return undefined;
-  if (classifyUso(property.typology) !== "habitacao") return undefined;
+  if (!comparavelComHabitacao(property.typology)) return undefined;
   const has = (b: MarketBenchmark) =>
     metric === "rent" ? b.rent_median_m2 !== null && b.rent_median_m2 !== undefined
                       : b.sale_median_m2 !== null && b.sale_median_m2 !== undefined;
@@ -142,9 +149,39 @@ export function sum(values: Array<number | null | undefined>): number {
 
 export interface RentEligibility {
   eligible: boolean;
+  /** A carta segue ANTES dos 12 meses, para a renda nova valer logo que os faça. */
+  podeEnviarCarta: boolean;
   baseDate: string | null; // último rent_update ou início do contrato — data-base da contagem
   eligibleSince: string | null; // baseDate + 12 meses
-  suggestedRent: number | null; // renda × coeficiente do ano mais recente
+  /** O dia 1 em que a nova renda pode valer: depois dos 12 meses, dos 30 dias da carta e do correio. */
+  effectiveFrom: string | null;
+  /** O coeficiente do ANO em que a subida produz efeito; null se ainda não foi publicado. */
+  coefficient: UpdateCoefficient | null;
+  suggestedRent: number | null; // renda × esse coeficiente
+}
+
+/** Antecedência legal da carta de atualização (art. 1077.º do Código Civil). */
+export const ANTECEDENCIA_DA_CARTA_DIAS = 30;
+/** Os 30 dias contam da receção: folga para a carta registada chegar às mãos do inquilino. */
+const DIAS_DE_CORREIO = 10;
+/** A partir de quando a app propõe a carta: 30 dias legais e outros 30 de folga. */
+const JANELA_DA_CARTA_DIAS = 60;
+
+function somarDiasISO(dia: string, dias: number): string {
+  const d = new Date(`${dia.slice(0, 10)}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + dias);
+  return d.toISOString().slice(0, 10);
+}
+
+/** A renda paga-se ao mês: a nova vale sempre a partir de um dia 1. */
+function diaUmSeguinte(dia: string): string {
+  if (dia.slice(8, 10) === "01") return dia.slice(0, 10);
+  return new Date(Date.UTC(Number(dia.slice(0, 4)), Number(dia.slice(5, 7)), 1)).toISOString().slice(0, 10);
+}
+
+/** O último dia para enviar a carta sem atrasar a subida. */
+export function limiteDaCarta(elegivelDesde: string): string {
+  return somarDiasISO(diaUmSeguinte(elegivelDesde), -(ANTECEDENCIA_DA_CARTA_DIAS + DIAS_DE_CORREIO));
 }
 
 /**
@@ -161,7 +198,9 @@ export function rentUpdateEligibility(
     .filter((u) => u.contract_id === contract.id)
     .sort((a, b) => b.effective_date.localeCompare(a.effective_date))[0];
   const baseDate = lastUpdate?.effective_date ?? contract.start_date ?? null;
-  if (!baseDate) return { eligible: false, baseDate: null, eligibleSince: null, suggestedRent: null };
+  if (!baseDate) {
+    return { eligible: false, podeEnviarCarta: false, baseDate: null, eligibleSince: null, effectiveFrom: null, coefficient: null, suggestedRent: null };
+  }
 
   // Tudo em UTC: `new Date("YYYY-MM-DD")` é meia-noite UTC, e somar com o setter LOCAL
   // recuava um dia ao atravessar a mudança de hora de março (com o servidor em Lisboa).
@@ -169,10 +208,17 @@ export function rentUpdateEligibility(
   base.setUTCMonth(base.getUTCMonth() + 12);
   const eligibleSince = base.toISOString().slice(0, 10);
 
-  const latestCoef = coefficients.slice().sort((a, b) => b.year - a.year)[0];
-  const suggestedRent = latestCoef ? Math.round(contract.rent * latestCoef.coefficient * 100) / 100 : null;
+  // A carta enviada em dezembro já vale no ano seguinte, com o coeficiente desse ano.
+  const avisoISO = somarDiasISO(todayISO, ANTECEDENCIA_DA_CARTA_DIAS + DIAS_DE_CORREIO);
+  const effectiveFrom = diaUmSeguinte(eligibleSince > avisoISO ? eligibleSince : avisoISO);
+  const coefficient = coefficients.find((c) => c.year === Number(effectiveFrom.slice(0, 4))) ?? null;
+  // Art. 25.º do NRAU: arredonda ao cêntimo imediatamente superior. Em inteiros, para um
+  // resultado exato não subir um cêntimo por erro de vírgula flutuante.
+  const suggestedRent = coefficient
+    ? Math.ceil(Math.round(contract.rent * 100) * Math.round(coefficient.coefficient * 10_000) / 10_000) / 100 : null;
 
-  return { eligible: todayISO >= eligibleSince, baseDate, eligibleSince, suggestedRent };
+  const podeEnviarCarta = eligibleSince <= somarDiasISO(todayISO, JANELA_DA_CARTA_DIAS);
+  return { eligible: todayISO >= eligibleSince, podeEnviarCarta, baseDate, eligibleSince, effectiveFrom, coefficient, suggestedRent };
 }
 
 export interface VacancyGap {

@@ -63,6 +63,17 @@ function factos() {
   assert.match(resultado, /Costuma pagar ao dia/);
   assert.match(resultado, /arquivo\?fracao=p/);
   assert.doesNotMatch(html(FactosInquilino, { ficha: { ...ficha, nif: null }, atualizacao: null, diaHabitual: null }), /NIF/);
+
+  const ativo = { property: ficha.contratos[0].property, activeContract: { id: "c1", rent: 300 }, titulares: [],
+    mercado: { deviation: -0.4, benchmarkRentM2: 10, estimatedValue: null },
+    rendaAtualizavel: { eligible: true, suggestedRent: 307, effectiveFrom: "2027-01-20" } };
+  ativo.property.area_m2 = 50;
+  const props = { ficha, atualizacao: null, diaHabitual: null, ativos: [ativo] };
+  const admin = html(FactosInquilino, { ...props, isAdmin: true });
+  assert.match(admin, /Mercado para esta área[\s\S]*500[\s\S]*40\s?% abaixo/);
+  assert.match(admin, /Pode subir para[\s\S]*307[\s\S]*20\/01\/2027/);
+  assert.match(admin, /href="\/carta\/c1"/);
+  assert.doesNotMatch(html(FactosInquilino, props), /\/carta\//, "a carta é só para admin");
 }
 
 estados();

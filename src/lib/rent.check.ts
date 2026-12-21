@@ -2,7 +2,7 @@
 // Os casos A e B são os dois contratos REAIS que estavam errados na carteira em 2026-07-25;
 // o C é o falso positivo que 19 contratos produziam e que não pode voltar a aparecer.
 import assert from "node:assert/strict";
-import { desalinhamentoDaRenda, rendaObservada } from "./rent";
+import { coeficientesEmVigor, comSubidasDosRecibos, desalinhamentoDaRenda, rendaObservada, ultimaSubidaDeRenda } from "./rent";
 
 function meses(pares: Array<[string, number]>): Map<string, number> {
   return new Map(pares);
@@ -85,4 +85,38 @@ function meses(pares: Array<[string, number]>): Map<string, number> {
   assert.equal(desalinhamentoDaRenda(400, { valor: 300, vezes: 5 })?.direcao, "alta");
 }
 
-console.log("rent.check.ts: OK (A, B, C, D, E, F)");
+// G — a última subida lê-se dos recibos, sem se enganar com meses partidos ou a dobrar.
+function serie(inicio: string, valores: number[]): Map<string, number> {
+  const [a, m] = inicio.split("-").map(Number);
+  return new Map(valores.map((v, i) => [new Date(Date.UTC(a, m - 1 + i, 1)).toISOString().slice(0, 10), v]));
+}
+const vezes = (n: number, v: number) => Array.from({ length: n }, () => v);
+{
+  const normal = ultimaSubidaDeRenda(serie("2024-02", [...vezes(12, 295), ...vezes(12, 301), ...vezes(7, 307)]));
+  assert.deepEqual(normal, { mes: "2026-02-01", anterior: 301, nova: 307 });
+  assert.equal(ultimaSubidaDeRenda(serie("2024-01", vezes(24, 430))), null, "nunca subiu");
+  const dobro = ultimaSubidaDeRenda(serie("2024-01", [...vezes(9, 299), 400, ...vezes(2, 299), ...vezes(8, 305)]));
+  assert.equal(dobro?.mes, "2025-01-01", "um mês de 400 não é uma subida");
+  const partido = ultimaSubidaDeRenda(serie("2025-01", [...vezes(12, 290), 296, 179, ...vezes(5, 296), 283]));
+  assert.equal(partido?.mes, "2026-01-01", "o mês partido não desloca a data da subida");
+  const descida = ultimaSubidaDeRenda(serie("2024-01", [...vezes(6, 300), ...vezes(6, 283), ...vezes(6, 270)]));
+  assert.equal(descida, null, "descer não é atualizar");
+  assert.equal(ultimaSubidaDeRenda(serie("2025-02", [...vezes(12, 301), 309]))?.mes, "2026-02-01", "subida deste mês já conta");
+  assert.equal(ultimaSubidaDeRenda(serie("2025-02", [...vezes(12, 301), 602])), null, "dois recibos no último mês não contam");
+}
+
+// H — junta-se às registadas só quando é mais recente; a tabela não corrige a lei.
+{
+  const pagos = Array.from(serie("2025-02", [...vezes(12, 301), ...vezes(3, 307)]),
+    ([ref_month, amount]) => ({ contract_id: "c", ref_month, amount }));
+  assert.equal(comSubidasDosRecibos([], pagos, [{ id: "c", rent: 307 }])[0].effective_date, "2026-02-01");
+  const manual = { id: "m", contract_id: "c", effective_date: "2026-03-01", old_rent: 301, new_rent: 307, reason: "coeficiente" as const };
+  assert.deepEqual(comSubidasDosRecibos([manual], pagos, [{ id: "c", rent: 307 }]), [manual]);
+  const empresa = comSubidasDosRecibos([], pagos, [{ id: "c", rent: 409.33 }])[0];
+  assert.deepEqual([empresa.old_rent, empresa.new_rent], [401.33, 409.33], "a retenção de 25% volta a ilíquido");
+  const coefs = coeficientesEmVigor([{ year: 2026, coefficient: 1.0216 }, { year: 2028, coefficient: 1.02 }]);
+  assert.equal(coefs.find((c) => c.year === 2026)?.coefficient, 1.0224);
+  assert.equal(coefs.at(-1)?.year, 2028);
+}
+
+console.log("rent.check.ts: OK (A, B, C, D, E, F, G, H)");

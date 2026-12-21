@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { carregarCarta, construirCarta, tipoDeCarta, type TipoDeCarta } from "@/components/cartas/dados";
-import { rentUpdateEligibility } from "@/lib/calc";
 import { getSession } from "@/lib/data";
 import { criarDocx, nomeDeFicheiro } from "@/lib/docx";
 import { todayISO } from "@/lib/format";
 import { paragrafosDaFolha } from "@/lib/minutas-docx";
 import { montarFolha, remetenteDosSenhorios } from "@/lib/minutas-folha";
 import { MINUTAS, MINUTA_RENDA, isMinutaTipo, minutaAtualizacaoRenda, type Minuta, type MinutaDados } from "@/lib/minutas";
-import type { Contract, Landlord, Property, PropertyOwner, RentUpdate, UpdateCoefficient } from "@/lib/types";
+import { atualizacaoDoContrato } from "@/lib/portfolio/atualizacao-load";
+import type { Contract, Landlord, Property, PropertyOwner } from "@/lib/types";
 import { linha, linhas } from "@/lib/supabase/dados";
 
 export const dynamic = "force-dynamic";
@@ -72,21 +72,13 @@ async function contextoLegado(supabase: Supabase, contractId: string) {
 }
 
 async function construirRenda(supabase: Supabase, contract: Contract, dados: MinutaDados, req: Request) {
-  const [updatesQ, coefQ] = await Promise.all([
-    supabase.from("rent_updates").select("*").eq("contract_id", contract.id),
-    supabase.from("update_coefficients").select("*"),
-  ]);
-  const coeficientes = linhas<UpdateCoefficient>(coefQ, "update_coefficients");
-  const elegibilidade = rentUpdateEligibility(contract, linhas<RentUpdate>(updatesQ, "rent_updates"),
-    coeficientes, todayISO());
-  if (contract.status !== "ativo" || coeficientes.length === 0 || !elegibilidade.eligible ||
-      elegibilidade.suggestedRent === null || !elegibilidade.eligibleSince) {
+  const e = await atualizacaoDoContrato(supabase, contract);
+  if (contract.status !== "ativo" || !e.podeEnviarCarta || !e.coefficient || e.suggestedRent === null || !e.effectiveFrom) {
     return NextResponse.redirect(new URL(`/carta/${contract.id}`, req.url));
   }
-  const ultimo = coeficientes.slice().sort((a, b) => b.year - a.year)[0];
   return minutaAtualizacaoRenda(dados, {
-    ano: ultimo.year, coeficiente: ultimo.coefficient,
-    novaRenda: elegibilidade.suggestedRent, desde: elegibilidade.eligibleSince,
+    ano: e.coefficient.year, coeficiente: e.coefficient.coefficient,
+    novaRenda: e.suggestedRent, desde: e.effectiveFrom,
   });
 }
 

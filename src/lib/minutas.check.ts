@@ -7,7 +7,6 @@ import {
   ANOS_ATE_OPOSICAO, MINUTAS, MINUTA_RENDA, MINUTA_TIPOS, enquadrarMinutas,
   isMinutaTipo, minutaAtualizacaoRenda, type FactosDaFracao, type MinutaDados,
 } from "./minutas";
-import { efeitosDaRenda } from "./minutas-contrato";
 import { paragrafosDaFolha } from "./minutas-docx";
 import { faltaNoRemetente, montarFolha, moradaPostal, remetenteDosSenhorios, textoDaFolha } from "./minutas-folha";
 
@@ -251,14 +250,7 @@ const DADOS: MinutaDados = {
   assert.match(MINUTAS.oposicao.construir(completos).nota, /120 dias/);
 }
 
-// I) Atualização de renda: nunca com efeitos a menos de 30 dias da carta.
-{
-  assert.equal(efeitosDaRenda("2026-11-13", "2027-02-01"), "2027-02-01");
-  assert.equal(efeitosDaRenda("2026-11-13", "2026-01-01"), "2027-01-01", "30 dias a partir de 13/11 é 13/12: sobe ao dia 1 seguinte");
-  assert.equal(efeitosDaRenda("2026-10-31", "2026-01-01"), "2026-12-01", "30 dias a partir de 31/10 é 30/11: dia 1 seguinte");
-  assert.equal(efeitosDaRenda("2026-11-01", "2026-11-05"), "2026-12-01", "30 dias a partir de 1/11 é 1/12");
-  assert.equal(efeitosDaRenda("2026-11-13", "2026-12-13"), "2026-12-13", "exatamente 30 dias: mantém");
-}
+// I) A data de efeitos da atualização de renda está em calc.check.ts (rentUpdateEligibility).
 
 // J) A folha vira parágrafos de .docx pela ordem da carta: remetente, registo, destinatário
 //    recuado, local e data, assunto, referência, saudação, corpo, fecho e assinatura.

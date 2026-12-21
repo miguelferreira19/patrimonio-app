@@ -10,6 +10,7 @@ const original = Module._load;
 const raiz = process.cwd();
 let contexto;
 Module._load = function (nome, parent, main) {
+  if (nome === "@/components/graficos/barras-mes") return { BarrasMes: () => null };
   if (nome === "next/link") return ({ children, ...props }) => React.createElement("a", props, children);
   if (nome === "@/lib/data") return { getSession: async () => ({ isAdmin: contexto.admin, isGestor: contexto.gestor, supabase: {} }) };
   if (nome === "@/lib/portfolio") return { getSnapshotComRaw: async () => contexto, getSnapshot: async () => contexto.snap };
@@ -108,7 +109,9 @@ async function verificarPaginas() {
   assert.match(html, />500\s*<span class="money-minor/, "total em atraso no Início");
   assert.match(html, /inquilinos\/i[0-9a-z]+"/, "a linha leva à ficha do inquilino");
   assert.match(html, />out</, "o mês em atraso em pílula");
-  assert.match(html, /Em dia: 1 prédio/);
+  assert.match(html, /Quanto entra/);
+  assert.doesNotMatch(html, /Sem dívida|Quanto vale/, "sem valor conhecido não se mostra");
+  assert.ok(html.indexOf("João Silva") < html.indexOf("Este mês"), "quem deve vem primeiro");
   assert.doesNotMatch(html, /Oportunidades|FluxoMensal|Ver quem deve/);
   html = renderToStaticMarkup(await rendas());
   assert.match(html, />500\s*<span class="money-minor/, "o mesmo total em atraso em Rendas");
@@ -139,10 +142,37 @@ async function verificarFonteParada() {
   contexto.snap = buildSnapshot(raw, new Date("2026-11-13T12:00:00Z"));
   const inicio = require("../../app/(app)/page.tsx").default;
   const html = renderToStaticMarkup(await inicio());
-  assert.match(html, /Sem recibos: herança do avô/);
-  assert.match(html, /desde ago 2026 · 1 fração/);
+  assert.match(html.replaceAll("<!-- -->", ""), /Não conta 1 fração da herança do avô: sem recibos desde ago 2026/);
   assert.match(html, /rendas#sem-informacao/);
   assert.match(html, /Este mês: 1 de 1 pagaram/, "a fonte parada fica fora da barra do mês");
+}
+
+/** Total (700) diferente de qualquer linha, renda ou soma de rendas (100, 200, 500, 600). */
+async function verificarTotais() {
+  contexto = ensaio(true);
+  const raw = contexto.raw;
+  raw.properties.push({ ...raw.properties[0], id: "p3" });
+  raw.contracts.push({ ...raw.contracts[0], id: "c3", property_id: "p3", tenant_name: "Rui Teste", rent: 100 });
+  raw.payments.push(...raw.payments.filter((p) => p.contract_id === "c1" && p.ref_month < "2026-09-01")
+    .map((p) => ({ ...p, id: `c3:${p.id}`, contract_id: "c3", amount: 100 })));
+  contexto.snap = buildSnapshot(raw, new Date("2026-11-13T12:00:00Z"));
+  const limpo = async (pagina) => renderToStaticMarkup(await require(pagina).default()).replaceAll("<!-- -->", "");
+  const inicio = await limpo("../../app/(app)/page.tsx");
+  const rendas = await limpo("../../app/(app)/rendas/page.tsx");
+  for (const html of [inicio, rendas]) assert.match(html, />700\s*<span class="money-minor/, "o mesmo total em atraso");
+  assert.ok(inicio.indexOf("João Silva") < inicio.indexOf("Rui Teste"), "do maior para o menor");
+  assert.match(inicio, /A vigiar[\s\S]*Rui Teste chega aos 3 meses/);
+  assert.match(rendas, /por mês/);
+  assert.match(rendas, /href="#em-atraso"[\s\S]*href="#em-dia"/);
+  assert.match(rendas, />500\s*<span class="money-minor[\s\S]*\/mês/);
+  contexto = ensaio();
+  contexto.raw.payments = contexto.raw.payments.filter((p) => p.contract_id !== "c1" || p.ref_month <= "2026-07-01");
+  contexto.raw.paymentsRecentes = contexto.raw.payments;
+  contexto.raw.landlords = [{ id: "avo", name: "Miguel" }, { id: "outro", name: "António" }];
+  contexto.raw.receiptsRecentes = [["c1", "avo", "2026-07-02"], ["c2", "outro", "2026-11-05"]].map(([contract_id, landlord_id, issue_date]) =>
+    ({ contract_id, landlord_id, issue_date, ref_month: `${issue_date.slice(0, 7)}-01`, amount: 500 }));
+  contexto.snap = buildSnapshot(contexto.raw, new Date("2026-11-13T12:00:00Z"));
+  assert.match(await limpo("../../app/(app)/rendas/page.tsx"), /ainda não nos deram os recibos/);
 }
 
 function verificarSemana() {
@@ -165,6 +195,6 @@ verificarSeccoes();
 verificarSemana();
 verificarTarefas();
 verificarLimiteDeCartas();
-verificarPaginas().then(verificarFonteParada)
-  .then(() => console.log("OK: Início e Rendas, totais, prédios, fontes, secções, pesquisa, cartas sugeridas, limite de 3 linhas, últimos 7 dias e vazios (SSR sintético)."))
+verificarPaginas().then(verificarFonteParada).then(verificarTotais)
+  .then(() => console.log("OK: Início e Rendas, totais, quem deve, fontes, secções, pesquisa, cartas sugeridas, limite de 3 linhas, últimos 7 dias e vazios (SSR sintético)."))
   .catch((erro) => { console.error(erro); process.exitCode = 1; });

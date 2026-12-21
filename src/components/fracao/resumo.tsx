@@ -3,7 +3,7 @@ import { ContractFormButton, RentUpdateButton } from "@/components/forms";
 import { ListaDocumentos } from "@/components/documentos/lista";
 import { DeviationBadge, Money } from "@/components/kit";
 import { Card, buttonClass } from "@/components/ui";
-import { fmtDate, fmtPct, monthLabel, nomeProprio } from "@/lib/format";
+import { fmtDate, fmtPct, nomeProprio } from "@/lib/format";
 import { classifyUso } from "@/lib/irs";
 import { chaveDoInquilino, rotaDoInquilino } from "@/lib/portfolio/inquilinos";
 import { tabDaFracao, type DadosFracao } from "./dados";
@@ -46,7 +46,7 @@ function ProximoPasso({ dados: d }: { dados: DadosFracao }) {
     {d.sobe ? <>
       <div className="mb-3 flex flex-wrap items-baseline gap-2 text-sm">
         <Money value={d.active.rent} decimals={2} /> para <Money value={d.sobe.suggestedRent} decimals={2} />
-        <span>desde {monthLabel(d.sobe.eligibleSince!)}</span>
+        <span>a partir de {fmtDate(d.sobe.effectiveFrom)}</span>
       </div>
       <div className="flex flex-wrap gap-2">
         <a href={"/api/minuta/renda/" + d.active.id} className={buttonClass({ size: "sm" })}>Carta em Word</a>

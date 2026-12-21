@@ -25,6 +25,7 @@ import type {
   RentUpdate,
   UpdateCoefficient,
 } from "../types";
+import { coeficientesEmVigor, comSubidasDosRecibos } from "../rent";
 import { linhas } from "../supabase/dados";
 import { comPagamentosManuais, pagamentosManuais, type PaymentAllocation, type PaymentMovement } from "../gestao";
 
@@ -258,8 +259,10 @@ export async function loadRaw(
       notes: null,
     })),
     expenses,
-    rentUpdates: linhas<RentUpdate>(rentUpdatesQ, "rent_updates"),
-    coefficients: linhas<UpdateCoefficient>(coefficientsQ, "update_coefficients"),
+    // Ninguém regista a subida à mão: lê-se nos recibos (rent.ts).
+    rentUpdates: comSubidasDosRecibos(linhas<RentUpdate>(rentUpdatesQ, "rent_updates"), payments,
+      linhas<Contract>(contractsQ, "contracts")),
+    coefficients: coeficientesEmVigor(linhas<UpdateCoefficient>(coefficientsQ, "update_coefficients")),
     receiptsThisMonth: linhas<
       Pick<Receipt, "contract_id" | "pf_contract_no">
     >(receiptsMonthQ, "receiptsMonth"),

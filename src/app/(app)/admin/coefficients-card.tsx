@@ -24,7 +24,7 @@ export function CoefficientsCard({ coefficients }: { coefficients: UpdateCoeffic
   return (
     <Card
       title="Coeficientes de atualização de rendas"
-      subtitle="Publicados anualmente (ex.: 1,0216 para 2026). Usados para sugerir a renda atualizável em cada contrato."
+      subtitle="A app já traz os publicados de 2024 a 2027 (2026: 1,0224; 2027: 1,0256). Só é preciso juntar aqui os anos seguintes."
     >
       <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
         <Field label="Ano">
@@ -35,7 +35,7 @@ export function CoefficientsCard({ coefficients }: { coefficients: UpdateCoeffic
             value={coefficient}
             onChange={(e) => setCoefficient(e.target.value)}
             inputMode="decimal"
-            placeholder="1,0216"
+            placeholder="1,0256"
             className="w-28"
             required
           />

@@ -12,6 +12,8 @@
 // renda ficou a valer essa parcela: 175 EUR em vez de 331, 179 em vez de 290. Isto é a
 // definição única, e o SQL da função foi reescrito para fazer exatamente o mesmo.
 
+import type { RentUpdate, UpdateCoefficient } from "./types";
+
 export interface RendaObservada {
   /** O total mensal que a carteira repete. É a melhor estimativa da renda. */
   valor: number;
@@ -102,4 +104,85 @@ export function desalinhamentoDaRenda(
     diferenca: Math.round((observada.valor - rent) * 100) / 100,
     racio: Math.round(racio * 1000) / 1000,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Quando é que a renda subiu pela última vez (21/12/2026)
+// ---------------------------------------------------------------------------
+// `rent_updates` está vazia: ninguém regista a subida à mão. Sem ela, a elegibilidade
+// contava 12 meses desde o INÍCIO do contrato e dava como "por atualizar" rendas que tinham
+// subido em fevereiro. Os recibos contam a história toda, por isso lê-se deles.
+
+/** Meses com o mesmo total para o tratar como um patamar de renda, e não um mês partido. */
+const MESES_DE_PATAMAR = 3;
+/** Uma subida acabada de fazer ainda não se repetiu; aceita-se se for do tamanho de uma
+ *  atualização normal. Um mês com dois recibos (o dobro) fica de fora. */
+const SUBIDA_RECENTE_MAX = 0.1;
+
+export interface SubidaDeRenda { mes: string; anterior: number; nova: number }
+
+/** A última SUBIDA na série mensal ("YYYY-MM-01" -> total). Meses parciais, meses com dois
+ *  recibos e descidas não contam. `null` quando a renda nunca subiu. */
+export function ultimaSubidaDeRenda(porMes: Map<string, number>): SubidaDeRenda | null {
+  const serie = Array.from(porMes, ([mes, valor]) => ({ mes, valor, total: Math.round(valor) }))
+    .filter((x) => x.total >= 1).sort((a, b) => a.mes.localeCompare(b.mes));
+  const vezes = new Map<number, number>();
+  for (const { total } of serie) vezes.set(total, (vezes.get(total) ?? 0) + 1);
+
+  let patamar: { total: number; valor: number } | null = null;
+  let ultima: SubidaDeRenda | null = null;
+  for (const [i, { mes, total, valor }] of serie.entries()) {
+    const repete = (vezes.get(total) ?? 0) >= MESES_DE_PATAMAR;
+    const recente = i >= serie.length - (MESES_DE_PATAMAR - 1) && patamar !== null
+      && total > patamar.total && total <= patamar.total * (1 + SUBIDA_RECENTE_MAX);
+    if (!repete && !recente) continue;
+    if (patamar !== null && total > patamar.total) ultima = { mes, anterior: patamar.valor, nova: valor };
+    patamar = { total, valor };
+  }
+  return ultima;
+}
+
+const RETENCAO_DE_EMPRESAS = 0.25;
+const cent = (v: number) => Math.round(v * 100) / 100;
+
+/** Junta às atualizações registadas as que se leem nos recibos, só quando são mais recentes.
+ *  Os pagamentos são líquidos: se a renda nova é 75% da do contrato, houve retenção e os
+ *  valores voltam a ilíquidos (é com eles que o extrato e o controlo comparam).
+ *  ponytail: se um inquilino deixar de reter IRS parece uma subida. */
+export function comSubidasDosRecibos(
+  registadas: RentUpdate[],
+  pagamentos: Array<{ contract_id: string; ref_month: string; amount: number }>,
+  contratos: Array<{ id: string; rent: number }>,
+): RentUpdate[] {
+  const porContrato = new Map<string, Map<string, number>>();
+  for (const p of pagamentos) {
+    const meses = porContrato.get(p.contract_id) ?? new Map<string, number>();
+    const mes = `${p.ref_month.slice(0, 7)}-01`;
+    porContrato.set(p.contract_id, meses.set(mes, (meses.get(mes) ?? 0) + Number(p.amount)));
+  }
+  const inferidas = contratos.flatMap(({ id, rent }): RentUpdate[] => {
+    const s = ultimaSubidaDeRenda(porContrato.get(id) ?? new Map());
+    if (!s || registadas.some((u) => u.contract_id === id && u.effective_date >= s.mes)) return [];
+    const retida = Math.abs(s.nova - rent * (1 - RETENCAO_DE_EMPRESAS)) <= 1;
+    const fator = retida ? 1 - RETENCAO_DE_EMPRESAS : 1;
+    return [{ id: `recibos:${id}`, contract_id: id, effective_date: s.mes,
+      old_rent: cent(s.anterior / fator), new_rent: cent(s.nova / fator), reason: "coeficiente" }];
+  });
+  return [...registadas, ...inferidas];
+}
+
+/** Coeficientes publicados em Diário da República (Avisos do INE 20980-A/2023, 23099/2024/2,
+ *  23174/2025/2 e 24199/2026/2). São lei publicada, por isso ganham à tabela: em 2026 ela
+ *  tinha o valor de 2025. A tabela continua a servir para os anos que aqui não estão. */
+export const COEFICIENTES_OFICIAIS: readonly UpdateCoefficient[] = [
+  { year: 2024, coefficient: 1.0694 },
+  { year: 2025, coefficient: 1.0216 },
+  { year: 2026, coefficient: 1.0224 },
+  { year: 2027, coefficient: 1.0256 },
+];
+
+export function coeficientesEmVigor(registados: UpdateCoefficient[]): UpdateCoefficient[] {
+  const oficiais = new Set(COEFICIENTES_OFICIAIS.map((c) => c.year));
+  return [...COEFICIENTES_OFICIAIS, ...registados.filter((c) => !oficiais.has(c.year))]
+    .sort((a, b) => a.year - b.year);
 }
