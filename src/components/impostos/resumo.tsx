@@ -18,13 +18,14 @@ export default function Resumo({ lista, escolhido, ano, anoCorrente, faltam, nom
   const regime = !escolhido ? "Soma do imposto de cada senhorio"
     : regimesIguais(escolhido.fy) ? "Igual nos dois regimes"
     : escolhido.fy.bestRegime === "autonoma" ? "Taxa autónoma" : "Englobamento";
-  const degraus: Degrau[] = [
+  // O que está a zero não se escreve: com despesas por chegar, "0 €" parecia uma conta fechada.
+  const degraus = ([
     { label: "Rendas documentadas", valor: t.rendas, tipo: "entrada" },
     { label: "Despesas dedutíveis", valor: t.dedutiveis, tipo: "saida" },
     { label: "Rendimento líquido predial", valor: t.liquido, tipo: "saldo" },
     { label: "Imposto", valor: t.imposto, tipo: "saida" },
     { label: "Sobra depois de imposto", valor: sobra, tipo: "saldo" },
-  ];
+  ] satisfies Degrau[]).filter((d) => d.tipo !== "saida" || d.valor !== 0);
   const aviso = porConhecer && <PorConhecer ano={ano} conhecidas={t.dedutiveis} anteriores={t.despesasAnoAnterior}
     faltam={faltam} nomes={nomes} />;
   if (t.rendas === 0) return <div className="space-y-3"><p className="vazio">Sem recibos de {ano}.</p>{aviso}</div>;
