@@ -60,22 +60,21 @@ export const ESTADO_DA_FRACAO: Record<EstadoDaFracao, string> = {
   ocupada: "Arrendada, sem contrato na app", vaga: "Vaga", uso_proprio: "Uso próprio", terreno: "Terreno", vendida: "Vendida",
 };
 
-export type AtrasoDaFracao = { divida: number; meses: string[] };
+export type AtrasoDoContrato = { contractId: string; divida: number; meses: string[] };
 
-/** A dívida e os meses em falta ("YYYY-MM-01") por fração, da mesma lista que o Início. Soma todos os
- *  contratos ativos da fração, como o total do prédio, mesmo quando há dois sobrepostos. */
-export function atrasoPorFracao(snap: Snapshot): Map<string, AtrasoDaFracao> {
-  const out = new Map<string, AtrasoDaFracao>();
+/** Fração -> os contratos dela que devem, com os meses em falta ("YYYY-MM-01"), da mesma lista que o
+ *  Início. Com dois contratos sobrepostos, a dívida fica no nome de quem deve. */
+export function atrasosPorFracao(snap: Snapshot): Map<string, AtrasoDoContrato[]> {
+  const out = new Map<string, AtrasoDoContrato[]>();
   for (const r of emAtrasoDaCarteira(snap)) {
     const fim = r.months24[r.months24.length - 1].month, n = Math.min(r.streak, DEBT_CAP_MONTHS);
-    const antes = out.get(r.propertyId) ?? { divida: 0, meses: [] };
     const meses = Array.from({ length: n }, (_, i) => addMonthsKey(fim, i - n + 1));
-    out.set(r.propertyId, { divida: antes.divida + r.debt, meses: [...new Set([...antes.meses, ...meses])].sort() });
+    out.set(r.propertyId, [...(out.get(r.propertyId) ?? []), { contractId: r.contractId, divida: r.debt, meses }]);
   }
   return out;
 }
 
-export function estadoDaFracao(a: Ativo, snap: Snapshot, atrasos: Map<string, AtrasoDaFracao>): EstadoDaFracao {
+export function estadoDaFracao(a: Ativo, snap: Snapshot, atrasos: Map<string, AtrasoDoContrato[]>): EstadoDaFracao {
   const c = a.activeContract;
   if (!c) return a.property.status === "vendido" ? "vendida" : ocupadaSemContrato(a) ? "ocupada"
     : estaVaga(a) ? "vaga" : a.property.status === "outro" ? "uso_proprio" : "terreno";

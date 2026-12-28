@@ -76,15 +76,15 @@ import { GERAL, caminho, comSufixo, escopoSugerido, nomeSeguro, partirCaminho, t
 // H) Título para as listas: o tipo quando se conhece, o nome limpo quando não.
 {
   const casos: Array<[string, string]> = [
-    ["182341-U-5077-A.pdf", "Caderneta"], ["182341-U-2019.pdf", "Caderneta"], // 2019 é o artigo, não o ano
-    ["182341-U-5077-A-2.pdf", "Caderneta 2"], ["182341-U-4260-1_PES.pdf", "Caderneta"],
+    ["123456-U-5077-A.pdf", "Caderneta"], ["123456-U-2019.pdf", "Caderneta"], // 2019 é o artigo, não o ano
+    ["123456-U-5077-A-2.pdf", "Caderneta 2"], ["123456-U-20-1_PES.pdf", "Caderneta"],
     ["Caderneta_predial_2025.pdf", "Caderneta 2025"],
     ["Contrato_de_arrendamento.pdf", "Contrato"], ["contrato-2.pdf", "Contrato 2"],
-    ["contrato_2019-2.pdf", "Contrato 2019 2"], ["182341-U-5077-A_contrato_2021.pdf", "Contrato 2021"],
+    ["contrato_2019-2.pdf", "Contrato 2019 2"], ["123456-U-5077-A_contrato_2021.pdf", "Contrato 2021"],
     ["contrato_2025-12.pdf", "Contrato 2025"], ["contrato_2021-05-01.pdf", "Contrato 2021"],
     ["contrato_ate_31-12.pdf", "Contrato"], ["contrato-12.pdf", "Contrato 12"],
     ["IRS_2025.pdf", "IRS 2025"], ["planta_do_1_andar.jpg", "Planta do 1 andar"], ["documento", "Documento"],
-    ["182341-U-5077-A_foto.jpg", "Foto"],
+    ["123456-U-5077-A_foto.jpg", "Foto"],
   ];
   for (const [nome, titulo] of casos) assert.equal(tituloDoDocumento(nome), titulo, nome);
 }

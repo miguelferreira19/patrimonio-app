@@ -9,7 +9,7 @@ import { nomeCurtoDaPessoa } from "@/lib/portfolio/nomes";
 import { problemasDaFracao } from "@/lib/portfolio/problemas";
 import type { Snapshot } from "@/lib/portfolio/snapshot";
 import { arredondarValor, valorDaFracao } from "@/lib/portfolio/valor";
-import { atrasoPorFracao, estadoDaFracao, type EstadoDaFracao } from "./modelo";
+import { atrasosPorFracao, estadoDaFracao, type AtrasoDoContrato, type EstadoDaFracao } from "./modelo";
 
 /** Quem deve primeiro; o estado diz-se uma vez, no título do grupo. */
 const GRUPOS: Array<[EstadoDaFracao, string]> = [
@@ -20,8 +20,10 @@ const GRUPOS: Array<[EstadoDaFracao, string]> = [
 
 type Fracao = ResumoPredio["fracoes"][number];
 
-function LinhaDaFracao({ f, snap, meses, divida }: { f: Fracao; snap: Snapshot; meses: string[]; divida: number }) {
-  const c = f.activeContract;
+/** Com atraso, a linha é do contrato que deve; sem atraso, do contrato atual da fração. */
+function LinhaDaFracao({ f, snap, atraso }: { f: Fracao; snap: Snapshot; atraso?: AtrasoDoContrato }) {
+  const c = f.contracts.find((x) => x.id === atraso?.contractId) ?? f.activeContract;
+  const divida = atraso?.divida ?? 0, meses = atraso?.meses ?? [];
   if (!c) {
     const { desde, podiaRender } = vagaDaFracao(f), vaga = estadoDaFracao(f, snap, new Map()) === "vaga";
     return <Linha href={`/fracoes/${f.property.id}`} titulo={f.rotulo}
@@ -46,17 +48,19 @@ function recibosParadosDesde(fracoes: Fracao[], snap: Snapshot): string | undefi
 }
 
 export function FracoesDoPredio({ fracoes, snap }: { fracoes: Fracao[]; snap: Snapshot }) {
-  const atrasos = atrasoPorFracao(snap);
-  const divida = (f: Fracao) => atrasos.get(f.property.id)?.divida ?? 0;
+  const atrasos = atrasosPorFracao(snap);
   const comparadas = fracoes.some((f) => f.activeContract && ehBarata(f) && f.mercado.deviation !== null);
   return <>
     {GRUPOS.map(([estado, titulo]) => {
-      const grupo = fracoes.filter((f) => estadoDaFracao(f, snap, atrasos) === estado).sort((a, b) => divida(b) - divida(a));
+      const grupo = fracoes.filter((f) => estadoDaFracao(f, snap, atrasos) === estado);
+      const linhas = grupo.flatMap((f): Array<{ f: Fracao; atraso?: AtrasoDoContrato }> =>
+        atrasos.get(f.property.id)?.map((atraso) => ({ f, atraso })) ?? [{ f }])
+        .sort((a, b) => (b.atraso?.divida ?? 0) - (a.atraso?.divida ?? 0));
       if (grupo.length === 0) return null;
       return <Seccao key={estado} titulo={titulo} nota={estado === "sem_informacao" ? recibosParadosDesde(grupo, snap) : undefined}>
         <ul className="stagger divide-y divide-regua rounded-[20px] bg-carta px-4">
-          {grupo.map((f) => <li key={f.property.id}>
-            <LinhaDaFracao f={f} snap={snap} divida={divida(f)} meses={atrasos.get(f.property.id)?.meses ?? []} />
+          {linhas.map(({ f, atraso }) => <li key={atraso?.contractId ?? f.property.id}>
+            <LinhaDaFracao f={f} snap={snap} atraso={atraso} />
           </li>)}
         </ul>
       </Seccao>;

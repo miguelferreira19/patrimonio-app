@@ -132,11 +132,13 @@ async function verificarPredio() {
 }
 
 async function verificarContratosSobrepostos() {
-  preparar(false, false, { contracts: [{ ...contrato("antigo", "p"), start_date: "2026-01-01" }, { ...contrato("novo", "p"), start_date: "2026-06-01" }, contrato("cc", "a")],
+  preparar(false, false, { contracts: [{ ...contrato("antigo", "p"), tenant_name: "ANTIGA INVENTADA" }, { ...contrato("novo", "p"), start_date: "2026-06-01", tenant_name: "NOVA IMAGINADA" }, contrato("cc", "a")],
     payments: [pagamento("antigo", "2026-08-01"), pagamento("novo", "2026-10-01"), pagamento("cc", "2026-10-01")] });
   const html = await pagina("imoveis/[chave]", predioDe("123456-U-10"));
   assert.match(html, />Em atraso<\/h2>/, "a dívida do topo tem a sua fração");
   assert.doesNotMatch(html, />Em dia<\/h2>/);
+  assert.match(texto(html), /Antiga Inventada · renda 400 €\/mês 800 €/, "a dívida fica no nome de quem deve");
+  assert.doesNotMatch(html, /Nova Imaginada/);
   assert.match(html, />set</); assert.match(html, />out</);
 }
 
