@@ -148,7 +148,7 @@ export function Carregar({
       {resultados.length === 0 ? (
         <p className="text-xs text-tinta-3">
           {destino
-            ? `Também podes largar aqui os ficheiros. Ficam arquivados em ${destino.label}.`
+            ? `Também podes largar aqui os ficheiros. Ficam arquivados em ${destino.label.replace(/\.$/, "")}.`
             : "Também podes largar aqui os ficheiros. Um PDF chamado 182341-U-5077-A.pdf arquiva-se sozinho na fração desse artigo."}
         </p>
       ) : (
