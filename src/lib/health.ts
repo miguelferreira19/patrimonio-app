@@ -73,6 +73,7 @@ export interface HealthInput {
 }
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+const desde = (data: string | null) => (data ? ` (desde ${fmtDate(data)})` : "");
 /** Uma casa decimal só quando faz falta: 100,6% não pode ler-se "101%". */
 const percentagem = (pontos: number) => fmtPct(pontos / 100, Number.isInteger(Math.round(pontos * 10) / 10) ? 0 : 1);
 
@@ -208,7 +209,7 @@ export function computeHealth(input: HealthInput): HealthIssue[] {
           kind: "contratos_sobrepostos",
           severity: "erro",
           title: name(propertyId),
-          detail: `Há dois contratos ativos, de ${nomeProprio(a.tenant_name)} (desde ${fmtDate(a.start_date)}) e de ${nomeProprio(b.tenant_name)} (desde ${fmtDate(b.start_date)}), e a app usa o de ${nomeProprio(a.tenant_name)}. Em Contratos, muda o outro para Cessado no botão Editar contrato, para não contar duas rendas.`,
+          detail: `Há dois contratos ativos, de ${nomeProprio(a.tenant_name)}${desde(a.start_date)} e de ${nomeProprio(b.tenant_name)}${desde(b.start_date)}, e a app usa o de ${nomeProprio(a.tenant_name)}. Em Contratos, muda o outro para Cessado no botão Editar contrato, para não contar duas rendas.`,
           href: `/fracoes/${propertyId}`,
         });
       }

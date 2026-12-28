@@ -76,7 +76,7 @@ function estados() {
   const dados = { landlords: [pessoa("a")], properties, owners: properties.map((p) => dono(p.id, "a")),
     contracts: [contrato("c1", "p1", 500)] };
   const a = de(contas(dados), "a");
-  assert.deepEqual([a.nFracoes, a.arrendadas, a.vagas, a.outras], [4, 2, 1, 1], "ocupada sem contrato não é vaga");
+  assert.deepEqual([a.nFracoes, a.vagas], [4, 1], "ocupada sem contrato não é vaga");
   assert.equal(a.vagas, ativos(montar(dados)).filter(estaVaga).length);
 }
 

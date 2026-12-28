@@ -24,6 +24,7 @@ export function AvisoDoLote({ children }: { children: ReactNode }) {
 /** Marcar vários não tem desfazer no ecrã: o primeiro toque só pede confirmação. */
 export function BotoesDoGrupo({ ids }: { ids: string[] }) {
   const [confirmar, setConfirmar] = useState<Nota | null>(null);
+  const [cancelada, setCancelada] = useState<Nota | null>(null);
   const [pendente, iniciar] = useTransition();
   const avisar = useContext(Avisar);
   if (ids.length < 2) return null;
@@ -45,9 +46,9 @@ export function BotoesDoGrupo({ ids }: { ids: string[] }) {
       <Button key="confirmar" type="button" size="sm" disabled={pendente} autoFocus
         onClick={() => marcar(confirmar)}>Confirmar: {ids.length} como {como(confirmar)}</Button>
       <Button key="cancelar" type="button" variant="outline" size="sm" disabled={pendente}
-        onClick={() => setConfirmar(null)}>Cancelar</Button>
+        onClick={() => { setCancelada(confirmar); setConfirmar(null); }}>Cancelar</Button>
     </> : (["Visto", "Justificado"] as const).map((nota) => <Button key={nota} type="button"
-      variant="outline" size="sm" onClick={() => setConfirmar(nota)}>
+      variant="outline" size="sm" autoFocus={cancelada === nota} onClick={() => setConfirmar(nota)}>
       {nota === "Visto" ? "Marcar todos como vistos" : "Justificar todos"}
     </Button>)}
   </div>;

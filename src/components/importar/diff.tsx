@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { contar } from "@/components/imoveis/modelo";
 import { Money } from "@/components/kit";
 import { Button } from "@/components/ui";
 import { resumirPlano, type PlanoDeImportacao } from "@/lib/import/plano";
@@ -17,7 +18,7 @@ function Avisos({ plano }: { plano: PlanoDeImportacao }) {
   return (
     <>
       {plano.divergencias.length > 0 && (
-        <Aviso titulo={`${plano.divergencias.length} recibos com valor diferente do que está na base`}>
+        <Aviso titulo={`${contar(plano.divergencias.length, "recibo", "recibos")} com valor diferente do que está na base`}>
           <ul className="space-y-1">
             {plano.divergencias.slice(0, 20).map((d) => (
               <li key={d.receipt_number}>
@@ -32,7 +33,7 @@ function Avisos({ plano }: { plano: PlanoDeImportacao }) {
         </Aviso>
       )}
       {plano.matrizesDesconhecidas.length > 0 && (
-        <Aviso titulo={`${plano.matrizesDesconhecidas.length} matrizes que a app não conhece`}>
+        <Aviso titulo={`${contar(plano.matrizesDesconhecidas.length, "matriz", "matrizes")} que a app não conhece`}>
           <p>Os recibos entram sem fração e ficam sem contrato até a criares. O import não cria frações.</p>
           <ul className="mt-2 space-y-1">
             {plano.matrizesDesconhecidas.slice(0, 20).map((m) => <li key={m}>{m}</li>)}
@@ -40,7 +41,7 @@ function Avisos({ plano }: { plano: PlanoDeImportacao }) {
         </Aviso>
       )}
       {plano.invalidas.length > 0 && (
-        <Aviso titulo={`${plano.invalidas.length} linhas que não consegui ler`}>
+        <Aviso titulo={`${contar(plano.invalidas.length, "linha", "linhas")} que não consegui ler`}>
           <ul className="space-y-1">
             {plano.invalidas.slice(0, 20).map((i) => (
               <li key={i.linha}>
@@ -75,7 +76,7 @@ export function Diff({ plano, pending, podeImportar, onImportar, onCancelar }: {
       </p>
       <div className="flex flex-wrap gap-2">
         <Button disabled={pending || n === 0 || !podeImportar} onClick={onImportar}>
-          {pending ? "A importar…" : `Importar ${n} ${n === 1 ? "recibo" : "recibos"}`}
+          {pending ? "A importar…" : `Importar ${contar(n, "recibo", "recibos")}`}
         </Button>
         <Button variant="ghost" onClick={onCancelar} disabled={pending}>
           Cancelar

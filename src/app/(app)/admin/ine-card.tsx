@@ -66,6 +66,7 @@ function BenchmarkManual() {
   const { pending, error, run } = useAction();
   const [form, setForm] = useState(VAZIO);
   const set = (k: string, v: string) => setForm((p) => ({ ...p, [k]: v }));
+  const numero = (v: string) => (v ? parseAmount(v) : null);
   const campo = (k: keyof typeof VAZIO, label: string, extra?: React.InputHTMLAttributes<HTMLInputElement>) => (
     <Field label={label}>
       <Input {...extra} value={form[k]} onChange={(e) => set(k, e.target.value)} />
@@ -80,8 +81,8 @@ function BenchmarkManual() {
         parish_name: form.parish_name || null,
         municipality: form.municipality || null,
         period: form.period,
-        rent_median_m2: form.rent_median_m2 ? parseAmount(form.rent_median_m2) : null,
-        sale_median_m2: form.sale_median_m2 ? parseAmount(form.sale_median_m2) : null,
+        rent_median_m2: numero(form.rent_median_m2),
+        sale_median_m2: numero(form.sale_median_m2),
         level: form.level,
         source: "manual",
       }),

@@ -89,13 +89,18 @@ async function verificarCarregador() {
 
   falha = false;
   await m.pedirIndice("base");
-  assert.equal(pedidos.length, 3, "dentro dos 5 minutos não volta a pedir");
+  await m.pedirIndice("docs");
+  assert.equal(pedidos.length, 4, "apontar e abrir logo a seguir é um só pedido da base");
 
-  relogio += 5 * 60_000 + 1;
+  relogio += 10_001;
+  await m.pedirIndice("docs");
+  assert.equal(pedidos.length, 4, "os documentos valem 5 minutos");
   falha = true;
   const atualizar = m.pedirIndice("base");
   assert.equal(m.indiceAtual("base").itens.length, 1, "velho mostra-se enquanto atualiza");
   await atualizar;
+  assert.equal(pedidos.length, 5, "ao abrir mais tarde, a dívida volta a pedir-se");
+  assert.equal(m.indiceAtual("base").falhou, true, "e avisa que pode ser antiga");
   assert.equal(m.indiceAtual("base").itens.length, 1, "uma atualização falhada não apaga");
 
   global.fetch = async () => ({ ok: false, status: 403 });

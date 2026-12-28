@@ -8,6 +8,7 @@
 import { useState } from "react";
 import { FileUp } from "lucide-react";
 import { useAction } from "@/components/forms";
+import { contar } from "@/components/imoveis/modelo";
 import { Seccao } from "@/components/kit";
 import { Field, Select } from "@/components/ui";
 import { aplicarImport, preverImport } from "@/lib/actions/importar";
@@ -39,9 +40,8 @@ function ZonaDoFicheiro({ aLer, receber }: { aLer: boolean; receber: (f: File) =
   );
 }
 
-export function LargarFicheiro({ landlords }: { landlords: Array<{ id: string; name: string }> }) {
+function useImportacao(landlordId: string) {
   const { pending, error, run } = useAction();
-  const [landlordId, setLandlordId] = useState(landlords[0]?.id ?? "");
   const [linhas, setLinhas] = useState<LinhaRecibo[] | null>(null);
   const [plano, setPlano] = useState<PlanoDeImportacao | null>(null);
   const [aLer, setALer] = useState(false);
@@ -68,11 +68,18 @@ export function LargarFicheiro({ landlords }: { landlords: Array<{ id: string; n
 
   function importar(n: number) {
     run(aplicarImport({ landlord_id: landlordId, linhas: linhas ?? [] }), () => {
-      setFeito(`${n} recibos importados.`);
+      setFeito(contar(n, "recibo importado.", "recibos importados."));
       setPlano(null);
       setLinhas(null);
     });
   }
+
+  return { pending, error, plano, aLer, erroLeitura, feito, receber, importar, cancelar: () => setPlano(null) };
+}
+
+export function LargarFicheiro({ landlords }: { landlords: Array<{ id: string; name: string }> }) {
+  const [landlordId, setLandlordId] = useState(landlords[0]?.id ?? "");
+  const { pending, error, plano, aLer, erroLeitura, feito, receber, importar, cancelar } = useImportacao(landlordId);
 
   return (
     <Seccao titulo="Importar recibos">
@@ -99,7 +106,7 @@ export function LargarFicheiro({ landlords }: { landlords: Array<{ id: string; n
             pending={pending}
             podeImportar={!!landlordId}
             onImportar={() => importar(plano.novos.length)}
-            onCancelar={() => setPlano(null)}
+            onCancelar={cancelar}
           />
         )}
       </div>

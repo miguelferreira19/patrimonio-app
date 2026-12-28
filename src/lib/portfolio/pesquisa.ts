@@ -5,6 +5,7 @@
 // ordem). O índice monta-se no servidor sobre o snapshot e filtra-se no browser; nada vai
 // à BD por cada tecla. Os números (dívida, estado) vêm de Rendas e Imóveis, nunca daqui.
 
+import { toMonthKey } from "../arrears";
 import { escopoSeguro, TIPO_DOCUMENTO_LABEL, tipoDoDocumento } from "../documentos";
 import { addMonthsKey, monthLabel } from "../format";
 import { isRustico } from "../irs";
@@ -87,14 +88,22 @@ function dividaDoContrato(c: ContratoEmAtraso): EstadoResultado {
   return emAtraso(c.divida, Array.from({ length: c.meses }, (_, i) => addMonthsKey(c.desde, i)));
 }
 
+/** O mês corrente só desta casa, pela tira de Rendas. Só se chama sem dívida nela. */
+function esteMes(a: Ativo, snap: Snapshot): EstadoResultado | undefined {
+  const mes = linhasDeRendas({ ...snap, correntes: [a] })[0]?.tira.find((m) => m.chave === toMonthKey(snap.hoje));
+  if (!mes) return undefined;
+  if (mes.estado === "pago") return { texto: ESTADO_MES_LABEL.pago, tom: "tinta" };
+  return { texto: mes.estado === "por_receber" ? ESTADO_MES_LABEL.por_receber : ESTADO_MES_LABEL.sem_info, tom: "neutro" };
+}
+
 /** O estado do contrato DESTA fração. Com várias frações, o do inquilino não serve. */
-function estadoDaCasa(a: Ativo, inq: Inquilinos): EstadoResultado | undefined {
+function estadoDaCasa(a: Ativo, snap: Snapshot, inq: Inquilinos): EstadoResultado | undefined {
   const c = a.activeContract;
   if (c) {
     const chave = chaveDoInquilino(c);
     if (inq.ativos.get(chave)!.length === 1) return estadoDaLinha(inq.linhas.get(chave));
     const divida = inq.dividas.get(c.id);
-    return divida && dividaDoContrato(divida);
+    return divida ? dividaDoContrato(divida) : esteMes(a, snap);
   }
   const texto = estaVaga(a) ? "Vaga"
     : ocupadaSemContrato(a) ? ESTADO_MES_LABEL.fora
@@ -119,7 +128,7 @@ function itemDaCasa(f: Casa, snap: Snapshot, inq: Inquilinos): ItemPesquisa {
     sub: c ? nomeCurtoDaPessoa(c.tenant_name) : "",
     href: c ? rotaDoInquilino(chaveDoInquilino(c)) : `/fracoes/${f.property.id}`,
     chave: normalizar(`${nomesDaCasa(f, curto)} ${f.rotulo}`),
-    estado: estadoDaCasa(f, inq),
+    estado: estadoDaCasa(f, snap, inq),
   };
 }
 

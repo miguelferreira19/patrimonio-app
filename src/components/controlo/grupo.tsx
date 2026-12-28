@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { Figure, Money } from "@/components/kit";
 import { Badge } from "@/components/ui";
-import { fmtDate, monthLabel, nomeProprio } from "@/lib/format";
+import { fmtDate, fmtNum, monthLabel, nomeProprio } from "@/lib/format";
 import type { Sinal } from "@/lib/controlo";
 import type { Contract } from "@/lib/types";
 import { agruparSinais, idsPorVer, ligacaoDoContrato, porInquilino, TIPOS_DE_SINAL } from "./modelo";
@@ -38,7 +38,7 @@ export default function Grupo({ grupo, estados, contratos }: {
       <ChevronDown aria-hidden size={20} className="shrink-0 text-tinta-2 group-open:rotate-180" />
     </summary>
     <p className="text-[13px] text-tinta-2">
-      {TIPOS_DE_SINAL[grupo.tipo].comum}{grupo.mediana !== undefined && ` Mediana: ${grupo.mediana} dias.`}
+      {TIPOS_DE_SINAL[grupo.tipo].comum}{grupo.mediana !== undefined && ` Mediana: ${fmtNum(grupo.mediana, Number.isInteger(grupo.mediana) ? 0 : 1)} dias.`}
     </p>
     <BotoesDoGrupo ids={idsPorVer(grupo.sinais, estados)} />
     <ul className="divide-y divide-regua">{[...porInquilino(grupo.sinais)].map(([nome, sinais]) => {

@@ -2,7 +2,7 @@
 
 // A PESQUISA GLOBAL (V4, REDESENHO.md §3.2): Ctrl K (ou Cmd K), ou a lupa.
 // `<dialog>` nativo, como a Folha. O índice vive no módulo, comum às duas instâncias:
-// pede-se quando o browser fica parado e vale 5 minutos.
+// pede-se ao apontar, focar ou abrir, nunca ao carregar a página.
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import { Building2, FileText, Home, Search, User, X } from "lucide-react";
@@ -12,7 +12,8 @@ import { procurar, type ItemPesquisa, type TipoResultado } from "@/lib/portfolio
 
 const ICONE: Record<TipoResultado, typeof Home> = { predio: Building2, fracao: Home, inquilino: User, documento: FileText };
 const URLS = { base: "/api/pesquisa", docs: "/api/pesquisa?docs=1" };
-const VALIDADE = 5 * 60_000;
+/** A dívida muda com um pagamento: só se poupa o segundo pedido entre apontar e abrir. */
+const VALIDADE = { base: 10_000, docs: 5 * 60_000 };
 
 type Parte = keyof typeof URLS;
 type Recurso = { itens: ItemPesquisa[] | null; falhou: boolean; em: number; pedido: Promise<void> | null };
@@ -38,7 +39,7 @@ function subscrever(avisar: () => void) {
 export function pedirIndice(parte: Parte): Promise<void> {
   const r = recursos[parte];
   if (r.pedido) return r.pedido;
-  if (r.itens && !r.falhou && Date.now() - r.em < VALIDADE) return Promise.resolve();
+  if (r.itens && !r.falhou && Date.now() - r.em < VALIDADE[parte]) return Promise.resolve();
   const pedido = fetch(URLS[parte])
     .then(async (resposta) => {
       if (!resposta.ok) throw resposta.status;
@@ -55,18 +56,6 @@ function pedirTudo() {
 }
 
 const useRecurso = (parte: Parte) => useSyncExternalStore(subscrever, () => recursos[parte], () => VAZIO);
-
-function usePrecarregar() {
-  useEffect(() => {
-    // O Safari não tem requestIdleCallback.
-    if (typeof window.requestIdleCallback === "function") {
-      const id = window.requestIdleCallback(pedirTudo);
-      return () => window.cancelIdleCallback(id);
-    }
-    const id = window.setTimeout(pedirTudo, 1500);
-    return () => window.clearTimeout(id);
-  }, []);
-}
 
 /** Há duas instâncias; só a visível responde ao atalho. */
 function useAtalho(compacta: boolean, abrir: () => void) {
@@ -90,7 +79,6 @@ export function Pesquisa({ compacta }: { compacta?: boolean }) {
     ref.current?.showModal();
     pedirTudo();
   }
-  usePrecarregar();
   useAtalho(!!compacta, abrir);
 
   return (
@@ -199,6 +187,7 @@ function Avisos({ base, docs, total }: { base: Recurso; docs: Recurso; total: nu
           <button type="button" onClick={pedirTudo} className={buttonClass({ variant: "outline" })}>Tentar de novo</button>
         </div>
       )}
+      {base.falhou && base.itens && <p role="status" className="px-4 pt-3 text-xs text-tinta-2">Não foi possível atualizar. Estes dados podem ser antigos.</p>}
       {!falhou && docs.falhou && !docs.itens && <p role="status" className="px-4 pt-3 text-xs text-tinta-2">Documentos indisponíveis</p>}
     </>
   );

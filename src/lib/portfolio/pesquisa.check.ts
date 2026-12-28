@@ -86,7 +86,7 @@ assert.equal(procurar(indice, "ana sousa").length, 1, "o nome do inquilino não 
 const fracao = (id: string) => indice.find((i) => i.tipo === "fracao" && i.id === id)!;
 assert.equal(fracao("a").estado?.valor, 1000);
 assert.equal(fracao("a").estado?.tom, "perda");
-assert.equal(fracao("b").estado, undefined);
+assert.deepEqual(fracao("b").estado, { texto: "Pago", tom: "tinta" });
 assert.equal(fracao("b").sub, "Ana Sousa");
 assert.equal(fracao("b").href, ana.href);
 assert.notEqual(fracao("a").id, fracao("b").id);

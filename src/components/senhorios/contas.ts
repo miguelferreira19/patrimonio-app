@@ -1,7 +1,7 @@
 // Contas de cada senhorio e da família. Puro: recebe a carteira já lida.
 import { currentProperties } from "@/lib/calc";
 import { expenseShare, quotaPctByProperty } from "@/lib/irs";
-import { estaVaga, ocupadaSemContrato } from "@/lib/portfolio/imoveis";
+import { estaVaga } from "@/lib/portfolio/imoveis";
 import type { RawData } from "@/lib/portfolio/load";
 import type { Ativo } from "@/lib/portfolio/snapshot";
 import type { Landlord } from "@/lib/types";
@@ -12,9 +12,7 @@ export interface ContaDoSenhorio {
   semMorada: boolean;
   /** Frações correntes: terrenos, rústicos e vendidos ficam fora. */
   nFracoes: number;
-  arrendadas: number;
   vagas: number;
-  outras: number;
   /** Por inteiro (ótica de família): a fração partilhada conta em cada titular. */
   rendaMensal: number;
   /** Recebido, despesas e líquido do ano são a parte dele, pela quota. */
@@ -64,10 +62,8 @@ function contaDe(raw: RawData, landlord: Landlord, ativos: Map<string, Ativo>, m
   // `apenasRegistadas: false`: é análise de carteira, não o Anexo F.
   const despesas = centimos(mov.despesas.reduce((s, e) => s + expenseShare(e, landlord.id,
     e.property_id ? quotas.get(e.property_id) : undefined, { apenasRegistadas: false }), 0));
-  const vagas = suas.filter(estaVaga).length;
-  const arrendadas = suas.filter((a) => a.activeContract || ocupadaSemContrato(a)).length;
   return {
-    landlord, nFracoes: suas.length, arrendadas, vagas, outras: suas.length - arrendadas - vagas,
+    landlord, nFracoes: suas.length, vagas: suas.filter(estaVaga).length,
     rendaMensal: centimos(total(ids, mov.renda)),
     recebido, despesas, liquido: centimos(recebido - despesas),
     quota: ids.length ? total(ids, quotas) / ids.length : null,

@@ -20,11 +20,13 @@ const ADMINISTRACAO = [
   { href: "/saude", titulo: "Saúde dos dados" },
   { href: "/admin", titulo: "Administração" },
 ];
+/** Com pendentes, o toque abre logo a lista deles. */
+const LISTA_DOS_PENDENTES: Partial<Record<string, string>> = { "/contratos": "/contratos?estado=desconhecido" };
 
 function Lista({ itens, pendentes }: { itens: typeof GESTAO; pendentes: Pendentes }) {
   return <div className="divide-y divide-regua">{itens.map((item) => {
     const p = pendentes[item.href];
-    return <Linha key={item.href} {...item} valor={p && <Figure value={p.n} unit={p.unidade} escala="lg" />} />;
+    return <Linha key={item.href} {...item} href={(p && LISTA_DOS_PENDENTES[item.href]) ?? item.href} valor={p && <Figure value={p.n} unit={p.unidade} escala="lg" />} />;
   })}</div>;
 }
 
