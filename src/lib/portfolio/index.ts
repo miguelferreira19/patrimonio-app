@@ -13,6 +13,7 @@ import { createClient } from "../supabase/server";
 import { monthKeyFromDate, todayISO } from "../format";
 import { aimiPorSenhorio, construirAgenda, rendasDosAtivos } from "./agenda";
 import { loadRaw } from "./load";
+import { nomeDaFracao } from "./predios";
 import { buildSnapshot, type Snapshot } from "./snapshot";
 import { declaredContractDates } from "../gestao";
 
@@ -64,7 +65,7 @@ export async function getAgenda(dias: number, { comRendas }: { comRendas: boolea
   const prazos = construirAgenda({
     hoje,
     dias,
-    rendas: comRendas ? rendasDosAtivos(snap.correntes) : [],
+    rendas: comRendas ? rendasDosAtivos(snap.correntes.map((a) => ({ ...a, property: { ...a.property, name: nomeDaFracao(a.property) } }))) : [],
     aimi: aimiPorSenhorio(raw.landlords, raw.owners, raw.properties),
   });
   const cutoff = new Date(hoje + "T12:00:00Z"); cutoff.setUTCDate(cutoff.getUTCDate() + dias);

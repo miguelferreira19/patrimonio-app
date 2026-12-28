@@ -3,7 +3,7 @@
 Contexto operacional sobre o estado atual. Roteiro ativo:
 **docs/superpowers/specs/2026-12-12-reestruturacao-design.md** (tudo automático, sem entrada manual).
 Progresso: `docs/superpowers/plans/2026-12-12-reestruturacao.md`. Reforma de novembro em `2026-11-11-reforma*`.
-Em curso: as 47 melhorias, `docs/superpowers/plans/2026-12-28-47-melhorias.md`. Equipas, donos dos ficheiros e entrega:
+As 47 melhorias de 28/12/2026 estão feitas: `docs/superpowers/plans/2026-12-28-47-melhorias.md`. Equipas, donos dos ficheiros e entrega:
 **`docs/equipas.md`** (agentes em `.claude/agents/`), também para trabalhos futuros.
 Domínio: **PLANO.md**, Apêndice A obrigatório antes de mexer em atrasos, import ou schema;
 Apêndice B para pendências do utilizador. Arranque inicial: `SETUP.md`.

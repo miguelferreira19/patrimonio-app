@@ -43,7 +43,7 @@ function Art72({ linhas, nomes }: { linhas: ContratoElegivel[]; nomes: Map<strin
 function PorEsclarecer({ linhas, longos }: { linhas: ReturnType<typeof contratosPorEsclarecer>; longos: number }) {
   return <details>
     <summary className="flex min-h-11 cursor-pointer flex-col justify-center py-2">
-      <span className="font-semibold">{linhas.length} {linhas.length === 1 ? "contrato" : "contratos"} por esclarecer</span>
+      <span className="font-semibold">{linhas.length} {linhas.length === 1 ? "contrato" : "contratos"} de habitação por esclarecer</span>
       {longos > 0 && <span className="text-[13px] text-tinta-2">{longos} já {longos === 1 ? "leva" : "levam"} 5 anos ou mais</span>}
       <span className="text-[13px] font-semibold text-acao">Ver a lista</span>
     </summary>

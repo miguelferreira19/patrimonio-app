@@ -66,7 +66,7 @@ async function familia() {
   assert.match(t, /Despesas dedutíveis de 2026 ainda por conhecer/);
   assert.match(t, /Em 2025 foram 300/);
   assert.match(t, /Vai descer quando as despesas chegarem/);
-  assert.match(t, /1 contrato por esclarecer/);
+  assert.match(t, /1 contrato de habitação por esclarecer/);
   assert.match(t, /Ver a lista/);
   assert.match(t, /1 já leva 5 anos ou mais/);
   assert.equal([...html.match(/por esclarecer[\s\S]*?<\/details>/)[0].matchAll(/href="\/fracoes\//g)].length, 1);
