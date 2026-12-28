@@ -150,6 +150,11 @@ function run(over: Partial<HealthInput> = {}) {
     bad[0].detail.includes("Inquilino b"),
     "a mensagem tem de nomear o mais recente, que e o que a app usa",
   );
+
+  const futuro = run({ contracts: [contract("a"), contract("b", { start_date: "2099-01-01" })] });
+  assert.equal(futuro.length, 1);
+  assert.match(futuro[0].detail, /^Inquilino b tem contrato a partir de 01\/01\/2099/i);
+  assert.doesNotMatch(futuro[0].detail, /Cessado/, "um contrato futuro nao manda cessar ninguem");
 }
 
 // E) Quotas: só as frações COM quotas registadas são avaliadas (as sem quotas ainda não

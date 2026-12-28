@@ -39,12 +39,12 @@ const total = (ids: Iterable<string>, por: Map<string, number>) =>
   Array.from(ids).reduce((s, id) => s + (por.get(id) ?? 0), 0);
 
 /** O que o ano deu por fração, e a renda dos contratos ativos. */
-function movimento(raw: RawData, ano: string) {
+function movimento(raw: RawData, ano: string, carteira: Ativo[]) {
   // Recebido conta TODOS os contratos: um que cessou entretanto também recebeu.
   const fracaoDoContrato = new Map(raw.contracts.map((c) => [c.id, c.property_id]));
   const despesas = raw.expenses.filter((e) => e.expense_date.startsWith(ano));
   return {
-    renda: somarPor(raw.contracts.filter((c) => c.status === "ativo"), (c) => c.property_id, (c) => c.rent),
+    renda: somarPor(carteira, (a) => a.property.id, (a) => a.activeContract?.rent ?? 0),
     recebido: somarPor(raw.payments.filter((p) => p.ref_month.startsWith(ano)),
       (p) => fracaoDoContrato.get(p.contract_id), (p) => p.amount),
     despesas,
@@ -92,7 +92,7 @@ function familiaDe(raw: RawData, mov: Movimento) {
 
 export function contasDosSenhorios(raw: RawData, hoje: string, carteira: Ativo[]) {
   const ano = hoje.slice(0, 4);
-  const mov = movimento(raw, ano);
+  const mov = movimento(raw, ano, carteira);
   const ativos = new Map(carteira.map((a) => [a.property.id, a]));
   const semMorada = senhoriosSemMorada(raw.landlords, raw.owners);
   const faltam = new Set(semMorada.map((l) => l.id));

@@ -7,7 +7,7 @@
 // `expectedRent`), em vez de reimplementar essa análise.
 
 import type { ArrearsRow } from "./arrears";
-import { fmtDate, fmtEur, fmtPct, nomeProprio } from "./format";
+import { endOfMonthISO, fmtDate, fmtEur, fmtPct, nomeProprio } from "./format";
 import { isCurrentProperty, missingFichaFields } from "./calc";
 import { DESALINHAMENTO_MIN, REPETICOES_MIN, desalinhamentoDaRenda, type RendaObservada } from "./rent";
 import type { Contract, Property, PropertyOwner } from "./types";
@@ -90,6 +90,7 @@ export function overlaps(
 
 export function computeHealth(input: HealthInput): HealthIssue[] {
   const { orphanReceipts, today } = input;
+  const fimDoMes = endOfMonthISO(`${today.slice(0, 7)}-01`);
   // P0-2c: terrenos e imóveis vendidos não entram em NENHUM check — não fazem parte
   // de "métricas correntes" (ver isCurrentProperty em calc.ts). Filtra logo à entrada
   // para não ter de repetir a condição em cada check individual.
@@ -205,11 +206,15 @@ export function computeHealth(input: HealthInput): HealthIssue[] {
         const a = ordenados[i];
         const b = ordenados[j];
         if (!overlaps(a.start_date, a.end_date, b.start_date, b.end_date)) continue;
+        // Assinado para o futuro: a app ainda usa o atual (snapshot.ts), e nenhum é para cessar.
+        const futuro = (a.start_date ?? "") > fimDoMes && (b.start_date ?? "") <= fimDoMes;
         issues.push({
           kind: "contratos_sobrepostos",
           severity: "erro",
           title: name(propertyId),
-          detail: `Há dois contratos ativos, de ${nomeProprio(a.tenant_name)}${desde(a.start_date)} e de ${nomeProprio(b.tenant_name)}${desde(b.start_date)}, e a app usa o de ${nomeProprio(a.tenant_name)}. Em Contratos, muda o outro para Cessado no botão Editar contrato, para não contar duas rendas.`,
+          detail: futuro
+            ? `${nomeProprio(a.tenant_name)} tem contrato a partir de ${fmtDate(a.start_date)}, mas o de ${nomeProprio(b.tenant_name)} não tem fim antes disso. Em Contratos, no botão Editar contrato, corrige a data de fim do contrato atual.`
+            : `Há dois contratos ativos, de ${nomeProprio(a.tenant_name)}${desde(a.start_date)} e de ${nomeProprio(b.tenant_name)}${desde(b.start_date)}, e a app usa o de ${nomeProprio(a.tenant_name)}. Em Contratos, muda o outro para Cessado no botão Editar contrato, para não contar duas rendas.`,
           href: `/fracoes/${propertyId}`,
         });
       }
