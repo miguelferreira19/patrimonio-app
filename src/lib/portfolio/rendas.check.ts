@@ -141,6 +141,11 @@ function linha(snap: Snapshot, c: Contract) {
   const novo = contrato("novo", { start_date: MES });
   assert.equal(linha(snapshot([novo], []), novo).tira[0].estado, "fora");
   assert.equal(linha(snapshot([novo], []), novo).tira.at(-1)?.estado, "por_receber");
+  const comInicio = (start_date: string | null) =>
+    linhasDeRendas(snapshot([contrato("inicio", { start_date })], [])).length;
+  assert.equal(comInicio(`${MES.slice(0, 7)}-28`), 1, "começa ainda este mês");
+  assert.equal(comInicio(null), 1, "sem data de início conta");
+  assert.equal(comInicio("2099-01-01"), 0, "contrato futuro não é renda atual");
 }
 
 {

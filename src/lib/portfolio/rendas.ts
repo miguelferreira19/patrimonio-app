@@ -1,6 +1,6 @@
 import { toMonthKey } from "../arrears";
 import { contractActiveInMonth } from "../calc";
-import { addMonthsKey, lastMonthsKeys, monthLabel, nomeProprio } from "../format";
+import { addMonthsKey, endOfMonthISO, lastMonthsKeys, monthLabel, nomeProprio } from "../format";
 import { estadoDoMes, mesVencido, monthCellStatus, porEsclarecer, type EstadoMes, type MonthCellData } from "../monthcell";
 import { chaveDoInquilino, devedores, type Devedor } from "./inquilinos";
 import { fontesParadas } from "./insights";
@@ -130,8 +130,10 @@ function linhaDoInquilino(
 export function linhasDeRendas(snap: Snapshot): LinhaDeRenda[] {
   const ctx = contexto(snap);
   const porInquilino = new Map<string, Ativo[]>();
+  const fimDoMes = endOfMonthISO(ctx.atual);
   for (const a of snap.correntes) {
-    if (!a.activeContract) continue;
+    // Um contrato assinado para o futuro ainda não tem renda para receber.
+    if (!a.activeContract || (a.activeContract.start_date ?? "") > fimDoMes) continue;
     const chave = chaveDoInquilino(a.activeContract);
     const ativos = porInquilino.get(chave) ?? [];
     ativos.push(a);
