@@ -19,7 +19,7 @@ export interface Degrau {
 
 const BARRA: Record<Degrau["tipo"], string> = {
   entrada: "bg-tinta/80",
-  saida: "bg-perda/60",
+  saida: "bg-tinta/30",
   saldo: "bg-tinta",
 };
 
@@ -52,7 +52,7 @@ export function Cascata({ degraus, className }: { degraus: Degrau[]; className?:
             <Money
               value={Math.abs(d.valor)}
               escala={d.tipo === "saldo" ? "lg" : "sm"}
-              tom={d.tipo === "saida" ? "perda" : "tinta"}
+              tom={d.tipo === "saida" ? "tinta-2" : "tinta"}
             />
           </dd>
           <div className="col-span-2 mt-1 h-1 overflow-hidden rounded-full bg-elevado">

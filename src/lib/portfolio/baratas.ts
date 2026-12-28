@@ -60,8 +60,8 @@ export interface RendasBaratas {
   subir: SubidaPossivel[];
   /** As que fazem 12 meses em breve (carta já possível), pela data em que podem valer. */
   breve: SubidaPossivel[];
-  /** Σ da subida pelo coeficiente, por ano, só das que já podem subir. */
-  subirAno: number;
+  /** Σ (nova − renda) de todas as `cartas`, por mês. */
+  cartasMes: number;
   baratas: RendaBarata[];
   /** Σ (mercado − renda), por mês, só das baratas com mercado. */
   diferencaMes: number;
@@ -131,6 +131,14 @@ const linhaDeSubida = (snap: ComFontes, devem: ReadonlySet<string>) => (a: Ativo
   chaveFeito: chaveDaCartaDeRenda(a.activeContract!.id, a.rendaAtualizavel!.eligibleSince ?? a.rendaAtualizavel!.baseDate!),
 });
 
+const ganhoEmCentimos = (s: Pick<SubidaPossivel, "nova" | "renda">) => Math.round((s.nova - s.renda) * 100);
+
+/** Cópia pela ordem do ecrã: maior ganho mensal, depois o prazo (já primeiro) e o nome. */
+export function porGanho(cartas: SubidaPossivel[]): SubidaPossivel[] {
+  return [...cartas].sort((x, y) => ganhoEmCentimos(y) - ganhoEmCentimos(x)
+    || (x.enviarAte ?? "").localeCompare(y.enviarAte ?? "") || x.nome.localeCompare(y.nome, "pt", { numeric: true }));
+}
+
 export function rendasBaratas(snap: ComFontes): RendasBaratas {
   const devem = new Set(snap.arrears ? emAtrasoDaCarteira({ arrears: snap.arrears }).map((r) => r.contractId) : []);
   const linha = linhaDeSubida(snap, devem);
@@ -142,7 +150,7 @@ export function rendasBaratas(snap: ComFontes): RendasBaratas {
     .sort((x, y) => ((y.mercado ?? y.renda) - y.renda) - ((x.mercado ?? x.renda) - x.renda));
   const cartas = [...subir, ...breve].sort((x, y) => (x.enviarAte ?? "").localeCompare(y.enviarAte ?? ""));
   return {
-    cartas, subir, breve, subirAno: subir.reduce((s, x) => s + (x.nova - x.renda) * 12, 0),
+    cartas, subir, breve, cartasMes: cartas.reduce((s, x) => s + ganhoEmCentimos(x), 0) / 100,
     baratas, diferencaMes: baratas.reduce((s, b) => s + (b.mercado !== null ? b.mercado - b.renda : 0), 0),
     comparadas: snap.correntes.filter((a) => a.activeContract && a.mercado.deviation !== null).length,
   };

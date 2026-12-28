@@ -13,7 +13,7 @@ import {
   computeLandlordFiscalYear,
   expenseTotalsByProperty,
   reducedRateEligibility,
-  taxasAutonomasPorFracao,
+  taxasAutonomas,
 } from "@/lib/irs";
 import { todayISO } from "@/lib/format";
 import { paginateAll } from "@/lib/paginate";
@@ -69,6 +69,7 @@ export async function GET(request: Request) {
           .select("property_id,contract_id,amount,withholding,issue_date")
           .gte("issue_date", yearStart)
           .lte("issue_date", yearEnd)
+          .eq("cancelled", false)
           .order("id", { ascending: true })
           .range(from, to);
         if (error) throw error;
@@ -102,7 +103,7 @@ export async function GET(request: Request) {
   const quotaByProperty = new Map<string, number>();
   for (const o of owners) if (o.landlord_id === landlord.id) quotaByProperty.set(o.property_id, o.quota ?? 100);
 
-  const fy = computeLandlordFiscalYear(landlord.id, year, owners, receipts, expenses, taxasAutonomasPorFracao(contracts, propertiesById));
+  const fy = computeLandlordFiscalYear(landlord.id, year, owners, receipts, expenses, taxasAutonomas(contracts, propertiesById));
   const rows = anexoFRows(landlord.id, year, owners, contracts, propertiesById, receipts, expenses, todayISO());
   const aimi = aimiExposure(landlord.id, owners, propertiesById);
   const reducedList = contracts

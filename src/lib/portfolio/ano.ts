@@ -13,7 +13,7 @@ import {
   anexoFRows,
   computeLandlordFiscalYear,
   reducedRateEligibility,
-  taxasAutonomasPorFracao,
+  taxasAutonomas,
   type AimiExposure,
   type AnexoFRow,
   type IrsReceiptInput,
@@ -30,6 +30,7 @@ import type {
   PropertyOwner,
 } from "../types";
 import { linhas } from "../supabase/dados";
+import { rendasPorAtribuir } from "./poupanca";
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -53,10 +54,10 @@ export interface AnoDoSenhorio {
   anexoF: AnexoFRow[];
   aimi: AimiExposure;
   elegiveisArt72: ContratoElegivel[];
-  /** Poupança anual total se todos os contratos elegíveis forem comunicados à AT. */
-  poupancaArt72: number;
-  /** Habitação com 5+ anos de casa sem prazo registado: pode ter taxa reduzida, falta o prazo. */
-  prazoPorConfirmar: number;
+  /** Despesas dedutíveis do ano anterior. Só para comparar: nunca entram na conta do ano. */
+  despesasAnoAnterior: number;
+  /** Rendas de meses do ano cujos recibos não têm data de emissão: não entram na conta do ano. */
+  rendasSemData: number;
 }
 
 export interface DadosDoAno {
@@ -64,9 +65,12 @@ export interface DadosDoAno {
   anos: number[];
   senhorios: Array<Pick<Landlord, "id" | "name">>;
   propriedades: PropriedadeDoAno[];
-  /** Despesas do ano, linhas completas: o bloco #despesas edita-as. */
-  despesas: Expense[];
+  owners: PropertyOwner[];
+  /** Ano pedido e anterior, para saber o que ainda falta chegar. */
+  despesasDosDoisAnos: Expense[];
   porSenhorio: AnoDoSenhorio[];
+  /** Rendas do ano fora das declarações: o total da família não as tem. */
+  porAtribuir: ReturnType<typeof rendasPorAtribuir>;
 }
 
 /** Anos oferecidos no seletor. 5 chega: antes disso não há dados importados nesta carteira. */
@@ -80,7 +84,7 @@ export async function carregarAno(anoPedido: number): Promise<DadosDoAno> {
   const inicio = `${ano}-01-01`;
   const fim = `${ano}-12-31`;
 
-  const [landlordsQ, ownersQ, propsQ, contractsQ, receiptsQ, expensesQ] = await Promise.all([
+  const [landlordsQ, ownersQ, propsQ, contractsQ, receiptsQ, recibosSemData, despesasDosDoisAnos] = await Promise.all([
     supabase.from("landlords").select("id,name").order("name"),
     supabase.from("property_owners").select("*"),
     supabase.from("properties").select("id,name,address,matriz_article,typology,vpt,status"),
@@ -95,17 +99,41 @@ export async function carregarAno(anoPedido: number): Promise<DadosDoAno> {
         .select("property_id,contract_id,amount,withholding,issue_date")
         .gte("issue_date", inicio)
         .lte("issue_date", fim)
+        .eq("cancelled", false)
         .order("id", { ascending: true })
         .range(from, to);
       if (error) throw error;
       return (data ?? []) as IrsReceiptInput[];
     }),
-    supabase
-      .from("expenses")
-      .select("*")
-      .gte("expense_date", inicio)
-      .lte("expense_date", fim)
-      .order("expense_date", { ascending: false }),
+    // Sem data de emissão não se sabe em que ano se declaram: contam-se à parte, pelo mês da renda.
+    paginateAll<IrsReceiptInput>(async (from, to) =>
+      linhas<IrsReceiptInput>(
+        await supabase
+          .from("receipts")
+          .select("property_id,contract_id,amount,withholding,issue_date:ref_month")
+          .is("issue_date", null)
+          .gte("ref_month", inicio)
+          .lte("ref_month", fim)
+          .eq("cancelled", false)
+          .order("id", { ascending: true })
+          .range(from, to),
+        "receipts",
+      ),
+    ),
+    // PAGINADO, como os recibos: uma despesa que escape aumenta o imposto estimado.
+    paginateAll<Expense>(async (from, to) =>
+      linhas<Expense>(
+        await supabase
+          .from("expenses")
+          .select("*")
+          .gte("expense_date", `${ano - 1}-01-01`)
+          .lte("expense_date", fim)
+          .order("expense_date", { ascending: false })
+          .order("id", { ascending: true })
+          .range(from, to),
+        "expenses",
+      ),
+    ),
   ]);
 
   const senhorios = linhas<Pick<Landlord, "id" | "name">>(landlordsQ, "landlords");
@@ -113,10 +141,10 @@ export async function carregarAno(anoPedido: number): Promise<DadosDoAno> {
   const propriedades = linhas<PropriedadeDoAno>(propsQ, "properties");
   const contratos = linhas<Contract>(contractsQ, "contracts");
   const recibos = receiptsQ;
-  const despesas = linhas<Expense>(expensesQ, "expenses");
+  const despesas = despesasDosDoisAnos.filter((d) => d.expense_date >= inicio);
   const porId = new Map(propriedades.map((p) => [p.id, p]));
   const hoje = todayISO();
-  const taxas = taxasAutonomasPorFracao(contratos, porId);
+  const taxas = taxasAutonomas(contratos, porId);
 
   const porSenhorio = senhorios.map((landlord) => {
     const quotas = new Map<string, number>();
@@ -146,24 +174,18 @@ export async function carregarAno(anoPedido: number): Promise<DadosDoAno> {
       })
       .filter((e) => e.rate > 0 && e.savings > 0)
       .sort((a, b) => b.savings - a.savings);
-    // Habitação com 5+ anos de casa e sem prazo registado: pode ter direito, falta o prazo.
-    const prazoPorConfirmar = contratos.filter(
-      (c) =>
-        c.status === "ativo" &&
-        quotas.has(c.property_id) &&
-        reducedRateEligibility(c, porId.get(c.property_id)?.typology ?? null, 100, hoje).prazoDesconhecido,
-    ).length;
-
     return {
       landlord,
       fy: computeLandlordFiscalYear(landlord.id, ano, owners, recibos, despesas, taxas),
       anexoF: anexoFRows(landlord.id, ano, owners, contratos, porId, recibos, despesas, hoje),
       aimi: aimiExposure(landlord.id, owners, porId),
       elegiveisArt72: elegiveis,
-      poupancaArt72: elegiveis.reduce((a, e) => a + e.savings, 0),
-      prazoPorConfirmar,
+      rendasSemData: computeLandlordFiscalYear(landlord.id, ano, owners, recibosSemData, []).grossRent,
+      despesasAnoAnterior:
+        computeLandlordFiscalYear(landlord.id, ano - 1, owners, [], despesasDosDoisAnos).deductibleExpenses,
     };
   });
 
-  return { ano, anos, senhorios, propriedades, despesas, porSenhorio };
+  return { ano, anos, senhorios, propriedades, owners, despesasDosDoisAnos, porSenhorio,
+    porAtribuir: rendasPorAtribuir(recibos, owners) };
 }

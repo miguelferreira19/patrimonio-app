@@ -3,7 +3,8 @@ import { EXPENSE_CATEGORY_LABEL, type ExpenseCategory } from "@/lib/types";
 
 export function separadorFinanceiro(tab?: string): string {
   if (tab === "mercado") return "baratas";
-  return ["baratas", "concentracao", "impostos", "calendario", "poupanca"].includes(tab ?? "") ? tab! : "resultado";
+  if (tab === "poupanca") return "impostos";
+  return ["baratas", "impostos", "calendario"].includes(tab ?? "") ? tab! : "resultado";
 }
 
 type Entrada = Parameters<typeof rentabilidade>[0];
@@ -29,7 +30,7 @@ export function custosPorRegistar(despesas: Entrada["despesas"], meses: string[]
     const falta = (["imi", "condominio"] as const)
       .filter((c) => !despesas.some((d) => d.category === c && d.expense_date.startsWith(ano)))
       .map((c) => (c === "imi" ? "IMI" : "condomínio"));
-    return falta.length ? [`Ainda não há ${falta.join(" nem ")} de ${ano} registados.`] : [];
+    return falta.length ? [`Ainda não há ${falta.join(" nem ")} de ${ano}.`] : [];
   });
 }
 

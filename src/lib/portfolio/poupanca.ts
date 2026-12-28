@@ -1,46 +1,10 @@
-import { taxaAutonoma } from "../irs";
-import type { Expense } from "../types";
-import type { AnoDoSenhorio } from "./ano";
+import { expenseShare, quotaPctByProperty, usoDoContrato, yearsBetween, type LandlordFiscalYear } from "../irs";
+import type { Expense, PropertyOwner } from "../types";
+import type { AnoDoSenhorio, ContratoElegivel } from "./ano";
+import { semPrazoRegistado } from "./contagens";
+import type { Snapshot } from "./snapshot";
 
-export type LinhaDePoupanca = {
-  contratoId: string;
-  propertyId: string;
-  senhorio: string;
-  taxaAtual: number;
-  taxaPossivel: number;
-  falta: string | null;
-  eurosPorAno: number;
-};
-
-const PRAZO_EM_FALTA = "registar o prazo do contrato";
 const round2 = (valor: number): number => Math.round(valor * 100) / 100;
-
-// Sem prazo, o Ano só fornece identidades no Anexo F; prazoPorConfirmar é uma contagem.
-export function poupancaPorContrato(anos: AnoDoSenhorio[]): LinhaDePoupanca[] {
-  return anos.flatMap((ano) => {
-    const elegiveis = new Map(ano.elegiveisArt72.map((e) => [e.contract.id, e]));
-    const linhas: LinhaDePoupanca[] = ano.anexoF
-      .filter((r) => r.reduced.uso === "habitacao" && !elegiveis.has(r.contractId))
-      .map((r) => {
-        const reduzida = r.reduced;
-        const falta = reduzida.eligibleRate !== null ? null :
-          reduzida.durationYears === null ? PRAZO_EM_FALTA : "prazo inferior a 5 anos";
-        return {
-          contratoId: r.contractId, propertyId: r.propertyId, senhorio: ano.landlord.name,
-          taxaAtual: r.taxaAutonoma, taxaPossivel: reduzida.eligibleRate ?? r.taxaAutonoma,
-          falta, eurosPorAno: reduzida.annualSavings ?? 0,
-        };
-      });
-    for (const e of elegiveis.values()) {
-      linhas.push({
-        contratoId: e.contract.id, propertyId: e.contract.property_id, senhorio: ano.landlord.name,
-        taxaAtual: taxaAutonoma(e.contract, "habitação"), taxaPossivel: e.rate,
-        falta: null, eurosPorAno: e.savings,
-      });
-    }
-    return linhas;
-  });
-}
 
 export type DespesaEmFalta = {
   propertyId: string;
@@ -74,10 +38,78 @@ export function despesasEmFalta(
       a.propertyId.localeCompare(b.propertyId) || a.categoria.localeCompare(b.categoria));
 }
 
-export function resumoDaPoupanca(linhas: LinhaDePoupanca[]): { realizavel: number; porConfirmar: number } {
+/** A família é a soma das declarações. O imposto nunca se calcula sobre a soma: cada um declara o seu. */
+export function totalDaFamilia(anos: AnoDoSenhorio[]) {
+  const soma = (valor: (a: AnoDoSenhorio) => number) => round2(anos.reduce((s, a) => s + valor(a), 0));
   return {
-    realizavel: round2(linhas.filter((l) => l.falta === null).reduce((s, l) => s + l.eurosPorAno, 0)),
-    porConfirmar: round2(linhas.filter((l) => l.falta === PRAZO_EM_FALTA)
-      .reduce((s, l) => s + l.eurosPorAno, 0)),
+    rendas: soma((a) => a.fy.grossRent),
+    dedutiveis: soma((a) => a.fy.deductibleExpenses),
+    liquido: soma((a) => a.fy.netIncome),
+    imposto: soma((a) => a.fy.bestTax),
+    retencao: soma((a) => a.fy.withholding),
+    aDocumentar: soma((a) => a.fy.toConfirmExpenses),
+    despesasAnoAnterior: soma((a) => a.despesasAnoAnterior),
+    semData: soma((a) => a.rendasSemData),
   };
+}
+
+/** Rendas do ano que não entram na declaração de ninguém: sem titular registado, ou a parte
+ *  da fração que não é de nenhum senhorio da app. */
+export function rendasPorAtribuir(
+  recibos: Array<{ property_id: string | null; amount: number }>,
+  owners: Array<{ property_id: string; quota: number | null }>,
+): { semTitular: number; parteDeOutros: number } {
+  const quotas = new Map<string, number>();
+  for (const o of owners) quotas.set(o.property_id, (quotas.get(o.property_id) ?? 0) + (o.quota ?? 100));
+  let semTitular = 0;
+  let parteDeOutros = 0;
+  for (const r of recibos) {
+    const quota = r.property_id ? quotas.get(r.property_id) : undefined;
+    if (quota === undefined) semTitular += r.amount;
+    else parteDeOutros += r.amount * Math.max(0, 1 - quota / 100);
+  }
+  return { semTitular: round2(semTitular), parteDeOutros: round2(parteDeOutros) };
+}
+
+/** As despesas ainda não chegaram todas: há menos do que no ano anterior, no ano corrente ou a zero. */
+export function despesasPorConhecer(atual: number, anterior: number, ano: number, anoCorrente: number): boolean {
+  return atual < anterior && (ano === anoCorrente || atual === 0);
+}
+
+/** Englobar só poupa quando é o regime mais barato; abaixo de 1 € os dois são iguais. */
+export function poupancaDoEnglobamento(fy: LandlordFiscalYear): number {
+  const diferenca = round2(fy.autonomousTax - fy.englobedTax);
+  return fy.bestRegime === "englobamento" && diferenca >= 1 ? diferenca : 0;
+}
+
+/** Contratos únicos elegíveis ao art. 72.º, com as partes dos vários senhorios somadas. */
+export function art72DaFamilia(anos: AnoDoSenhorio[]): ContratoElegivel[] {
+  const porContrato = new Map<string, ContratoElegivel>();
+  for (const e of anos.flatMap((a) => a.elegiveisArt72)) {
+    const antes = porContrato.get(e.contract.id)?.savings ?? 0;
+    porContrato.set(e.contract.id, { ...e, savings: round2(antes + e.savings) });
+  }
+  return [...porContrato.values()].sort((a, b) => b.savings - a.savings);
+}
+
+/** Despesas recorrentes do ano anterior ainda sem linha no ano, na parte destes senhorios. */
+export function despesasPorLancar(
+  despesas: Expense[], owners: PropertyOwner[], senhorioIds: string[], propertyIds: string[], ano: number,
+): DespesaEmFalta[] {
+  const partes = senhorioIds.flatMap((id) => {
+    const quotas = quotaPctByProperty(owners, id);
+    return despesas.flatMap((d) => {
+      const amount = expenseShare(d, id, quotas.get(d.property_id ?? ""), { apenasRegistadas: true });
+      return amount ? [{ ...d, amount }] : [];
+    });
+  });
+  return despesasEmFalta(partes, propertyIds, ano);
+}
+
+/** Habitação arrendada sem prazo registado, os que levam mais tempo primeiro. */
+export function contratosPorEsclarecer(snap: Pick<Snapshot, "correntes" | "hoje">) {
+  return snap.correntes.flatMap(({ property, activeContract: c }) => {
+    if (!c || !semPrazoRegistado(c) || usoDoContrato(c, property.typology) !== "habitacao") return [];
+    return [{ property, anos: c.start_date ? yearsBetween(c.start_date, snap.hoje) : null }];
+  }).sort((a, b) => (b.anos ?? -1) - (a.anos ?? -1));
 }
