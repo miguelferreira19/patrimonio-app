@@ -5,7 +5,7 @@
 import { addMonthsKey, nomeProprio } from "../format";
 import { devedores } from "./inquilinos";
 import { resumirPredios } from "./imoveis";
-import { fontesParadas } from "./insights";
+import { fontesParadas, fonteParadaDoContrato } from "./insights";
 import { resumoDoSnapshot } from "./mes";
 import { chaveDoPredio, rotuloDaFracao } from "./predios";
 import type { Snapshot } from "./snapshot";
@@ -19,6 +19,9 @@ export interface DividaDeFracao {
   /** Meses em falta ("YYYY-MM-01"), por ordem. */
   meses: string[];
   valor: number;
+  /** A fonte dos recibos parou: a dívida conta só até aí, e o último mês pode ser um recibo
+   *  por emitir. Primeiro mês sem recibos, ou null. */
+  semRecibosDesde: string | null;
 }
 
 export interface PredioEmDivida {
@@ -48,8 +51,6 @@ export interface QuemDeve {
   semRecibos: FonteSemRecibos[];
 }
 
-const NOME_DA_FONTE_DO_AVO = "herança do avô";
-
 export function quemDeve(snap: Snapshot): QuemDeve {
   const resumos = resumirPredios(snap);
   const nomes = new Map(resumos.map((p) => [p.chave, p.nome]));
@@ -63,6 +64,7 @@ export function quemDeve(snap: Snapshot): QuemDeve {
       predio.linhas.push({
         chave: d.chave, nome: nomeProprio(c.contract.tenant_name), fracao: rotuloDaFracao(c.property), valor: c.divida,
         meses: Array.from({ length: c.meses }, (_, i) => addMonthsKey(c.desde, i)),
+        semRecibosDesde: fonteParadaDoContrato(snap, c.contract.id)?.desde ?? null,
       });
       porPredio.set(chave, predio);
     }
@@ -79,8 +81,8 @@ export function quemDeve(snap: Snapshot): QuemDeve {
     contratos: mes.total,
     semRecibos: fontesParadas(snap).map((f) => ({
       id: f.landlord.id,
-      nome: nomeProprio(f.landlord.name) === "Miguel" ? NOME_DA_FONTE_DO_AVO : nomeProprio(f.landlord.name),
-      desde: addMonthsKey(f.horizonte, 1),
+      nome: f.nome,
+      desde: f.desde,
       fracoes: f.contratos,
     })),
   };

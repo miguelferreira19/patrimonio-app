@@ -24,5 +24,8 @@ next-env.d.ts
 .impeccable/review/
 .env*
 
+# uma pasta de trabalho por equipa (docs/equipas.md)
+.worktrees/
+
 # pastas de check por agente (scripts/checks.cjs, CHECK_DIR)
 .check-*/

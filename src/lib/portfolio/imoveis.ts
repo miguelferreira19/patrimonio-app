@@ -7,7 +7,7 @@
 
 import { comparavelComHabitacao } from "../calc";
 import { isRustico } from "../irs";
-import { ehBarata } from "./baratas";
+import { ehBarata, podeLevarCarta } from "./baratas";
 import { emAtrasoDaCarteira } from "./insights";
 import { agruparPredios } from "./predios";
 import type { Ativo, Snapshot } from "./snapshot";
@@ -24,13 +24,14 @@ export interface ResumoPredio {
   morada: string | null;
   tipo: "urbano" | "terrenos" | "sem_artigo";
   fracoes: Array<Ativo & { rotulo: string }>;
+  /** Com contrato, mais as que o Portal dá como arrendadas sem contrato na app. */
   arrendadas: number;
   correntes: number;
   renda: number;
   divida: number;
   /** Frações com dívida em atraso. */
   fracoesEmAtraso: number;
-  /** Frações correntes sem contrato. */
+  /** Frações mesmo vazias (`estaVaga`). */
   vagas: number;
   meses: EstadoMes[];
   estado: EstadoPredio;
@@ -48,12 +49,24 @@ export interface ResumoPredio {
 export const MESES_NO_CARTAO = 6;
 
 /** Pior primeiro. `fora` (sem contrato) só ganha se não houver mais nada. */
-const ORDEM: MonthCellStatus[] = ["falta", "parcial", "futuro", "pago", "fora"];
+const ORDEM: MonthCellStatus[] = ["falta", "parcial", "esclarecer", "futuro", "pago", "fora"];
 
 export function piorEstado(estados: MonthCellStatus[]): MonthCellStatus {
   let melhorIdx = ORDEM.length - 1;
   for (const e of estados) melhorIdx = Math.min(melhorIdx, ORDEM.indexOf(e));
   return ORDEM[melhorIdx];
+}
+
+/** Uma fração por arrendar: corrente, sem contrato, e que ninguém diz estar ocupada. O Portal
+ *  dá algumas como arrendadas sem contrato na app (`ocupadaSemContrato`), e "outro" é uso
+ *  próprio. UMA regra, para Início, Imóveis e fichas contarem as mesmas vazias. */
+export function estaVaga(a: Pick<Ativo, "corrente" | "activeContract" | "property">): boolean {
+  return a.corrente && !a.activeContract && a.property.status !== "arrendado"
+    && a.property.status !== "outro" && !isRustico(a.property.matriz_article);
+}
+
+export function ocupadaSemContrato(a: Pick<Ativo, "corrente" | "activeContract" | "property">): boolean {
+  return a.corrente && !a.activeContract && a.property.status === "arrendado" && !isRustico(a.property.matriz_article);
 }
 
 type Entrada = Pick<Snapshot, "ativos" | "fontes" | "fonteDoContrato" | "arrears">;
@@ -83,13 +96,13 @@ export function resumirPredios(snap: Entrada): ResumoPredio[] {
       const fonte = snap.fonteDoContrato[f.activeContract!.id];
       return !!fonte && parados.has(fonte);
     });
-    const vaga = correntes.some((f) => !f.activeContract);
+    const vagas = correntes.filter(estaVaga).length;
     const estado: EstadoPredio =
       divida > 0
         ? "atraso"
         : parado
           ? "parado"
-          : vaga
+          : vagas > 0
             ? "vaga"
             : correntes.length > 0
               ? "em_dia"
@@ -103,18 +116,16 @@ export function resumirPredios(snap: Entrada): ResumoPredio[] {
       morada: p.morada,
       tipo: p.tipo,
       fracoes: p.fracoes,
-      arrendadas: comContrato.length,
+      arrendadas: comContrato.length + correntes.filter(ocupadaSemContrato).length,
       correntes: correntes.length,
       renda: comContrato.reduce((s, f) => s + f.activeContract!.rent, 0),
       divida,
       fracoesEmAtraso,
-      vagas: correntes.length - comContrato.length,
+      vagas,
       meses,
       estado,
       senhorios: Array.from(new Set(p.fracoes.flatMap((f) => f.titulares.map((t) => t.landlord.id)))),
-      atualizaveis: comContrato.filter(
-        (f) => f.rendaAtualizavel?.eligible && (f.rendaAtualizavel.suggestedRent ?? 0) > f.activeContract!.rent,
-      ).length,
+      atualizaveis: comContrato.filter(podeLevarCarta).length,
       recibosParados: parado,
       valor: somarValores(p.fracoes),
       baratas: comContrato.filter(ehBarata).length,
@@ -135,7 +146,7 @@ export function filtrarPredios(
     if (senhorio && !p.senhorios.includes(senhorio)) return false;
     if (filtro === "atraso") return p.divida > 0;
     if (filtro === "parados") return p.recibosParados;
-    if (filtro === "vagas") return p.correntes > p.arrendadas;
+    if (filtro === "vagas") return p.vagas > 0;
     if (filtro === "atualizavel") return p.atualizaveis > 0;
     return true;
   });
@@ -151,28 +162,30 @@ export function filtrarPredios(
 
 export interface CasaVazia {
   ativo: Ativo;
-  /** O Portal diz que está arrendada mas não há contrato: não é uma vaga certa. */
-  semContratoRegistado: boolean;
   /** Primeiro dia sem contrato, quando se conhece o fim do anterior. */
   desde: string | null;
   /** Renda por mês: a do contrato anterior ou a mediana do INE para a área. */
   podiaRender: number | null;
 }
 
-/** Habitação corrente sem contrato ativo, e quantas garagens e arrumos estão vagos. */
-export function casasVazias(ativos: Ativo[]): { casas: CasaVazia[]; anexos: number } {
-  // "outro" é uso próprio ou semelhante: não está por arrendar.
-  const semContrato = ativos.filter((a) => a.corrente && !a.activeContract && a.property.status !== "outro" && !isRustico(a.property.matriz_article));
-  const casas = semContrato.filter((a) => comparavelComHabitacao(a.property.typology)).map((a): CasaVazia => {
+/** As frações vazias, separadas: casas, garagens e arrumos (`anexos`), e o resto (lojas).
+ *  `ocupadas` são casas sem contrato na app que o Portal dá como arrendadas: não são vagas. */
+export function casasVazias(ativos: Ativo[]): { casas: CasaVazia[]; ocupadas: CasaVazia[]; anexos: number; outras: number } {
+  const linha = (a: Ativo): CasaVazia => {
     const area = a.property.area_m2, mediana = a.mercado.benchmarkRentM2;
     return {
       ativo: a,
-      semContratoRegistado: a.property.status === "arrendado",
       desde: a.vazios.find((v) => v.gapEnd === null)?.gapStart ?? null,
       podiaRender: a.contracts[0]?.rent || (area && mediana ? area * mediana : null),
     };
-  });
-  const anexos = semContrato.filter((a) => a.property.status !== "arrendado"
-    && /garag|arrum|arrecad/i.test(a.property.typology ?? ""));
-  return { casas, anexos: anexos.length };
+  };
+  const ehCasa = (a: Ativo) => comparavelComHabitacao(a.property.typology);
+  const vagas = ativos.filter(estaVaga);
+  const semCasas = vagas.filter((a) => !ehCasa(a));
+  const anexos = semCasas.filter((a) => /garag|arrum|arrecad/i.test(a.property.typology ?? "")).length;
+  return {
+    casas: vagas.filter(ehCasa).map(linha),
+    ocupadas: ativos.filter((a) => ocupadaSemContrato(a) && ehCasa(a)).map(linha),
+    anexos, outras: semCasas.length - anexos,
+  };
 }

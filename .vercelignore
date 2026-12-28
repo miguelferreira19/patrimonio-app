@@ -13,6 +13,9 @@ dados/
 node_modules/
 .next/
 .check/
+.check-*/
+.worktrees/
+.claude/
 __pycache__/
 *.tsbuildinfo
 .impeccable/review/

@@ -12,6 +12,7 @@
 //   pago    superfície cheia (vellum) + rótulo em tinta plena     "está feito"
 //   parcial barra ao nível recebido, em âmbar                     "entrou isto"
 //   falta   célula VAZIA com soleira vermelha                     "há aqui um buraco"
+//   esclarecer contorno pontilhado                          "falta o recibo, mas pagou depois"
 //   fora    hachura neutra                                        "não havia contrato"
 //   futuro  hachura ardósia                                       "a app não sabe"
 
@@ -23,6 +24,7 @@ const SUPERFICIE: Record<MonthCellData["status"], string> = {
   pago: "bg-vellum",
   parcial: "bg-vellum/40",
   falta: "border border-atencao/25 bg-transparent",
+  esclarecer: "border border-dotted border-tinta-3 bg-transparent",
   fora: "tecido-vazio",
   futuro: "tecido-futuro",
 };
@@ -31,6 +33,7 @@ const ROTULO: Record<MonthCellData["status"], string> = {
   pago: "font-medium text-tinta",
   parcial: "text-atencao",
   falta: "text-atencao",
+  esclarecer: "text-tinta-2",
   fora: "text-tinta-3",
   futuro: "text-futuro",
 };
@@ -140,6 +143,7 @@ export function CelulaLegenda({
               status === "pago" && "bg-vellum ring-1 ring-inset ring-regua-forte",
               status === "parcial" && "bg-vellum/40 ring-1 ring-inset ring-atencao/40",
               status === "falta" && "border-b-2 border-perda bg-transparent ring-1 ring-inset ring-perda/25",
+              status === "esclarecer" && "border border-dotted border-tinta-3 bg-transparent",
               status === "fora" && "tecido-vazio ring-1 ring-inset ring-regua",
               status === "futuro" && "tecido-futuro ring-1 ring-inset ring-futuro/25",
             )}

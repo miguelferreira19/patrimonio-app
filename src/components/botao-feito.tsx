@@ -2,17 +2,17 @@
 
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui";
-import { dismissInsight, restoreInsight } from "@/lib/actions/insights";
+import { marcarFeitos } from "@/lib/actions/insights";
 
-export default function EstadoPrazo({ id, feito }: { id: string; feito: boolean }) {
+/** O único botão "Feito" da app (prazos e cartas). Só para admin: a ação recusa os outros. */
+export function BotaoFeito({ chaves, feito }: { chaves: string[]; feito: boolean }) {
   const [pendente, iniciar] = useTransition();
   const [erro, setErro] = useState("");
   function alterar() {
     setErro("");
     iniciar(async () => {
       try {
-        const input = { kind: "prazo", subject: id };
-        const resultado = await (feito ? restoreInsight(input) : dismissInsight(input));
+        const resultado = await marcarFeitos(chaves, !feito);
         if (!resultado.ok) setErro(resultado.error);
       } catch {
         setErro("Não foi possível guardar. Tenta novamente.");

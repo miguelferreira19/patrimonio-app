@@ -202,7 +202,7 @@ export default async function CarteiraPage({
           fração da renda que entrou, e a hachura diz o que a app não sabe — isso lê-se aqui,
           ao lado do objeto, e não numa frase no topo da página. */}
       {linhas.length > 0 && (
-        <CelulaLegenda estados={["pago", "parcial", "falta", "fora", "futuro"]} />
+        <CelulaLegenda estados={["pago", "parcial", "falta", "esclarecer", "fora", "futuro"]} />
       )}
 
       {linhas.length === 0 ? (

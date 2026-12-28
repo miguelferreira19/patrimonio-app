@@ -21,6 +21,9 @@ export type MonthCellStatus =
   | "parcial"
   /** mês devido e nada recebido */
   | "falta"
+  /** sem recibo, mas com meses pagos DEPOIS: não é dívida (a dívida conta a partir do último
+   *  mês pago). Falta saber se o recibo não se emitiu ou se o mês ficou por pagar. */
+  | "esclarecer"
   /** não havia contrato neste mês (antes do início, depois do fim, ou vazio) */
   | "fora"
   /** ALÉM DA FRONTEIRA DO CONHECIDO: o mês ainda não foi importado. A app não sabe,
@@ -41,6 +44,7 @@ export const MONTH_CELL_LABEL: Record<MonthCellStatus, string> = {
   pago: "Pago",
   parcial: "Pago em parte",
   falta: "Em atraso",
+  esclarecer: "Por esclarecer",
   fora: "Sem contrato",
   futuro: "Sem informação",
 };
@@ -49,11 +53,12 @@ export const MONTH_CELL_LABEL: Record<MonthCellStatus, string> = {
  *  páginas dizem; `MonthCellStatus` fica só para desenhar a célula da faixa, onde o
  *  parcial tem altura própria. Um recibo emitido conta como pago: nesta família quem
  *  emite o recibo é o senhorio, quando recebe. */
-export type EstadoMes = "pago" | "atraso" | "por_receber" | "sem_info" | "fora";
+export type EstadoMes = "pago" | "atraso" | "por_esclarecer" | "por_receber" | "sem_info" | "fora";
 
 export const ESTADO_MES_LABEL: Record<EstadoMes, string> = {
   pago: "Pago",
   atraso: "Em atraso",
+  por_esclarecer: "Por esclarecer",
   por_receber: "Por receber",
   sem_info: "Sem informação",
   fora: "Sem contrato",
@@ -65,6 +70,12 @@ export function mesVencido(mes: string, hoje: string): boolean {
   return mes <= lastDueMonthKey(new Date(`${hoje.slice(0, 10)}T12:00:00`));
 }
 
+/** Um mês por pagar com outro pago DEPOIS dele fica por esclarecer. UMA regra, a mesma de
+ *  `computeArrearsRow`, que só soma dívida a partir do último mês pago. */
+export function porEsclarecer(mes: string, ultimoPago: string | null | undefined): boolean {
+  return !!ultimoPago && mes < ultimoPago;
+}
+
 /** `vencido`: o mês já passou o prazo (ver `mesVencido`; o corrente é sempre "por receber"). `conhecido`: há
  *  recibos da fonte para este mês; sem eles (fonte parada, por importar) não se sabe. */
 export function estadoDoMes({
@@ -73,17 +84,21 @@ export function estadoDoMes({
   activeInMonth,
   vencido,
   conhecido,
+  pagoDepois = false,
 }: {
   paid: number;
   expected: number;
   activeInMonth: boolean;
   vencido: boolean;
   conhecido: boolean;
+  /** Há um mês posterior pago (`porEsclarecer`). */
+  pagoDepois?: boolean;
 }): EstadoMes {
   if (!activeInMonth) return "fora";
   if (isMonthSettled(paid, expected)) return "pago";
   if (!vencido) return "por_receber";
-  return conhecido ? "atraso" : "sem_info";
+  if (!conhecido) return "sem_info";
+  return pagoDepois ? "por_esclarecer" : "atraso";
 }
 
 /** Fração da renda que entrou, 0 a 1. É o que a célula desenha como ALTURA: a barra
@@ -104,6 +119,8 @@ export function monthCellTitle(cell: MonthCellData): string {
       return `${label}: em atraso, pago em parte: ${fmtEur(cell.paid, 2)} de ${fmtEur(cell.expected, 2)} (faltam ${fmtEur(cell.expected - cell.paid, 2)})`;
     case "falta":
       return `${label}: em atraso (renda habitual ${fmtEur(cell.expected, 2)})`;
+    case "esclarecer":
+      return `${label}: por esclarecer. Não há recibo deste mês, mas os seguintes estão pagos.`;
     case "fora":
       return `${label}: fora do período do contrato`;
     default:
@@ -123,16 +140,20 @@ export function monthCellStatus({
   expected,
   activeInMonth,
   horizon,
+  ultimoPago = null,
 }: {
   month: string;
   paid: number;
   expected: number;
   activeInMonth: boolean;
   horizon: string | null;
+  /** O mês pago mais recente do contrato (`porEsclarecer`). */
+  ultimoPago?: string | null;
 }): MonthCellStatus {
   if (!activeInMonth) return "fora";
   if (horizon === null || month > horizon) return "futuro";
   if (isMonthSettled(paid, expected)) return "pago";
+  if (porEsclarecer(month, ultimoPago)) return "esclarecer";
   // EPSILON_EUR (1 €) e não `> 0`: abaixo disso é ruído de cêntimos de um recibo
   // repartido, não um pagamento parcial. Mesmo limiar de arrears.ts.
   if (paid >= EPSILON_EUR) return "parcial";

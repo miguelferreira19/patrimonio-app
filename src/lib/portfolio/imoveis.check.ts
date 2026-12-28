@@ -20,13 +20,14 @@ const ativo = (id: string, matriz: string, o: { contrato?: string; renda?: numbe
   corrente: o.corrente ?? true,
   faixa: cel(...(o.faixa ?? ["pago", "pago", "pago", "pago", "pago", "pago"])),
   titulares: [{ landlord: { id: o.senhorio ?? "L1" }, quota: 100 }],
-  rendaAtualizavel: o.atualizavel ? { eligible: true, suggestedRent: (o.renda ?? 0) + 10 } : null,
+  rendaAtualizavel: o.atualizavel ? { eligible: true, podeEnviarCarta: true, suggestedRent: (o.renda ?? 0) + 10 } : null,
 });
 const snap = {
   ativos: [
     ativo("a", "1-U-10-A", { contrato: "ca", renda: 400, faixa: ["pago", "pago", "pago", "pago", "pago", "falta"], valor: 100000, desvio: -0.3 }),
     ativo("b", "1-U-10-B", { contrato: "cb", renda: 300 }),
-    ativo("c", "1-U-10-C"), // vaga
+    ativo("c", "1-U-10-C", { estado: "vago" }),
+    ativo("c2", "1-U-10-D"), // sem contrato, mas o Portal diz arrendada
     ativo("d", "1-U-20", { contrato: "cd", renda: 500, senhorio: "L2", atualizavel: true, valor: 60000 }),
     ativo("e", "1-U-30", { contrato: "ce", renda: 200 }),
     ativo("t", "1-R-5", { corrente: false }),
@@ -38,8 +39,9 @@ const snap = {
 
 const predios = resumirPredios(snap);
 const p10 = predios.find((p) => p.chave === "1-U-10")!;
-assert.equal(p10.fracoes.length, 3);
-assert.equal(p10.arrendadas, 2);
+assert.equal(p10.fracoes.length, 4);
+assert.equal(p10.arrendadas, 3, "ocupada sem contrato conta como arrendada");
+assert.equal(p10.vagas, 1);
 assert.equal(p10.renda, 700);
 assert.equal(p10.divida, 800);
 assert.equal(p10.estado, "atraso", "dívida vence vaga");
@@ -65,7 +67,7 @@ assert.equal(filtrarPredios([{ ...p10, recibosParados: true }], { filtro: "parad
 
 // D. Valor, rendas baratas e as ordens novas (sem rendimento no fim).
 assert.equal(p10.valor.valor, 100000);
-assert.equal(p10.valor.semValor, 2);
+assert.equal(p10.valor.semValor, 3);
 assert.equal(p10.baratas, 1);
 assert.equal(p20.baratas, 0);
 assert.deepEqual(filtrarPredios(predios, { ordem: "valor" }).slice(0, 2).map((p) => p.chave), ["1-U-10", "1-U-20"]);
@@ -77,14 +79,15 @@ const vazias = casasVazias([
   ativo("h", "1-U-40-A", { tipologia: "T2", estado: "vago" }),
   ativo("i", "1-U-40-B", { tipologia: "T1" }),
   ativo("g", "1-U-40-C", { tipologia: "garagem", estado: "vago" }),
+  ativo("l", "1-U-40-F", { tipologia: "Loja", estado: "vago" }),
   ativo("j", "1-U-40-E", { tipologia: "arrecadação" }),
   ativo("r", "1-R-9", { tipologia: "T2", estado: "vago" }),
   ativo("o", "1-U-40-D", { tipologia: "T2", estado: "terreno", corrente: false }),
 ] as unknown as Snapshot["ativos"]);
-assert.deepEqual(vazias.casas.map((c) => c.ativo.property.id), ["h", "i"]);
+assert.deepEqual(vazias.casas.map((c) => c.ativo.property.id), ["h"]);
+assert.deepEqual(vazias.ocupadas.map((c) => c.ativo.property.id), ["i"], "arrendada segundo o Portal não é vaga");
 assert.equal(vazias.anexos, 1);
+assert.equal(vazias.outras, 1, "uma loja vazia não desaparece");
 assert.equal(vazias.casas[0].podiaRender, 400, "sem contrato anterior: mediana × área");
-assert.equal(vazias.casas[0].semContratoRegistado, false);
-assert.equal(vazias.casas[1].semContratoRegistado, true);
 
 console.log("imoveis.check.ts: OK (A a E)");

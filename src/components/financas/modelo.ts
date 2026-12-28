@@ -1,7 +1,5 @@
-import { addMonthsKey } from "@/lib/format";
-import type { PrazoDoAno } from "@/lib/portfolio/agenda";
 import { rentabilidade } from "@/lib/portfolio/rentabilidade";
-import { EXPENSE_CATEGORY_LABEL, type ExpenseCategory, type InsightState } from "@/lib/types";
+import { EXPENSE_CATEGORY_LABEL, type ExpenseCategory } from "@/lib/types";
 
 export function separadorFinanceiro(tab?: string): string {
   if (tab === "mercado") return "baratas";
@@ -40,41 +38,4 @@ export function destinoImpostos(sp: { ano?: string; senhorio?: string }): string
   if (sp.ano) query.set("ano", sp.ano);
   if (sp.senhorio) query.set("senhorio", sp.senhorio);
   return `/financas?${query}`;
-}
-
-export function prazosFeitos(estados: Pick<InsightState, "kind" | "subject" | "dismissed_at">[]): Set<string> {
-  return new Set(estados.filter((e) => e.kind === "prazo" && e.dismissed_at).map((e) => e.subject));
-}
-
-/** Os prazos de um mês, com as cartas de renda do mesmo dia juntas numa só entrada. */
-export function juntarCartas(prazos: PrazoDoAno[]): PrazoDoAno[][] {
-  const grupos = new Map<string, PrazoDoAno[]>();
-  for (const p of prazos) {
-    const chave = p.tipo === "renda" ? `renda|${p.dia}|${p.feito}` : p.id;
-    grupos.set(chave, [...(grupos.get(chave) ?? []), p]);
-  }
-  return [...grupos.values()];
-}
-
-export const tituloDoGrupo = (g: PrazoDoAno[]) =>
-  g.length === 1 ? g[0].titulo : `Enviar ${g.length} cartas de atualização de renda`;
-
-export function calendarioVisivel(prazos: PrazoDoAno[], hoje: string) {
-  const inicio = `${hoje.slice(0, 7)}-01`;
-  const meses = Array.from({ length: 12 }, (_, i) => {
-    const mes = addMonthsKey(inicio, i);
-    return { mes, prazos: prazos.filter((p) => p.dia >= hoje && p.dia.startsWith(mes.slice(0, 7)))
-      .sort((a, b) => a.dia.localeCompare(b.dia) || a.id.localeCompare(b.id)) };
-  });
-  const limite = new Date(`${hoje}T00:00:00Z`);
-  limite.setUTCDate(limite.getUTCDate() + 90);
-  const porFazer = meses.flatMap((m) => m.prazos).filter((p) => !p.feito);
-  // O ganho de uma subida de renda não é dinheiro a pagar: fica fora da soma.
-  const conhecidos = porFazer.filter((p) => p.tipo !== "renda" && p.dia <= limite.toISOString().slice(0, 10) && p.valor !== null);
-  return {
-    meses, proximo: porFazer[0] ?? null,
-    tituloDoProximo: porFazer[0] ? tituloDoGrupo(juntarCartas(porFazer)[0]) : undefined,
-    valor90Dias: conhecidos.reduce((s, p) => s + Math.round(p.valor! * 100), 0) / 100,
-    incluiEstimativas: conhecidos.some((p) => p.estimado),
-  };
 }

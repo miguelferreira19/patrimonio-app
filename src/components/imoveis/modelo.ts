@@ -1,6 +1,6 @@
 import { arredondarValor } from "@/lib/portfolio/valor";
 import type { Area } from "@/lib/portfolio/graficos";
-import type { ResumoPredio } from "@/lib/portfolio/imoveis";
+import { ocupadaSemContrato, type ResumoPredio } from "@/lib/portfolio/imoveis";
 import { devedores } from "@/lib/portfolio/inquilinos";
 import type { Ativo, Snapshot } from "@/lib/portfolio/snapshot";
 import { addMonthsKey, fmtEur, fmtPct } from "@/lib/format";
@@ -41,10 +41,10 @@ export function selosDoPredio(p: ResumoPredio): Selo[] {
   return selos;
 }
 
-export type EstadoDaFracao = "em_atraso" | "em_dia" | "sem_informacao" | "vaga" | "terreno" | "vendida";
+export type EstadoDaFracao = "em_atraso" | "em_dia" | "sem_informacao" | "ocupada" | "vaga" | "terreno" | "vendida";
 export const ESTADO_DA_FRACAO: Record<EstadoDaFracao, string> = {
   em_atraso: "Em atraso", em_dia: "Em dia", sem_informacao: "Sem informação",
-  vaga: "Vaga", terreno: "Terreno", vendida: "Vendida",
+  ocupada: "Arrendada, sem contrato na app", vaga: "Vaga", terreno: "Terreno", vendida: "Vendida",
 };
 
 /** Os meses em atraso de cada contrato ativo ("YYYY-MM-01"), da mesma lista que o Início. */
@@ -56,7 +56,8 @@ export function mesesEmFaltaPorContrato(snap: Snapshot): Map<string, string[]> {
 
 export function estadoDaFracao(a: Ativo, snap: Snapshot, emFalta: Map<string, string[]>): EstadoDaFracao {
   const c = a.activeContract;
-  if (!c) return a.property.status === "terreno" ? "terreno" : a.property.status === "vendido" ? "vendida" : "vaga";
+  if (!c) return a.property.status === "terreno" ? "terreno" : a.property.status === "vendido" ? "vendida"
+    : ocupadaSemContrato(a) ? "ocupada" : "vaga";
   if (emFalta.has(c.id)) return "em_atraso";
   const parada = snap.fontes.some((f) => f.parada && f.landlord.id === snap.fonteDoContrato[c.id]);
   return parada || a.arrears?.stale === true ? "sem_informacao" : "em_dia";

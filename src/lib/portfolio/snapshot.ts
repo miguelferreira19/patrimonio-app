@@ -18,6 +18,7 @@ import {
   isMonthSettled,
   lastDueMonthKey,
   referenceRent,
+  ultimoMesPago,
   toMonthKey,
   type ArrearsRow,
   type ArrearsSummary,
@@ -38,6 +39,7 @@ import {
   type VacancyGap,
 } from "../calc";
 import { addMonthsKey, lastMonthsKeys, monthKeyFromDate } from "../format";
+import { nomesCurtosDasFracoes } from "./nomes";
 import { monthCellStatus, type MonthCellData } from "../monthcell";
 import { acumuladoDoAno, type PontoAcumulado } from "./renda";
 import { rendaObservada, type RendaObservada } from "../rent";
@@ -118,6 +120,8 @@ export interface Snapshot {
   /** Decisões adiadas/dispensadas (S3). Passa em cru: quem filtra é `construirFila`. */
   insightState: InsightState[];
   ativos: Ativo[];
+  /** Id da fração -> nome curto e único, para listas e telemóvel (nomes.ts). */
+  nomesCurtos: Record<string, string>;
   /** Atalho: `ativos` sem terrenos nem vendidos. É o universo de TODA a métrica corrente. */
   correntes: Ativo[];
   arrears: { rows: ArrearsRow[]; summary: ArrearsSummary };
@@ -518,6 +522,7 @@ export function buildSnapshot(raw: RawData, today: Date, options: SnapshotOption
         .map((f) => ({ nome: f.landlord.name, horizonte: f.horizonte })),
     },
     ativos,
+    nomesCurtos: nomesCurtosDasFracoes(ativos),
     correntes,
     historicoCarregado: raw.historicoCarregado,
     arrears: { rows: arrearsResult.rows, summary: arrearsResult.summary },
@@ -575,6 +580,7 @@ function buildFaixa(
   }
   const sums = sumsByContract.get(contract.id) ?? new Map<string, number>();
   const expected = expectedByContract[contract.id] ?? contract.rent;
+  const ultimoPago = ultimoMesPago(sums, expected);
   return months.map((month) => {
     const paid = sums.get(month) ?? 0;
     return {
@@ -587,6 +593,7 @@ function buildFaixa(
         expected,
         activeInMonth: contractActiveInMonth(contract, month),
         horizon,
+        ultimoPago,
       }),
     };
   });

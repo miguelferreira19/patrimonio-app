@@ -1,8 +1,9 @@
 import { rotaDoInquilino } from "@/lib/portfolio/inquilinos";
 import { nomeProprio } from "@/lib/format";
-import { aimiPorSenhorio, prazosDoAno, proximosPrazos, somarDias, type PrazoDoAno } from "@/lib/portfolio/agenda";
-import { cartaSugerida, ROTULO_DA_CARTA_SUGERIDA } from "@/lib/portfolio/carta-sugerida";
-import { devedores } from "@/lib/portfolio/inquilinos";
+import { somarDias, type PrazoDoAno } from "@/lib/portfolio/agenda";
+import { calendarioDaCarteira, juntarCartas, tituloDoGrupo } from "@/lib/portfolio/calendario";
+import { ROTULO_DA_CARTA_SUGERIDA } from "@/lib/portfolio/carta-sugerida";
+import { cobrancas } from "@/lib/portfolio/cobrar";
 import { construirFila, UNIDADE_LABEL } from "@/lib/portfolio/insights";
 import type { RawData } from "@/lib/portfolio/load";
 import type { Snapshot } from "@/lib/portfolio/snapshot";
@@ -16,19 +17,15 @@ export const LINHAS_NO_INICIO = 3;
 const ficha = rotaDoInquilino;
 
 function cartasSugeridas(snap: Snapshot): TarefaDoInicio[] {
-  return devedores(snap).map((d) => ({
+  return cobrancas(snap).filter((d) => !d.feito).map((d) => ({
     id: `carta:${d.chave}`, dia: snap.hoje, href: ficha(d.chave),
-    titulo: `Enviar ${ROTULO_DA_CARTA_SUGERIDA[cartaSugerida(Math.max(...d.contratos.map((c) => c.meses)))]} a ${nomeProprio(d.nome)}`,
+    titulo: `Enviar ${ROTULO_DA_CARTA_SUGERIDA[d.tipo]} a ${nomeProprio(d.nome)}`,
   }));
 }
 
+/** O mesmo calendário das Finanças, só com o que falta fazer. */
 export function prazosDoInicio(snap: Snapshot, raw: RawData): PrazoDoAno[] {
-  const ano = Number(snap.hoje.slice(0, 4));
-  return proximosPrazos([ano, ano + 1].flatMap((a) => prazosDoAno({
-    ano: a, hoje: snap.hoje, despesas: raw.expenses, senhorios: raw.landlords,
-    titulares: raw.owners, aimi: aimiPorSenhorio(raw.landlords, raw.owners, raw.properties),
-    rendas: [], feitos: new Set(),
-  })), snap.hoje, 3);
+  return calendarioDaCarteira(snap, raw).filter((p) => p.dia >= snap.hoje && !p.feito);
 }
 
 /** `todas`: a lista inteira para /tarefas (com a fila do admin). Sem isso, o resumo do
@@ -38,9 +35,11 @@ export function tarefasDoInicio(
   snap: Snapshot, prazos: PrazoDoAno[], isAdmin: boolean, todas = false,
 ): TarefaDoInicio[] {
   const limite = somarDias(snap.hoje, 30);
-  const calendario = proximosPrazos(prazos, snap.hoje, 3).filter((p) => todas || p.dia <= limite).map((p) => ({
-    id: p.id, titulo: p.senhorio ? p.titulo.replace(p.senhorio, nomeProprio(p.senhorio)) : p.titulo,
-    href: "/financas?tab=calendario", dia: p.dia, valor: p.valor, estimado: p.estimado,
+  // As cartas de subida do mesmo dia são uma tarefa só. O ganho delas não é dinheiro a pagar.
+  const calendario = juntarCartas(prazos).slice(0, 3).filter(([p]) => todas || p.dia <= limite).map((g) => ({
+    id: g[0].id, titulo: tituloDoGrupo(g), dia: g[0].dia,
+    ...(g[0].tipo === "renda" ? { href: "/financas?tab=baratas" }
+      : { href: "/financas?tab=calendario", valor: g[0].valor, estimado: g[0].estimado }),
   }));
   const cartas = cartasSugeridas(snap);
   if (todas) {

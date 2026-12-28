@@ -41,6 +41,7 @@ export default async function MonthPage({
     month: mes + "-01",
     today: data.snap.hoje,
     horizon: data.horizons.get(id) ?? null,
+    ultimoPago: data.snap.arrears.rows.find((r) => r.contractId === id)?.lastPaidMonth,
     updates: data.raw.rentUpdates,
     receipts: data.receipts,
     ...data.management,

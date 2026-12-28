@@ -7,6 +7,7 @@
 // se o item se MOSTRA. Nada aqui apaga um facto.
 
 import { revalidatePath } from "next/cache";
+import { KIND_FEITO } from "@/lib/portfolio/feito";
 import { fail, requireAdmin, type ActionResult } from "./util";
 
 
@@ -35,6 +36,29 @@ export async function dismissInsight(input: {
     if (error) throw new Error(error.message);
     refresh();
     return { ok: true, info: "Dispensado. Volta a aparecer se o reativares." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+const MAX_MARCAS = 200;
+
+/** Marca ou desmarca prazos e cartas como feitos (portfolio/feito.ts). Aceita várias chaves
+ *  porque as cartas de subida se geram todas de uma vez. */
+export async function marcarFeitos(chaves: string[], feito: boolean): Promise<ActionResult> {
+  try {
+    const { supabase } = await requireAdmin();
+    const validas = Array.isArray(chaves) && chaves.length > 0 && chaves.length <= MAX_MARCAS
+      && chaves.every((c) => typeof c === "string" && c.length > 0 && c.length <= 200);
+    if (!validas) throw new Error("Não foi possível identificar o que marcar.");
+    const agora = new Date().toISOString(), tabela = supabase.from("insight_state");
+    const { error } = feito
+      ? await tabela.upsert([...new Set(chaves)].map((subject) => ({ kind: KIND_FEITO, subject, snoozed_until: null,
+        dismissed_at: agora, note: null, updated_at: agora })), { onConflict: "kind,subject" })
+      : await tabela.delete().eq("kind", KIND_FEITO).in("subject", chaves);
+    if (error) throw new Error(error.message);
+    refresh();
+    return { ok: true };
   } catch (e) {
     return fail(e);
   }

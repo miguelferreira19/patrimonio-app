@@ -1,6 +1,6 @@
 import { contractActiveInMonth } from "./calc";
 import { endOfMonthISO } from "./format";
-import { estadoDoMes, mesVencido, type EstadoMes } from "./monthcell";
+import { estadoDoMes, mesVencido, porEsclarecer, type EstadoMes } from "./monthcell";
 import { parseAmount } from "./parse";
 import { eData, exigir, eNumero } from "./validar";
 import type { Contract, Expense, Landlord, PaymentMethod, PropertyOwner, Receipt, RentUpdate } from "./types";
@@ -201,6 +201,8 @@ export function monthStatement(input: {
   month: string;
   today: string;
   horizon: string | null;
+  /** O mês pago mais recente (`ArrearsRow.lastPaidMonth`): sem recibo antes dele é "por esclarecer". */
+  ultimoPago?: string | null;
   updates: RentUpdate[];
   receipts: Receipt[];
   movements: PaymentMovement[];
@@ -239,6 +241,7 @@ export function monthStatement(input: {
     activeInMonth: active || confirmation !== null,
     vencido: mesVencido(month, today),
     conhecido: docs.length > 0 || parts.length > 0 || (horizon !== null && month <= horizon),
+    pagoDepois: porEsclarecer(month, input.ultimoPago),
   });
   return {
     month,

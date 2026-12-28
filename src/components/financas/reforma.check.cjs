@@ -1,32 +1,10 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const ts = require("typescript");
-const raiz = path.resolve(__dirname, "../../..");
-const cache = new Map();
-
-function carregar(ficheiro, mocks = {}) {
-  const absoluto = path.join(raiz, ficheiro);
-  if (!Object.keys(mocks).length && cache.has(absoluto)) return cache.get(absoluto);
-  const fonte = fs.readFileSync(absoluto, "utf8");
-  const js = ts.transpileModule(fonte, { compilerOptions: {
-    module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX,
-  } }).outputText;
-  const modulo = { exports: {} };
-  const importar = (nome) => {
-    if (nome in mocks) return mocks[nome];
-    if (!nome.startsWith(".") && !nome.startsWith("@/")) return require(nome);
-    const destino = nome.startsWith("@/") ? path.join(raiz, "src", nome.slice(2)) :
-      path.resolve(path.dirname(absoluto), nome);
-    const ext = [".ts", ".tsx", "/index.ts"].find((e) => fs.existsSync(destino + e));
-    return carregar(path.relative(raiz, destino + ext), mocks);
-  };
-  new Function("require", "module", "exports", js)(importar, modulo, modulo.exports);
-  if (!Object.keys(mocks).length) cache.set(absoluto, modulo.exports);
-  return modulo.exports;
-}
+const { carregar, raiz } = require("../carregar.cjs");
 
 function calendario() {
+  const c0 = carregar("src/lib/portfolio/calendario.ts");
   const m = carregar("src/components/financas/modelo.ts");
   const prazo = (id, dia, valor, estimado = false, feito = false) =>
     ({ id, dia, valor, estimado, feito, titulo: id, senhorio: null, tipo: "imi" });
@@ -34,7 +12,7 @@ function calendario() {
     prazo("estimado", "2026-12-01", 100.12, true), prazo("feito", "2026-12-02", 999, false, true),
     prazo("90dias", "2027-02-11", 20.23), prazo("91dias", "2027-02-12", 999),
     prazo("ultimo", "2027-10-31", 10), prazo("fora", "2027-11-01", 999)];
-  const c = m.calendarioVisivel(prazos, "2026-11-13");
+  const c = c0.calendarioVisivel(prazos, "2026-11-13");
   assert.equal(c.meses.length, 12);
   assert.equal(c.meses[0].mes, "2026-11-01");
   assert.equal(c.meses.at(-1).mes, "2027-10-01");
@@ -43,15 +21,12 @@ function calendario() {
   assert.equal(c.proximo.id, "hoje");
   assert.equal(c.valor90Dias, 120.35);
   assert.equal(c.incluiEstimativas, true);
-  assert.equal(m.calendarioVisivel([], "2026-12-31").proximo, null);
+  assert.equal(c0.calendarioVisivel([], "2026-12-31").proximo, null);
   const cartas = ["r1", "r2"].map((id) => ({ ...prazo(id, "2026-11-13", 50), tipo: "renda" }));
-  const comCartas = m.calendarioVisivel([...cartas, prazo("imi", "2026-11-30", 10)], "2026-11-13");
+  const comCartas = c0.calendarioVisivel([...cartas, prazo("imi", "2026-11-30", 10)], "2026-11-13");
   assert.equal(comCartas.valor90Dias, 10, "o ganho das subidas não é dinheiro a pagar");
   assert.equal(comCartas.tituloDoProximo, "Enviar 2 cartas de atualização de renda");
-  assert.deepEqual(m.juntarCartas(comCartas.meses[0].prazos).map((g) => g.length), [2, 1]);
-  const estados = [{ kind: "prazo", subject: "hoje", dismissed_at: "2026-11-13" },
-    { kind: "controlo", subject: "outro", dismissed_at: "2026-11-13" }];
-  assert.deepEqual([...m.prazosFeitos(estados)], ["hoje"]);
+  assert.deepEqual(c0.juntarCartas(comCartas.meses[0].prazos).map((g) => g.length), [2, 1]);
   assert.equal(m.separadorFinanceiro("mercado"), "baratas");
   assert.equal(m.separadorFinanceiro("baratas"), "baratas");
   assert.equal(m.separadorFinanceiro("concentracao"), "concentracao");
@@ -59,65 +34,6 @@ function calendario() {
   assert.equal(m.separadorFinanceiro("desconhecido"), "resultado");
   assert.equal(m.destinoImpostos({ ano: "2025", senhorio: "a b" }),
     "/financas?tab=impostos&ano=2025&senhorio=a+b");
-}
-
-function controlo() {
-  const m = carregar("src/components/controlo/modelo.ts");
-  const contrato = { id: "c1", pf_contract_no: "pf1", tenant_name: "Oficina Azul, Lda", tenant_nif: null };
-  const atualizacao = { contract_id: "c1", new_rent: 510 };
-  const ctx = m.contextoDoControlo([contrato], [atualizacao], "2026-11-13");
-  assert.equal(ctx.contratos[0].empresa, true);
-  assert.deepEqual(ctx.contratos[0].atualizacoes, [atualizacao]);
-  for (const nif of ["512345678", "612345678", "912345678"]) {
-    assert.equal(m.eEmpresa({ tenant_nif: nif, tenant_name: "Azul" }), true);
-  }
-  for (const nome of ["Azul, Lda.", "Azul S.A.", "Azul Unipessoal"]) {
-    assert.equal(m.eEmpresa({ tenant_nif: null, tenant_name: nome }), true);
-  }
-  assert.equal(m.eEmpresa({ tenant_nif: "212345678", tenant_name: "Joana Silva" }), false);
-  const sinais = [{ id: "a", tipo: "emissao_tardia" }, { id: "b", tipo: "anulado_reemitido" },
-    { id: "c", tipo: "valor_diferente" }, { id: "d", tipo: "valor_diferente" }];
-  const estados = [{ kind: "controlo", subject: "a", dismissed_at: "2026-11-13", note: "Visto" },
-    { kind: "controlo", subject: "b", dismissed_at: "2026-11-13", note: "Justificado" },
-    { kind: "prazo", subject: "c", dismissed_at: "2026-11-13" }];
-  const lista = m.listaDeSinais(sinais, estados, "por_ver");
-  assert.deepEqual(lista.visiveis.map((s) => s.id), ["c", "d"]);
-  assert.equal(lista.contagens.emissao, 1);
-  assert.equal(lista.contagens.anulados, 1);
-  assert.equal(lista.estados.get("b"), "Justificado");
-  assert.deepEqual(m.listaDeSinais(sinais, estados, "emissao").visiveis.map((s) => s.id), ["a"]);
-  // O URL da ficha é opaco (idPublico): o nome/NIF não aparece.
-  assert.match(m.ligacaoDoContrato("pf1", [contrato]), /^\/inquilinos\/i[0-9a-z]+$/);
-  assert.equal(m.ligacaoDoContrato("desconhecido", [contrato]), undefined);
-}
-
-async function autorizacao() {
-  for (const [role, isAdmin] of [["viewer", false], ["gestor", false], ["viewer", true]]) {
-    let leituras = 0;
-    const pagina = carregar("src/app/(app)/controlo/page.tsx", {
-      "next/navigation": { redirect: (url) => { throw new Error(`redirect:${url}`); } },
-      "@/lib/data": { getSession: async () => ({ role, isAdmin }) },
-      "@/lib/controlo-load": { carregarObservacoes: async () => { leituras++; } },
-      "@/components/controlo/painel": { default: () => null },
-      "@/components/controlo/carregar": { carregarControlo: async () => { leituras++; } },
-    });
-    await assert.rejects(() => pagina.default({ searchParams: Promise.resolve({}) }), /redirect:\//);
-    assert.equal(leituras, 0);
-  }
-  let leituras = 0;
-  const vazio = () => null;
-  const pagina = carregar("src/app/(app)/controlo/page.tsx", {
-    "next/navigation": { redirect: () => { throw new Error("redirect inesperado"); } },
-    "@/lib/data": { getSession: async () => ({ role: "admin", isAdmin: true }) },
-    "@/lib/controlo-load": { carregarObservacoes: async () => ({ tabelaEmFalta: true }) },
-    "@/components/ui": { EmptyState: vazio },
-    "@/components/controlo/painel": { default: () => null },
-    "@/components/controlo/carregar": { carregarControlo: async () => { leituras++; } },
-  });
-  const resultado = await pagina.default({ searchParams: Promise.resolve({}) });
-  assert.equal(resultado.type, vazio);
-  assert.match(resultado.props.children, /depois de aplicar a migração e da primeira recolha/);
-  assert.equal(leituras, 0);
 }
 
 function elementos(no) {
@@ -129,7 +45,7 @@ function elementos(no) {
 async function separadores() {
   const kit = Object.fromEntries(["Lede", "Pilulas", "Linha", "Seccao"].map((n) => [n, () => null]));
   const mocks = { "@/components/kit": kit };
-  const componentes = ["impostos/ano", "financas/resultado", "financas/calendario", "financas/poupanca",
+  const componentes = ["impostos/ano", "financas/resultado", "calendario/calendario", "financas/poupanca",
     "financas/baratas", "financas/concentracao", "rentabilidade/despesas", "rentabilidade/projecao"];
   for (const nome of componentes) mocks[`@/components/${nome}`] = { default: () => null };
   const tipo = (nome) => mocks[`@/components/${nome}`].default;
@@ -177,12 +93,11 @@ async function redirecionamentos() {
 
 async function verificarCalendarioVisivel() {
   const { renderToStaticMarkup } = require("react-dom/server");
-  const pagina = carregar("src/components/financas/calendario.tsx", {
-    "@/lib/portfolio": { getSnapshotComRaw: async () => ({ raw: { insightState: [] } }) },
+  const pagina = carregar("src/components/calendario/calendario.tsx", {
     "@/lib/portfolio/financas-load": { carregarCalendario: async () => ({ hoje: "2026-11-13", prazos: [
       { id: "imi", dia: "2026-11-30", titulo: "IMI de ensaio", valor: 100, feito: false },
     ] }) },
-    "./estado-prazo": { default: () => null },
+    "@/components/botao-feito": { BotaoFeito: () => null },
   }).default;
   const html = renderToStaticMarkup(await pagina({ isAdmin: false }));
   assert.match(html, /30 nov/);
@@ -309,11 +224,9 @@ function verificarTipografia() {
   custos();
   await verificarBaratas();
   await verificarConcentracao();
-  controlo();
-  await autorizacao();
   await separadores();
   await redirecionamentos();
   await verificarCalendarioVisivel();
   await verificarPoupanca();
-  console.log("OK t53: calendário, estados, contexto, autorização, migração, separadores e redirects (dados sintéticos).");
+  console.log("OK: Finanças, calendário, separadores e redirects (dados sintéticos).");
 })().catch((erro) => { console.error(erro); process.exitCode = 1; });

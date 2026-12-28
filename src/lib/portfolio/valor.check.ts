@@ -29,7 +29,8 @@ assert.equal(valorDaFracao(ativo("7", { quota: 90 }))?.valor, 150000, "uma quota
 const total = somarValores([ativo("1", { renda: 500 }), ativo("3", { typology: "Garagem", vpt: 9000 }), ativo("8", { area: null })]);
 assert.equal(total.valor, 159000);
 assert.equal(total.semValor, 1);
-assert.equal(total.rendimento, 0.04, "a garagem vazia não baixa o rendimento");
+assert.equal(total.rendimento, 6000 / 159000, "o rendimento é sobre o valor total: a garagem vazia conta");
+assert.equal(total.rendimentoArrendadas, 0.04, "só das arrendadas");
 
 // B. Baratas: 20% abaixo da mediana (700 €), ou menos de 2% do VPT; coeficiente à parte.
 const b = rendasBaratas({ correntes: [ativo("1", { renda: 300, subir: 306 }), ativo("2", { renda: 600 }), ativo("3", { typology: "Loja", vpt: 100000, renda: 50 }), ativo("4", {})] });
@@ -43,6 +44,13 @@ const parada = rendasBaratas({ correntes: [ativo("1", { renda: 300, subir: 306 }
   fontes: [{ parada: true, landlord: { id: "h" }, horizonte: "2026-07-01" }] as never });
 assert.equal(parada.subir[0].semRecibosDesde, "2026-08-01", "fonte parada: é preciso confirmar a renda");
 assert.equal(b.subir[0].semRecibosDesde, null);
+assert.deepEqual(breve.cartas.map((x) => [x.contratoId, x.enviarAte]), [["c1", "2026-12-23"]], "40 dias antes do dia 1");
+assert.equal(b.cartas.length, 1);
+assert.equal(b.cartas[0].enviarAte, null, "já pode subir: a carta sai já");
+const deve = rendasBaratas({ correntes: [ativo("1", { renda: 300, subir: 306 })],
+  arrears: { rows: [{ contractId: "c1", debt: 300, severity: "atencao" }] } as never });
+assert.equal(deve.cartas[0].emAtraso, true, "quem deve fica assinalado");
+assert.equal(b.cartas[0].emAtraso, false);
 assert.equal(breve.subirAno, 0, "o que ainda não pode subir não entra no total");
 // 100 €/mês por 90 000 € são 1,3% ao ano: a quota pequena não pode mudar a percentagem.
 const quotaPequena = rendasBaratas({ correntes: [ativo("9", { typology: "Garagem", vpt: 90000, renda: 100, quota: 10 })] });

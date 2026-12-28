@@ -9,7 +9,7 @@
 import { reducedRateEligibility, yearsBetween } from "../irs";
 import { nomeDaFracao } from "./predios";
 import { desalinhamentoDaRenda } from "../rent";
-import { fmtDate, fmtEur, fmtPct, mesPorExtenso, monthLabel } from "../format";
+import { addMonthsKey, fmtDate, fmtEur, fmtPct, mesPorExtenso, monthLabel, nomeProprio } from "../format";
 import type { Nivel } from "../types";
 import type { Snapshot } from "./snapshot";
 
@@ -501,7 +501,17 @@ export interface Fila {
   silenciadas: Array<{ item: Insight; ate: string | null; dispensada: boolean }>;
 }
 
+/** Como a família chama a quem emite os recibos. */
+export function nomeDaFonte(nome: string): string {
+  const proprio = nomeProprio(nome);
+  return proprio === "Miguel" ? "herança do avô" : proprio;
+}
+
 export interface FonteParada {
+  /** `nomeDaFonte` do senhorio: o mesmo em todos os ecrãs. */
+  nome: string;
+  /** Primeiro mês sem recibos ("sem recibos desde agosto"), e não o último com eles. */
+  desde: string;
   landlord: Snapshot["fontes"][number]["landlord"];
   horizonte: string;
   ultimaEmissao: Snapshot["fontes"][number]["ultimaEmissao"];
@@ -526,6 +536,8 @@ export function fontesParadas(s: Pick<Snapshot, "fontes" | "horizon">): FontePar
     .map((f) => {
       const meses = Math.max(1, mesesEntre(f.horizonte, s.horizon ?? f.horizonte));
       return {
+        nome: nomeDaFonte(f.landlord.name),
+        desde: addMonthsKey(f.horizonte, 1),
         landlord: f.landlord,
         horizonte: f.horizonte,
         ultimaEmissao: f.ultimaEmissao,
@@ -535,6 +547,13 @@ export function fontesParadas(s: Pick<Snapshot, "fontes" | "horizon">): FontePar
         acumulado: f.renda * meses,
       };
     });
+}
+
+/** A fonte parada que emite os recibos deste contrato, ou null se está viva. */
+export function fonteParadaDoContrato(
+  s: Pick<Snapshot, "fontes" | "horizon" | "fonteDoContrato">, contratoId: string,
+): FonteParada | null {
+  return fontesParadas(s).find((f) => f.landlord.id === s.fonteDoContrato[contratoId]) ?? null;
 }
 
 /** Chave de um insight no `insight_state`. */

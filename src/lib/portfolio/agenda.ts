@@ -17,6 +17,7 @@
 import { ANTECEDENCIA_DA_CARTA_DIAS, limiteDaCarta } from "../calc";
 import { fmtEur } from "../format";
 import { aimiExposure, expenseShare, quotaPctByProperty } from "../irs";
+import { chaveDaCartaDeRenda } from "./feito";
 import type { Expense, Landlord, Property, PropertyOwner } from "../types";
 
 export interface Prazo {
@@ -120,7 +121,7 @@ export function prazosDoAno(e: EntradaDosPrazos): PrazoDoAno[] {
       dia: `${e.ano}-09-30`, titulo: `AIMI: pagamento (${a.senhorio})`, valor: a.valor,
       estimado: true, senhorio: a.senhorio, tipo: "aimi", feito: false,
     })),
-    ...prazosDeRenda(e.rendas, e.hoje, `${e.ano}-12-31`)
+    ...prazosDeRenda(e.rendas, e.hoje, `${e.ano}-12-31`, { incluirJa: true })
       .filter((p) => p.data.startsWith(`${e.ano}-`)).map((p): PrazoDoAno => ({
         id: p.id, dia: p.data, titulo: p.titulo, valor: p.euros,
         estimado: p.confianca === "assumido", senhorio: null, tipo: "renda", feito: false,
@@ -203,14 +204,19 @@ export function prazosFiscais(ano: number, aimi: AimiDoSenhorio[] = []): Prazo[]
 
 /** Cartas de atualização de renda que têm de sair dentro da janela.
  *
- *  Só as que ainda NÃO são elegíveis hoje: as que já são estão na fila do Agora como
- *  decisão ("Atualizar N rendas"), e repeti-las aqui era dizer a mesma coisa duas vezes.
+ *  Sem `incluirJa`, só as que ainda NÃO são elegíveis hoje.
  *  Quando faltam menos de 30 dias, o prazo é hoje: a carta já não chega a tempo da data
  *  de elegibilidade, e quanto mais tarde sair, mais tarde a renda sobe. */
-export function prazosDeRenda(rendas: RendaAtualizavel[], hoje: string, ate: string): Prazo[] {
+export function prazosDeRenda(
+  rendas: RendaAtualizavel[], hoje: string, ate: string,
+  /** O Calendário mostra também as que já podem subir, com prazo hoje; o .ics não, para o
+   *  evento não andar um dia para a frente em cada exportação. */
+  { incluirJa = false }: { incluirJa?: boolean } = {},
+): Prazo[] {
   const out: Prazo[] = [];
   for (const r of rendas) {
-    if (r.elegivelDesde <= hoje) continue;
+    const ja = r.elegivelDesde <= hoje;
+    if (ja && (!incluirJa || r.rendaSugerida === null)) continue;
     if (r.rendaSugerida !== null && r.rendaSugerida <= r.renda) continue;
     const limite = limiteDaCarta(r.elegivelDesde);
     const data = limite < hoje ? hoje : limite;
@@ -218,11 +224,11 @@ export function prazosDeRenda(rendas: RendaAtualizavel[], hoje: string, ate: str
     const ganhoAno = r.rendaSugerida !== null ? (r.rendaSugerida - r.renda) * 12 : null;
     out.push({
       data,
-      id: `renda-${r.contractId}-${r.elegivelDesde}`,
+      id: chaveDaCartaDeRenda(r.contractId, r.elegivelDesde),
       tipo: "renda",
       titulo: `Enviar a carta de atualização: ${r.fracao}`,
       detalhe:
-        `A renda de ${r.inquilino} pode subir a partir de ${r.elegivelDesde.split("-").reverse().join("/")}, ` +
+        `A renda de ${r.inquilino} pode subir ${ja ? "já" : `a partir de ${r.elegivelDesde.split("-").reverse().join("/")}`}, ` +
         `e a carta tem de chegar com ${ANTECEDENCIA_DA_CARTA_DIAS} dias de antecedência (art. 1077.º do CC).` +
         (r.rendaSugerida !== null
           ? ` De ${fmtEur(r.renda, 2)} para ${fmtEur(r.rendaSugerida, 2)}.`

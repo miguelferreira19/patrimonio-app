@@ -1,7 +1,7 @@
 import { toMonthKey } from "../arrears";
 import { contractActiveInMonth } from "../calc";
 import { addMonthsKey, lastMonthsKeys, nomeProprio } from "../format";
-import { estadoDoMes, mesVencido, monthCellStatus, type EstadoMes, type MonthCellData } from "../monthcell";
+import { estadoDoMes, mesVencido, monthCellStatus, porEsclarecer, type EstadoMes, type MonthCellData } from "../monthcell";
 import { chaveDoInquilino, devedores, type Devedor } from "./inquilinos";
 import { fontesParadas } from "./insights";
 import { resumoDoSnapshot } from "./mes";
@@ -22,7 +22,7 @@ export type LinhaDeRenda = {
 const ORDEM_ESTADO: Record<EstadoRenda, number> = {
   em_atraso: 0, por_receber: 1, sem_informacao: 2, paga: 3,
 };
-const PIOR_MES: EstadoMes[] = ["atraso", "sem_info", "por_receber", "pago", "fora"];
+const PIOR_MES: EstadoMes[] = ["atraso", "por_esclarecer", "sem_info", "por_receber", "pago", "fora"];
 type Contexto = ReturnType<typeof contexto>;
 
 function contexto(snap: Snapshot) {
@@ -63,6 +63,7 @@ function estadoDoContrato(a: Ativo, mes: string, snap: Snapshot, ctx: Contexto):
   const estado = estadoDoMes({
     paid: celula.paid, expected: celula.expected, activeInMonth: celula.status !== "fora",
     vencido: mesVencido(mes, snap.hoje), conhecido: celula.status !== "futuro" && snap.historicoCarregado,
+    pagoDepois: porEsclarecer(mes, a.arrears?.lastPaidMonth),
   });
   if (estado === "pago" || estado === "fora") return estado;
   const fonteId = snap.fonteDoContrato[a.activeContract!.id];

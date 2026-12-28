@@ -33,6 +33,9 @@ const csp = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Cada equipa trabalha numa cópia dentro de .worktrees/ com o seu package-lock: sem isto o
+  // Next escolhia a pasta de fora como raiz.
+  outputFileTracingRoot: process.cwd(),
   // Rotas antigas que só redirecionavam: num sítio, em vez de um ficheiro de página cada
   // (PLANO_CLAREZA.md, Fase 7). /dinheiro e /relatorios ficam como páginas porque o destino
   // depende do separador pedido.

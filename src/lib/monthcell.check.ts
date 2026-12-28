@@ -102,4 +102,15 @@ function status(over: Partial<Parameters<typeof monthCellStatus>[0]> = {}) {
   assert.equal(estadoDoMes({ ...base, vencido: mesVencido("2026-09-01", "2026-10-08") }), "atraso");
 }
 
-console.log("monthcell.check.ts: OK (A, B, C, D, E, F, G)");
+// H. Sem recibo, mas com um mês pago DEPOIS: por esclarecer, e nunca dívida.
+{
+  const base = { paid: 0, expected: 400, activeInMonth: true };
+  const celula = { ...base, month: "2026-05-01", horizon: "2026-09-01" };
+  assert.equal(monthCellStatus({ ...celula, ultimoPago: "2026-07-01" }), "esclarecer");
+  assert.equal(monthCellStatus({ ...celula, ultimoPago: "2026-04-01" }), "falta");
+  assert.equal(monthCellStatus({ ...celula, paid: 400, ultimoPago: "2026-07-01" }), "pago");
+  assert.equal(estadoDoMes({ ...base, vencido: true, conhecido: true, pagoDepois: true }), "por_esclarecer");
+  assert.equal(estadoDoMes({ ...base, vencido: true, conhecido: false, pagoDepois: true }), "sem_info");
+}
+
+console.log("monthcell.check.ts: OK (A, B, C, D, E, F, G, H)");

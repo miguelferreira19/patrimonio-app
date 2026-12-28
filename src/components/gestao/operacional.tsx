@@ -17,6 +17,7 @@ import type { Landlord } from "@/lib/types";
 const TOM_DO_ESTADO: Record<EstadoMes, BadgeTone> = {
   pago: "confirmado",
   atraso: "atencao",
+  por_esclarecer: "neutro",
   por_receber: "neutro",
   sem_info: "futuro",
   fora: "neutro",

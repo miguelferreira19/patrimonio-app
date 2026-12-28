@@ -128,7 +128,7 @@ async function verificarPaginas() {
   preparar();
   const todos = await pagina("imoveis", semParametros);
   assert.match(todos, /3 prédios · 3 frações<\/p>/);
-  assert.match(todos, /Vale cerca de[\s\S]*150[\s\S]*estimativa · rendimento bruto de 9,6\s?% por ano/);
+  assert.match(todos, /Vale cerca de[\s\S]*150[\s\S]*estimativa · rendimento bruto de 6,4\s?% por ano/);
   assert.match(todos, /Detalhes/);
   assert.match(todos, /aria-current="page"[^>]*href="\/imoveis\?ordem=valor"|href="\/imoveis\?ordem=valor"[^>]*aria-current="page"/);
   assert.equal(await pagina("imoveis", porOrdem("xpto")), todos, "ordem inválida cai no valor");

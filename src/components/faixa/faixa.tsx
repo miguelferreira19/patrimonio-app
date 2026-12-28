@@ -88,7 +88,7 @@ export function Faixa({
   const estados = useMemo(() => {
     const vistos = new Set<MonthCellData["status"]>();
     for (const l of linhas) for (const c of l.celulas) vistos.add(c.status);
-    return (["pago", "parcial", "falta", "fora", "futuro"] as const).filter((s) => vistos.has(s));
+    return (["pago", "parcial", "falta", "esclarecer", "fora", "futuro"] as const).filter((s) => vistos.has(s));
   }, [linhas]);
 
   return (

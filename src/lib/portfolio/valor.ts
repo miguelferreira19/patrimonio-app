@@ -46,8 +46,10 @@ export interface ValorDoConjunto {
   /** Frações com valor, e as que ficaram de fora por faltarem dados. */
   comValor: number;
   semValor: number;
-  /** Renda anual contratada ÷ valor, só nas frações que têm os dois. */
+  /** Renda anual contratada ÷ valor de TUDO, com as vazias a pesar. É o que se mostra. */
   rendimento: number | null;
+  /** O mesmo só sobre as arrendadas: mostrar sempre com "só das arrendadas" ao lado. */
+  rendimentoArrendadas: number | null;
 }
 
 export function somarValores(ativos: Array<Pick<Ativo, "property" | "mercado" | "titulares" | "activeContract">>): ValorDoConjunto {
@@ -59,13 +61,15 @@ export function somarValores(ativos: Array<Pick<Ativo, "property" | "mercado" | 
   const soma = (f: (l: (typeof linhas)[number]) => number) => linhas.reduce((s, l) => s + f(l), 0);
   const arrendadas = linhas.filter((l) => l.renda > 0);
   const base = arrendadas.reduce((s, l) => s + l.valor, 0);
+  const renda = arrendadas.reduce((s, l) => s + l.renda, 0), valor = soma((l) => l.valor);
   return {
-    valor: soma((l) => l.valor),
+    valor,
     mercado: soma((l) => (l.fonte === "mercado" ? l.valor : 0)),
     financas: soma((l) => (l.fonte === "financas" ? l.valor : 0)),
     comValor: linhas.length,
     semValor: contaveis.length - linhas.length,
-    rendimento: base > 0 ? arrendadas.reduce((s, l) => s + l.renda, 0) / base : null,
+    rendimento: base > 0 ? renda / valor : null,
+    rendimentoArrendadas: base > 0 ? renda / base : null,
   };
 }
 

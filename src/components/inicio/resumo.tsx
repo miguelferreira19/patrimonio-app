@@ -11,11 +11,11 @@ const MOEDA_HERDADA = "text-inherit text-[length:inherit] md:text-[length:inheri
 
 /** Uma linha por inquilino (quemDeve agrupa por prédio), do maior valor para o menor. */
 function porInquilino(q: QuemDeve) {
-  const mapa = new Map<string, { chave: string; nome: string; locais: string[]; meses: string[]; valor: number }>();
+  const mapa = new Map<string, { chave: string; nome: string; locais: string[]; meses: string[]; valor: number; semRecibosDesde: string | null }>();
   for (const p of q.predios) for (const l of p.linhas) {
-    const d = mapa.get(l.chave) ?? { chave: l.chave, nome: l.nome, locais: [], meses: [], valor: 0 };
+    const d = mapa.get(l.chave) ?? { chave: l.chave, nome: l.nome, locais: [], meses: [], valor: 0, semRecibosDesde: null };
     mapa.set(l.chave, {
-      ...d, valor: d.valor + l.valor, meses: [...new Set([...d.meses, ...l.meses])].sort(),
+      ...d, valor: d.valor + l.valor, semRecibosDesde: d.semRecibosDesde ?? l.semRecibosDesde, meses: [...new Set([...d.meses, ...l.meses])].sort(),
       locais: [...d.locais, l.fracao === p.nome ? p.nome : `${p.nome} · ${l.fracao}`],
     });
   }
@@ -26,9 +26,9 @@ function porInquilino(q: QuemDeve) {
 const MAX_PILULAS = 4;
 
 function FonteParada({ f }: { f: FonteSemRecibos }) {
-  const de = f.nome.startsWith("herança") ? `da ${f.nome}` : `de ${f.nome}`;
+  const nome = f.nome.charAt(0).toUpperCase() + f.nome.slice(1);
   return <Link href="/rendas#sem-informacao" className="flex min-h-11 items-center text-[13px] text-tinta-2 underline underline-offset-2">
-    Não conta {f.fracoes} {f.fracoes === 1 ? "fração" : "frações"} {de}: sem recibos desde {monthLabel(f.desde)}
+    {nome}: sem recibos desde {monthLabel(f.desde)}. Os meses seguintes não entram nesta conta ({f.fracoes} {f.fracoes === 1 ? "fração" : "frações"}).
   </Link>;
 }
 
@@ -52,6 +52,7 @@ export function QuemDeveInicio({ q, hoje }: { q: QuemDeve; hoje: string }) {
             {d.meses.length > MAX_PILULAS
               ? <Badge tone="perda">{d.meses.length} meses, desde {monthLabel(d.meses[0], d.meses[0].slice(0, 4) !== hoje.slice(0, 4))}</Badge>
               : <MesesEmFalta meses={d.meses} hoje={hoje} />}
+            {d.semRecibosDesde && <Badge>sem recibos desde {monthLabel(d.semRecibosDesde, d.semRecibosDesde.slice(0, 4) !== hoje.slice(0, 4))}</Badge>}
           </span>}>
           <div className="[&>[role=meter]]:h-1"><Barra parte={d.valor} total={maior} tom="perda" /></div>
         </Linha>

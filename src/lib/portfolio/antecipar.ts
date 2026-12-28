@@ -74,7 +74,7 @@ function subidas(snap: Snapshot): Sinal[] {
 
 /** As mesmas casas do ecrã Imóveis, sem as que o Portal dá como arrendadas. */
 function vazias(snap: Snapshot): Sinal[] {
-  const vazias = casasVazias(snap.ativos).casas.filter((c) => !c.semContratoRegistado);
+  const vazias = casasVazias(snap.ativos).casas;
   if (vazias.length === 0) return [];
   const valor = soma(vazias.map((c) => c.podiaRender ?? 0));
   return [{

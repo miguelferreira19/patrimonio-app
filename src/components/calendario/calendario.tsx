@@ -1,15 +1,13 @@
 import { Bloco, Lede, Linha, Money, Seccao } from "@/components/kit";
 import { Badge, buttonClass, EmptyState } from "@/components/ui";
 import { fmtEur, monthLabel, nomeProprio } from "@/lib/format";
-import { getSnapshotComRaw } from "@/lib/portfolio";
 import { carregarCalendario } from "@/lib/portfolio/financas-load";
 import type { PrazoDoAno } from "@/lib/portfolio/agenda";
-import { calendarioVisivel, juntarCartas, prazosFeitos, tituloDoGrupo } from "./modelo";
-import EstadoPrazo from "./estado-prazo";
+import { calendarioVisivel, juntarCartas, tituloDoGrupo } from "@/lib/portfolio/calendario";
+import { BotaoFeito } from "@/components/botao-feito";
 
 export default async function Calendario({ isAdmin }: { isAdmin: boolean }) {
-  const { raw } = await getSnapshotComRaw();
-  const { hoje, prazos } = await carregarCalendario(prazosFeitos(raw.insightState));
+  const { hoje, prazos } = await carregarCalendario();
   const c = calendarioVisivel(prazos, hoje);
   return <div className="space-y-6">
     <Lede title="Calendário" actions={<a href="/api/agenda" className={buttonClass({ variant: "outline" })}>Calendário .ics</a>} />
@@ -62,7 +60,7 @@ function Prazo({ prazo: p, isAdmin }: { prazo: PrazoDoAno; isAdmin: boolean }) {
           {p.estimado && <Badge tone="futuro">estimado</Badge>}{p.feito && <Badge tone="confirmado">Feito</Badge>}
         </span>} />
       <div className="flex flex-wrap items-start gap-3">
-        {isAdmin && <EstadoPrazo id={p.id} feito={p.feito} />}
+        {isAdmin && <BotaoFeito chaves={[p.id]} feito={p.feito} />}
         {p.nota && <details className="min-w-0 text-sm text-tinta-2">
           <summary className="inline-flex min-h-11 cursor-pointer items-center">Detalhes</summary>
           <p className="pb-2">{p.nota}</p>

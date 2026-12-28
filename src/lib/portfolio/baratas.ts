@@ -6,6 +6,9 @@
 //     quando a casa muda de inquilino, e mesmo aí a lei pode limitar a renda nova.
 
 import { addMonthsKey, nomeProprio } from "../format";
+import { limiteDaCarta } from "../calc";
+import { chaveDaCartaDeRenda } from "./feito";
+import { emAtrasoDaCarteira } from "./insights";
 import { chaveDoInquilino, rotaDoInquilino } from "./inquilinos";
 import { nomeDaFracao } from "./predios";
 import type { Ativo, Snapshot } from "./snapshot";
@@ -42,9 +45,18 @@ export interface SubidaPossivel {
   parada: string;
   /** Primeiro mês sem recibos, se a fonte parou: a renda pode já ter subido sem a app saber. */
   semRecibosDesde: string | null;
+  /** Último dia para a carta sair sem atrasar a subida; null = já, quanto antes melhor. */
+  enviarAte: string | null;
+  /** Este inquilino tem rendas em atraso: avisar antes de lhe subir a renda. */
+  emAtraso: boolean;
+  /** Chave do estado "feito" (feito.ts): a mesma do Calendário. */
+  chaveFeito: string;
 }
 
 export interface RendasBaratas {
+  /** TODAS as cartas que podem sair (`subir` + `breve`), pelo prazo de envio. É esta a
+   *  definição de "rendas que podem subir": usar o tamanho desta lista em todo o lado. */
+  cartas: SubidaPossivel[];
   subir: SubidaPossivel[];
   /** As que fazem 12 meses em breve (carta já possível), pela data em que podem valer. */
   breve: SubidaPossivel[];
@@ -89,31 +101,48 @@ export function vaiPoderSubir(a: Pick<Ativo, "activeContract" | "rendaAtualizave
   return !!a.activeContract && !!r && !r.eligible && r.podeEnviarCarta && (r.suggestedRent ?? 0) > a.activeContract.rent;
 }
 
-type ComFontes = Pick<Snapshot, "correntes"> & Partial<Pick<Snapshot, "fontes" | "fonteDoContrato">>;
+/** A carta de atualização pode sair hoje: já elegível, ou a 60 dias de o ser. */
+export function podeLevarCarta(a: Pick<Ativo, "activeContract" | "rendaAtualizavel">): boolean {
+  return podeSubir(a) || vaiPoderSubir(a);
+}
+
+type ComFontes = Pick<Snapshot, "correntes"> & Partial<Pick<Snapshot, "hoje" | "fontes" | "fonteDoContrato" | "arrears">>;
 
 function inicioDaFalha(snap: ComFontes, contratoId: string): string | null {
   const fonte = snap.fontes?.find((f) => f.parada && f.landlord.id === snap.fonteDoContrato?.[contratoId]);
   return fonte ? addMonthsKey(fonte.horizonte, 1) : null;
 }
 
-const linhaDeSubida = (snap: ComFontes) => (a: Ativo): SubidaPossivel => ({
+function enviarAte(a: Ativo, hoje: string | undefined): string | null {
+  const r = a.rendaAtualizavel!;
+  if (r.eligible || !r.eligibleSince) return null;
+  const limite = limiteDaCarta(r.eligibleSince);
+  return hoje && limite <= hoje ? null : limite;
+}
+
+const linhaDeSubida = (snap: ComFontes, devem: ReadonlySet<string>) => (a: Ativo): SubidaPossivel => ({
   contratoId: a.activeContract!.id, nome: nomeDaFracao(a.property),
   inquilino: nomeProprio(a.activeContract!.tenant_name), renda: a.activeContract!.rent,
   nova: a.rendaAtualizavel!.suggestedRent!, desde: a.rendaAtualizavel!.effectiveFrom!,
   parada: a.rendaAtualizavel!.baseDate!,
   // Antes dos 12 meses não pode ter havido outra subida: só há dúvida nas que já os fizeram.
   semRecibosDesde: a.rendaAtualizavel!.eligible ? inicioDaFalha(snap, a.activeContract!.id) : null,
+  enviarAte: enviarAte(a, snap.hoje?.slice(0, 10)), emAtraso: devem.has(a.activeContract!.id),
+  chaveFeito: chaveDaCartaDeRenda(a.activeContract!.id, a.rendaAtualizavel!.eligibleSince ?? a.rendaAtualizavel!.baseDate!),
 });
 
 export function rendasBaratas(snap: ComFontes): RendasBaratas {
-  const subir = snap.correntes.filter(podeSubir).map(linhaDeSubida(snap))
+  const devem = new Set(snap.arrears ? emAtrasoDaCarteira({ arrears: snap.arrears }).map((r) => r.contractId) : []);
+  const linha = linhaDeSubida(snap, devem);
+  const subir = snap.correntes.filter(podeSubir).map(linha)
     .sort((x, y) => (y.nova - y.renda) - (x.nova - x.renda));
-  const breve = snap.correntes.filter(vaiPoderSubir).map(linhaDeSubida(snap))
+  const breve = snap.correntes.filter(vaiPoderSubir).map(linha)
     .sort((x, y) => x.desde.localeCompare(y.desde) || x.nome.localeCompare(y.nome, "pt", { numeric: true }));
   const baratas = snap.correntes.filter(ehBarata).map(linhaBarata)
     .sort((x, y) => ((y.mercado ?? y.renda) - y.renda) - ((x.mercado ?? x.renda) - x.renda));
+  const cartas = [...subir, ...breve].sort((x, y) => (x.enviarAte ?? "").localeCompare(y.enviarAte ?? ""));
   return {
-    subir, breve, subirAno: subir.reduce((s, x) => s + (x.nova - x.renda) * 12, 0),
+    cartas, subir, breve, subirAno: subir.reduce((s, x) => s + (x.nova - x.renda) * 12, 0),
     baratas, diferencaMes: baratas.reduce((s, b) => s + (b.mercado !== null ? b.mercado - b.renda : 0), 0),
     comparadas: snap.correntes.filter((a) => a.activeContract && a.mercado.deviation !== null).length,
   };

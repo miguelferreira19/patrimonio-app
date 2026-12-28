@@ -4,7 +4,7 @@ import { getSession } from "@/lib/data";
 import { todayISO } from "@/lib/format";
 import Ano from "@/components/impostos/ano";
 import Resultado from "@/components/financas/resultado";
-import Calendario from "@/components/financas/calendario";
+import Calendario from "@/components/calendario/calendario";
 import Poupanca from "@/components/financas/poupanca";
 import { separadorFinanceiro } from "@/components/financas/modelo";
 import Baratas from "@/components/financas/baratas";

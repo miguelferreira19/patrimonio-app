@@ -3,6 +3,8 @@
 Contexto operacional sobre o estado atual. Roteiro ativo:
 **docs/superpowers/specs/2026-12-12-reestruturacao-design.md** (tudo automático, sem entrada manual).
 Progresso: `docs/superpowers/plans/2026-12-12-reestruturacao.md`. Reforma de novembro em `2026-11-11-reforma*`.
+Em curso: as 47 melhorias, `docs/superpowers/plans/2026-12-28-47-melhorias.md`. Equipas, donos dos ficheiros e entrega:
+**`docs/equipas.md`** (agentes em `.claude/agents/`), também para trabalhos futuros.
 Domínio: **PLANO.md**, Apêndice A obrigatório antes de mexer em atrasos, import ou schema;
 Apêndice B para pendências do utilizador. Arranque inicial: `SETUP.md`.
 Histórico: `docs/historico/`, incluindo `PLANO_CLAREZA.md`, `AUDITORIA_CLAREZA.md`,
@@ -78,8 +80,8 @@ Respostas diretas e visuais: caixas, barras, tiras de meses. Explicações só e
   do browser exige `connect-src`. Cron do INE falha fechado sem `CRON_SECRET`.
 
 ## Estado de um mês: uma só verdade
-Vocabulário `ESTADO_MES_LABEL` (`monthcell.ts`): **Pago**, **Em atraso**, **Por receber**,
-**Sem informação**, **Sem contrato**. `MonthCellStatus` só desenha a célula da faixa.
+Vocabulário `ESTADO_MES_LABEL` (`monthcell.ts`): **Pago**, **Em atraso**, **Por esclarecer**, **Por receber**,
+**Sem informação**, **Sem contrato**. Por esclarecer: sem recibo, mas com meses pagos depois; nunca é dívida. `MonthCellStatus` só desenha a célula da faixa.
 - Pago: recibo emitido ≥90% da referência (`isMonthSettled`) ou pagamento manual. Um recibo
   emitido conta como renda paga: é o senhorio que o emite quando recebe.
 - Em atraso: mês já terminado de fonte ativa, sem recibo, a partir do dia 8 do mês seguinte
@@ -105,6 +107,13 @@ Vocabulário `ESTADO_MES_LABEL` (`monthcell.ts`): **Pago**, **Em atraso**, **Por
   Vale num dia 1, 30 dias depois de recebida, com 10 de correio (`limiteDaCarta`); arredonda ao cêntimo superior (art. 25.º).
   Fonte sem recibos: "podes subir já" pede confirmação (`semRecibosDesde`).
   O ganho de uma subida nunca entra no "a pagar" do calendário; cartas do mesmo dia juntam-se numa linha.
+
+## Definições únicas (28/12/2026)
+- Feito: um só estado (`feito.ts`, kind `prazo`) para prazos e cartas; Início, Tarefas e Calendário leem
+  `calendarioDaCarteira` e `cobrancas`. Chaves estáveis: nunca `effectiveFrom` nem o n.º de meses.
+- Rendas que podem subir: `rendasBaratas(snap).cartas`. Vagas: `estaVaga` (ocupada sem contrato não é vaga).
+- Rendimento é sobre o valor total; o outro diz "só das arrendadas". Contagens em `contagens.ts`.
+- `snap.nomesCurtos` e `nomeCurtoDaPessoa` só em listas; cartas, recibos e impostos com o nome completo.
 
 ## Saúde dos dados: o que NÃO é anomalia
 - `renda_desalinhada` só se os recibos não confirmarem a renda; retenção de 25% explica diferenças.

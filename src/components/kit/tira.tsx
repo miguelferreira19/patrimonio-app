@@ -6,6 +6,7 @@ import { ESTADO_MES_LABEL, type EstadoMes } from "@/lib/monthcell";
 const ESTILOS: Record<EstadoMes, string> = {
   pago: "bg-tinta",
   atraso: "bg-perda",
+  por_esclarecer: "border-2 border-dotted border-tinta-2",
   por_receber: "border-2 border-tinta-3",
   sem_info: "border-2 border-dashed border-tinta-3",
   fora: "bg-transparent",

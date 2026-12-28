@@ -38,6 +38,7 @@ export async function operationalData(q: OperationalQuery) {
     ),
     today,
   ).porContrato;
+  const ultimoPago = new Map(snap.arrears.rows.map((r) => [r.contractId, r.lastPaidMonth]));
   const rows = raw.contracts.flatMap((contract) => {
     const property = raw.properties.find((p) => p.id === contract.property_id);
     if (!property) return [];
@@ -58,6 +59,7 @@ export async function operationalData(q: OperationalQuery) {
         month,
         today: snap.hoje,
         horizon: horizons.get(contract.id) ?? null,
+        ultimoPago: ultimoPago.get(contract.id),
         updates: raw.rentUpdates,
         receipts,
         ...management,

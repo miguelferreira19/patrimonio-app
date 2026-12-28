@@ -1,5 +1,5 @@
 import { addMonthsKey } from "@/lib/format";
-import { lastDueMonthKey, referenceRent, toMonthKey } from "@/lib/arrears";
+import { lastDueMonthKey, referenceRent, toMonthKey, ultimoMesPago } from "@/lib/arrears";
 import { monthCellStatus, type MonthCellData } from "@/lib/monthcell";
 import type { Contract } from "@/lib/types";
 import type { PaymentLight } from "@/lib/portfolio/load";
@@ -16,11 +16,12 @@ export interface ContractHistory { contract: Contract; years: HistYearBlock[] }
 function anoDoContrato(contract: Contract, year: number, monthSums: Map<string, number>, expected: number, lastDue: string): HistYearBlock {
   const start = contract.start_date ? toMonthKey(contract.start_date) : null;
   const end = contract.end_date ? toMonthKey(contract.end_date) : null;
+  const ultimoPago = ultimoMesPago(monthSums, expected);
   const months = Array.from({ length: 12 }, (_, i): MonthCellData => {
     const month = `${year}-${String(i + 1).padStart(2, "0")}-01`;
     const paid = monthSums.get(month) ?? 0;
     const activeInMonth = (!start || month >= start) && (!end || month <= end);
-    return { month, paid, expected, status: monthCellStatus({ month, paid, expected, activeInMonth, horizon: lastDue }) };
+    return { month, paid, expected, status: monthCellStatus({ month, paid, expected, activeInMonth, horizon: lastDue, ultimoPago }) };
   });
   return { year, months, totalReceived: months.reduce((s, m) => s + m.paid, 0), monthsMissing: months.filter((m) => m.status === "falta").length };
 }

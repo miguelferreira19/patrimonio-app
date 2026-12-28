@@ -1,7 +1,7 @@
 import { Bloco, Money, Seccao } from "@/components/kit";
 import { BarrasMes } from "@/components/graficos/barras-mes";
 import { quotasDeclarantes, scopedExpense } from "@/lib/gestao";
-import { fmtEur, lastMonthsKeys, monthLabel, nomeProprio } from "@/lib/format";
+import { fmtEur, lastMonthsKeys, monthLabel } from "@/lib/format";
 import { getSnapshotComRaw } from "@/lib/portfolio";
 import { entradasPorMes } from "@/lib/portfolio/entradas";
 import { getReceiptsInPeriod } from "@/lib/portfolio/gestao-load";
@@ -25,7 +25,7 @@ async function carregarResultado() {
   // A janela pára no último mês que todas as fontes conhecem; dizer porquê, em vez de
   // deixar um "até jul" em dezembro sem explicação.
   const paradas = snap.horizon && fim < snap.horizon ? fontesParadas(snap)
-    .map((f) => nomeProprio(f.landlord.name) === "Miguel" ? "a herança do avô" : nomeProprio(f.landlord.name)) : [];
+    .map((f) => f.nome.startsWith("herança") ? `a ${f.nome}` : f.nome) : [];
   const porque = paradas.length ? `. Acaba aqui porque ${paradas.join(" e ")} não tem recibos importados depois` : "";
   const ativos = snap.correntes.map((a) => ({ property: a.property, contracts: a.contracts,
     valor: valorPorInteiro(a)?.valor ?? null }));

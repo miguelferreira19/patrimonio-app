@@ -294,6 +294,15 @@ function computeCadence(monthSums: Map<string, number>, expected: number, lastDu
   return med !== null && med >= 2 ? med : null;
 }
 
+/** O mês pago mais recente ("YYYY-MM-01"), ou null se nunca houve um mês totalmente pago. */
+export function ultimoMesPago(monthSums: Map<string, number>, expected: number): string | null {
+  let ultimo: string | null = null;
+  for (const [k, s] of monthSums) {
+    if (isMonthSettled(s, expected) && (ultimo === null || k > ultimo)) ultimo = k;
+  }
+  return ultimo;
+}
+
 /** Calcula a linha de atraso de UM contrato. Exportada para ser testável isoladamente. */
 export function computeArrearsRow(
   contract: ArrearsContractInput,
@@ -310,14 +319,9 @@ export function computeArrearsRow(
   const hasAnyPayment = contractPayments.length > 0;
   const expectedRent = referenceRent(monthSums, rent, lastDue);
 
-  // Mês pago mais recente — considera TODO o histórico, incl. meses futuros (pagamento
+  // Considera TODO o histórico, incl. meses futuros (pagamento
   // adiantado), para não classificar como "em atraso" quem já pagou à frente.
-  let lastPaidMonth: string | null = null;
-  for (const [k, s] of monthSums) {
-    if (isMonthSettled(s, expectedRent) && (lastPaidMonth === null || k > lastPaidMonth)) {
-      lastPaidMonth = k;
-    }
-  }
+  const lastPaidMonth = ultimoMesPago(monthSums, expectedRent);
 
   let streak: number;
   let semHistorico = false;

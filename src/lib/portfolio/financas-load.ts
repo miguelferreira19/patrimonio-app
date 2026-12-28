@@ -1,26 +1,11 @@
 import { getSnapshotComRaw } from "./index";
-import { nomeProprio } from "../format";
-import { aimiPorSenhorio, prazosDoAno, rendasDosAtivos } from "./agenda";
 import { carregarAno } from "./ano";
-import { nomeDaFracao } from "./predios";
+import { calendarioDaCarteira } from "./calendario";
 import { despesasEmFalta, poupancaPorContrato, resumoDaPoupanca } from "./poupanca";
 
-export async function carregarCalendario(feitos: Set<string>) {
+export async function carregarCalendario() {
   const { raw, snap } = await getSnapshotComRaw();
-  const ano = Number(snap.hoje.slice(0, 4));
-  const entrada = {
-    hoje: snap.hoje, despesas: raw.expenses,
-    senhorios: raw.landlords.map((l) => ({ ...l, name: nomeProprio(l.name) })), titulares: raw.owners,
-    aimi: aimiPorSenhorio(raw.landlords, raw.owners, raw.properties)
-      .map((a) => ({ ...a, senhorio: nomeProprio(a.senhorio) })),
-    rendas: rendasDosAtivos(snap.correntes.map((a) => ({
-      ...a, property: { ...a.property, name: nomeDaFracao(a.property) },
-      activeContract: a.activeContract ? { ...a.activeContract, tenant_name: nomeProprio(a.activeContract.tenant_name) } : null,
-    }))), feitos,
-  };
-  return { hoje: snap.hoje, prazos: [
-    ...prazosDoAno({ ...entrada, ano }), ...prazosDoAno({ ...entrada, ano: ano + 1 }),
-  ] };
+  return { hoje: snap.hoje, prazos: calendarioDaCarteira(snap, raw) };
 }
 
 export async function carregarPoupanca() {
