@@ -28,7 +28,7 @@ export function Shell({ role, email, children }: {
       <BarraLateral {...conta} />
       <Cabecalho {...conta} />
       <main id="conteudo" tabIndex={-1}
-        className="mx-auto w-full min-w-0 max-w-4xl px-4 pt-5 pb-[calc(10rem+env(safe-area-inset-bottom))] md:px-10 md:pt-9 md:pb-16">
+        className="mx-auto w-full min-w-0 max-w-4xl xl:has-[[data-largo]]:max-w-6xl px-4 pt-5 pb-[calc(10rem+env(safe-area-inset-bottom))] md:px-10 md:pt-9 md:pb-16">
         <div key={pathname} className="pagina">{children}</div>
       </main>
       <Navegacao pathname={pathname} movel />
