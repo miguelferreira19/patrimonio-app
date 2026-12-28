@@ -121,7 +121,7 @@ export function Operation({
   const request = useRef({ key: "", id: "" });
   const router = useRouter();
   return (
-    <details className="rounded-2xl border border-regua bg-carta p-4">
+    <details className="rounded-2xl border border-regua bg-carta p-4 [&_input.bg-carta]:bg-elevado [&_select.bg-carta]:bg-elevado [&_textarea.bg-carta]:bg-elevado">
       <summary className="min-h-8 cursor-pointer text-sm font-semibold text-acao">{title}</summary>
       <form
         className="mt-4 space-y-4"
