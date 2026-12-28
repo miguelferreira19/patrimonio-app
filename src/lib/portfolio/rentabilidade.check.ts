@@ -74,4 +74,19 @@ assert.equal(predio.valor, 200_000);
 assert.equal(r.totais.resultado, 4_800 + 500 - 700);
 assert.equal(r.totais.rendimento, (6_000 + 500) / 200_000, "renda das frações com valor, sobre esse valor");
 
+
+// Prédios: barra e ordem seguem o RESULTADO (decisão de 28/12/2026). Aqui a renda discorda.
+const casa = (id: string, nome: string) =>
+  ({ property: property(id, `1-U-${id}`, nome), contracts: [], valor: null });
+const ordem = rentabilidade({
+  fim: FIM,
+  ativos: [casa("1", "Muita renda"), casa("2", "Negativo"), casa("3", "Zelo"), casa("4", "Alvo"), casa("5", "Empate rico")],
+  recibos: [recibo("1", FIM, 900), recibo("2", FIM, 100), recibo("3", FIM, 300), recibo("4", FIM, 300), recibo("5", FIM, 400)],
+  despesas: [despesa("1", "2025-12-31", "imi", 800), despesa("2", "2025-12-31", "imi", 500), despesa("5", "2025-12-31", "imi", 100)],
+});
+assert.deepEqual(ordem.predios.map((p) => [p.nome, p.resultado]),
+  [["Empate rico", 300], ["Alvo", 300], ["Zelo", 300], ["Muita renda", 100], ["Negativo", -400]],
+  "resultado, depois renda, depois nome");
+assert.deepEqual(ordem.fracoes.map((l) => l.renda), [900, 400, 300, 300, 100], "as frações continuam por renda");
+
 console.log("rentabilidade.check.ts: OK");

@@ -20,6 +20,10 @@
 // `custos` e `resultado` continuam a calcular-se e a mostrar-se, mas só são de confiar no
 // TOTAL da carteira, onde o lançamento trocado se anula. Quem os usar por fração ou por
 // prédio tem de saber disto.
+//
+// Os PRÉDIOS ordenam-se pelo `resultado` (n.º 21 das 47 melhorias): o número, a
+// barra e a ordem no ecrã têm de ser o mesmo. O aviso de que os custos por prédio são uma
+// atribuição contabilística fica em "Detalhes". As FRAÇÕES continuam ordenadas pela renda.
 
 import { lastMonthsKeys } from "../format";
 import { contractActiveInMonth } from "../calc";
@@ -137,10 +141,12 @@ export function rentabilidade({
   const valor = comValor.reduce((n, l) => n + (l.valor ?? 0), 0);
   return {
     meses,
-    // Ordenadas pela RENDA, que é fiável por fração. Por `resultado` era o lançamento das
+    // Frações pela RENDA, que é fiável por fração. Por `resultado` era o lançamento das
     // despesas a decidir quem aparece no topo.
     fracoes: fracoes.sort((a, b) => b.renda - a.renda),
-    predios: predios.sort((a, b) => b.renda - a.renda),
+    // Prédios pelo resultado: ver o cabeçalho.
+    predios: predios.sort((a, b) =>
+      b.resultado - a.resultado || b.renda - a.renda || a.nome.localeCompare(b.nome, "pt")),
     totais: {
       renda: total((l) => l.renda),
       custos: total((l) => l.custos),
