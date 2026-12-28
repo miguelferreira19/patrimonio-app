@@ -98,6 +98,10 @@ assert.equal(um("luis", "inquilino").estado?.detalhe, "out");
 // Vaga não é o mesmo que ocupada sem contrato.
 assert.deepEqual(fracao("e").estado, { texto: "Vaga", tom: "neutro" });
 assert.deepEqual(fracao("f").estado, { texto: "Sem contrato", tom: "neutro" });
+const propria = { ...snap, ativos: snap.ativos.map((x) =>
+  x.property.id === "e" ? { ...x, property: { ...x.property, status: "outro" as const } } : x) };
+assert.deepEqual(construirIndice(propria).find((i) => i.tipo === "fracao" && i.titulo === curto("e"))?.estado,
+  { texto: "Uso próprio", tom: "neutro" });
 assert.equal(fracao("e").href, "/fracoes/e");
 
 // Título curto, procura pelo nome completo.

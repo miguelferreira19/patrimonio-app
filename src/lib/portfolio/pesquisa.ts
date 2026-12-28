@@ -108,6 +108,7 @@ function estadoDaCasa(a: Ativo, snap: Snapshot, inq: Inquilinos): EstadoResultad
   const texto = estaVaga(a) ? "Vaga"
     : ocupadaSemContrato(a) ? ESTADO_MES_LABEL.fora
     : a.property.status === "vendido" ? "Vendido"
+    : a.property.status === "outro" && !isRustico(a.property.matriz_article) ? "Uso próprio"
     : isRustico(a.property.matriz_article) ? "Terreno" : null;
   return texto ? { texto, tom: "neutro" } : undefined;
 }
