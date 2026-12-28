@@ -117,7 +117,8 @@ Vocabulário `ESTADO_MES_LABEL` (`monthcell.ts`): **Pago**, **Em atraso**, **Por
 
 ## Saúde dos dados: o que NÃO é anomalia
 - `renda_desalinhada` só se os recibos não confirmarem a renda; retenção de 25% explica diferenças.
-- `contratos_sobrepostos` só entre ativos; snapshot escolhe o mais recente.
+- `contratos_sobrepostos` só entre ativos; snapshot escolhe o mais recente que já começou
+  (até ao fim do mês); um contrato futuro só conta se não houver outro.
 - Quotas abaixo de 100% são informação, acima de 100% são erro (`health.ts`, C4/D/E).
 
 ## Navegação e superfícies
