@@ -130,8 +130,8 @@ Cinco destinos no computador e no telemóvel (`components/shell.tsx`):
 - **Imóveis** (`/imoveis`): valor total, mapa de áreas (valor ou renda), casas vazias, cartões por
   ordem (`?ordem=`) e filtro (`?f=`), terrenos à parte. Duas colunas no computador, como o Início.
   Fichas em `/imoveis/[chave]` e `/fracoes/[id]`. Documentos numa só página, `/arquivo`; os sem casa só para admin.
-- **Finanças** (`/financas`): Resultado, Rendas baratas, Concentração, Impostos, Calendário e Poupança.
-  Despesas e Projeção só admin. Calendário com valores estimados e estados feitos; IMI pelo ano
+- **Finanças** (`/financas`): quatro separadores, Resultado, Subir rendas (`?tab=baratas`), Impostos e Calendário.
+  Concentração, Despesas e Projeção abrem por ligação; as duas últimas só admin. Calendário com valores estimados e estados feitos; IMI pelo ano
   mais recente com despesas do titular, até três anos atrás; feed `.ics` mantido.
   Poupança por contrato (art. 72.º), despesas por lançar e englobamento por senhorio.
 - **Mais** (`/mais`): Tarefas, Contratos, Documentos, Cartas e Conta; admin também vê Controlo,

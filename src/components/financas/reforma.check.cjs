@@ -106,18 +106,18 @@ const html = (no) => require("react-dom/server").renderToStaticMarkup(no).replac
 
 async function verificarBaratas() {
   const itens = [];
-  let dados;
+  let dados, estados = [];
   const real = carregar("src/lib/portfolio/baratas.ts");
   const pagina = carregar("src/components/financas/baratas.tsx", {
     "next/link": link,
-    "@/lib/portfolio": { getSnapshot: async () => ({ correntes: [] }) },
-    "@/lib/portfolio/baratas": { ehBarata: real.ehBarata, porGanho: real.porGanho, rendasBaratas: () => dados },
+    "@/lib/portfolio": { getSnapshot: async () => ({ correntes: [], insightState: estados }) },
+    "@/lib/portfolio/baratas": { cartasPorFazer: real.cartasPorFazer, ehBarata: real.ehBarata, porGanho: real.porGanho, rendasBaratas: () => dados },
     "@/components/graficos/halteres": { Halteres: (p) => { itens.push(...p.itens); return null; } },
   }).default;
   const texto = async (isAdmin) => html(await pagina({ isAdmin })).replace(/<[^>]+>/g, " ").replace(/ +/g, " ");
   const barata = (id, mercado, rendimento) => ({ id, nome: `Casa ${id}`, inquilino: "Pessoa de ensaio",
     href: `/inquilinos/${id}`, renda: 100, mercado, desvio: null, rendimento });
-  const carta = (id, ganho, extra) => ({ contratoId: id, nome: `Fração ${id}`, inquilino: `Pessoa ${id}`,
+  const carta = (id, ganho, extra) => ({ contratoId: id, chaveFeito: `k-${id}`, nome: `Fração ${id}`, inquilino: `Pessoa ${id}`,
     renda: 300, nova: 300 + ganho, desde: "2027-02-01", parada: "2026-02-01", semRecibosDesde: null,
     enviarAte: null, emAtraso: false, ...extra });
   dados = { cartasMes: 15.23, diferencaMes: 200, comparadas: 4,
@@ -147,6 +147,13 @@ async function verificarBaratas() {
   assert.match(await texto(true), /Fração c2[\s\S]*Ver a outra[\s\S]*Fração c1/);
   dados.cartas.push(carta("c7", 7));
   assert.match(await texto(true), /Ver as outras 2/);
+  estados = [{ kind: "prazo", subject: "k-c7", dismissed_at: "2026-12-20" }];
+  const comFeita = await texto(true);
+  assert.match(comFeita, /Podes subir 6 rendas[\s\S]*21 €[\s\S]*Outra carta já está feita/);
+  assert.doesNotMatch(comFeita, /Fração c7/);
+  dados.cartas = [carta("c7", 7)];
+  assert.match(await texto(true), /As cartas de subida estão todas feitas/);
+  estados = [];
   dados = { ...dados, cartas: [], cartasMes: 0 };
   const vazio = await texto(true);
   assert.match(vazio, /Nenhuma renda pode subir agora/);

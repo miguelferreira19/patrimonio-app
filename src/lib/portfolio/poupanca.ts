@@ -1,7 +1,6 @@
-import { expenseShare, quotaPctByProperty, usoDoContrato, yearsBetween, type LandlordFiscalYear } from "../irs";
+import { expenseShare, quotaPctByProperty, semPrazoRegistado, usoDoContrato, yearsBetween, type LandlordFiscalYear } from "../irs";
 import type { Expense, PropertyOwner } from "../types";
 import type { AnoDoSenhorio, ContratoElegivel } from "./ano";
-import { semPrazoRegistado } from "./contagens";
 import type { Snapshot } from "./snapshot";
 
 const round2 = (valor: number): number => Math.round(valor * 100) / 100;

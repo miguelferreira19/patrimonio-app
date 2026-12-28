@@ -3,7 +3,7 @@ import { EmptyState } from "@/components/ui";
 import { Halteres } from "@/components/graficos/halteres";
 import { fmtEur, fmtPct, monthLabel } from "@/lib/format";
 import { getSnapshot, type Snapshot } from "@/lib/portfolio";
-import { ehBarata, porGanho, rendasBaratas, type RendaBarata, type RendasBaratas, type SubidaPossivel } from "@/lib/portfolio/baratas";
+import { cartasPorFazer, ehBarata, porGanho, rendasBaratas, type RendaBarata, type RendasBaratas, type SubidaPossivel } from "@/lib/portfolio/baratas";
 
 const euros = (v: number) => fmtEur(v, Number.isInteger(v) ? 0 : 2);
 const casas = (v: number) => (Number.isInteger(v) ? 0 : 2);
@@ -14,35 +14,37 @@ export default async function Baratas({ isAdmin }: { isAdmin: boolean }) {
   const snap = await getSnapshot();
   const r = rendasBaratas(snap);
   return <div className="space-y-6">
-    <Subir r={r} isAdmin={isAdmin} />
+    <Subir {...cartasPorFazer(r.cartas, snap.insightState)} isAdmin={isAdmin} />
     <Mercado r={r} />
     <Detalhes snap={snap} />
   </div>;
 }
 
-function Subir({ r, isAdmin }: { r: RendasBaratas; isAdmin: boolean }) {
-  const n = r.cartas.length;
-  if (!n) return <EmptyState>Nenhuma renda pode subir agora.</EmptyState>;
-  const todas = porGanho(r.cartas), resto = n - A_VISTA;
+function Subir({ porFazer, feitas, mes, isAdmin }: ReturnType<typeof cartasPorFazer> & { isAdmin: boolean }) {
+  const n = porFazer.length;
+  if (!n && !feitas.length) return <EmptyState>Nenhuma renda pode subir agora.</EmptyState>;
+  if (!n) return <EmptyState>As cartas de subida estão todas feitas.</EmptyState>;
+  const todas = porGanho(porFazer), resto = n - A_VISTA;
   const lista = (itens: SubidaPossivel[]) => <ul className="divide-y divide-regua">{itens.map((s) => <li key={s.contratoId}>
     <Subida s={s} isAdmin={isAdmin} /></li>)}</ul>;
   return <div className="space-y-3">
     <Bloco tom="tinta" rotulo={`Podes subir ${n} ${n === 1 ? "renda" : "rendas"}`}
-      valor={<Money value={r.cartasMes} decimals={casas(r.cartasMes)} escala="hero" className="text-inherit text-[length:inherit] md:text-[length:inherit]" />}
+      valor={<Money value={mes} decimals={casas(mes)} escala="hero" className="text-inherit text-[length:inherit] md:text-[length:inherit]" />}
       legenda="a mais por mês, pelo coeficiente oficial" />
-    <PorConfirmar r={r} />
+    <PorConfirmar cartas={porFazer} />
     {lista(todas.slice(0, A_VISTA))}
     {resto > 0 && <details>
       <summary className="inline-flex min-h-11 cursor-pointer items-center text-[15px] font-semibold">
         {resto === 1 ? "Ver a outra" : `Ver as outras ${resto}`}</summary>
       {lista(todas.slice(A_VISTA))}
     </details>}
+    {feitas.length > 0 && <p className="text-sm text-tinta-2">{feitas.length === 1 ? "Outra carta já está feita" : `Outras ${feitas.length} cartas já estão feitas`}, fora desta conta.</p>}
   </div>;
 }
 
 /** Sem recibos recentes, a app não sabe se a renda já subiu: pedir outra subida seria errado. */
-function PorConfirmar({ r }: { r: RendasBaratas }) {
-  const n = r.cartas.filter((s) => s.semRecibosDesde).length;
+function PorConfirmar({ cartas }: { cartas: SubidaPossivel[] }) {
+  const n = cartas.filter((s) => s.semRecibosDesde).length;
   if (!n) return null;
   return <p className="rounded-[20px] border border-dashed border-tinta-3 p-4 text-sm">
     <strong>{n === 1 ? "Confirma 1 renda" : `Confirma ${n} rendas`} antes de enviar a carta.</strong> São as marcadas «sem recibos»: podem já ter subido sem a app saber.

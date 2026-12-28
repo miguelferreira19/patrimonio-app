@@ -45,7 +45,7 @@ export default async function Financas({ searchParams }: { searchParams: Promise
       </Seccao>
     </>}
     {tab === "baratas" && <Baratas isAdmin={isAdmin} />}
-    {tab === "impostos" && <Ano params={Promise.resolve({ ano })} searchParams={Promise.resolve({ senhorio: sp.senhorio })} />}
+    {tab === "impostos" && <Ano params={Promise.resolve({ ano })} searchParams={Promise.resolve({ senhorio: sp.senhorio })} isAdmin={isAdmin} />}
     {tab === "calendario" && <Calendario isAdmin={isAdmin} />}
   </div>;
 }

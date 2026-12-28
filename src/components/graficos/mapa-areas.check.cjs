@@ -15,10 +15,10 @@ function mapa() {
   assert.ok(r.includes('aria-label="Prédio Grande: 700 € por mês, 78%" aria-pressed="true"'), r);
   assert.equal(conta(r, /aria-label="Outros \(3\): 3 € por mês/g), 2, "um em cada formato");
   assert.doesNotMatch(r, /Miúdo/);
-  // Nada de tiras: cada caixa tem pelo menos 24 px nos dois lados (telemóvel).
+  // Nada de tiras: cada caixa tem pelo menos 44 px nos dois lados (telemóvel).
   const lados = [...r.split("hidden aspect")[0].matchAll(/width:max\(calc\(([\d.]+)% - 2px\), 2px\);height:max\(calc\(([\d.]+)%/g)];
   assert.equal(lados.length, 3);
-  for (const [, w, h] of lados) assert.ok(w * 3.43 >= 24 && h * 2.57 >= 24, `${w} x ${h}`);
+  for (const [, w, h] of lados) assert.ok(w * 3.43 >= 46 && h * 4.29 >= 46, `${w} x ${h}`);
   assert.ok(r.indexOf('aria-live="polite"') < r.indexOf('aria-label="Prédio Grande'), "o painel vem antes do mapa");
   assert.match(r, /truncate[^>]*>Prédio Grande</);
   assert.match(r, /href="\/imoveis\/x"/);

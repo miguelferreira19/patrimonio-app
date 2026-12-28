@@ -30,14 +30,14 @@ async function carregarResultado() {
   const ativos = snap.correntes.map((a) => ({ property: a.property, contracts: a.contracts,
     valor: valorPorInteiro(a)?.valor ?? null }));
   const r = rentabilidade({ ativos, recibos, despesas, fim });
-  return { snap, r, meses, fim, porque,
+  return { snap, raw, r, meses, fim, porque,
     custos: custosPorCategoria({ ativos, despesas, fim }, r.totais.custos),
     porRegistar: custosPorRegistar(despesas, meses) };
 }
 
 export default async function Resultado({ ordem: pedida }: { ordem?: string }) {
   const ordem: Ordem = pedida && Object.hasOwn(ORDENACAO, pedida) ? pedida as Ordem : "resultado";
-  const { snap, r, meses, fim, porque, custos, porRegistar } = await carregarResultado();
+  const { snap, raw, r, meses, fim, porque, custos, porRegistar } = await carregarResultado();
   return <div className="space-y-6">
     <Bloco tom="tinta" tamanho="heroi" rotulo="Resultado dos últimos 12 meses"
       valor={<Money value={r.totais.resultado} escala="hero" className="text-inherit text-[length:inherit] md:text-[length:inherit]" />}
@@ -46,7 +46,7 @@ export default async function Resultado({ ordem: pedida }: { ordem?: string }) {
     </Bloco>
     <Cascata renda={r.totais.renda} custos={r.totais.custos} fica={r.totais.resultado} />
     <CustosPorTipo custos={custos} porRegistar={porRegistar} />
-    <Seccao titulo="Mês a mês"><BarrasMes meses={entradasPorMes(snap)} /></Seccao>
+    <Seccao titulo="Mês a mês"><BarrasMes meses={entradasPorMes(snap, raw.payments)} /></Seccao>
     <details className="text-sm text-tinta-2"><summary className="inline-flex min-h-11 cursor-pointer items-center">Detalhes</summary>
       <p>De {monthLabel(meses[0])} a {monthLabel(fim)}, valores por inteiro. Os custos só são de confiar no total da carteira: uma despesa nem sempre é lançada na fração onde foi feita. Por prédio e por fração são uma atribuição contabilística. As obras contam um terço por ano, durante três anos.</p>
     </details>

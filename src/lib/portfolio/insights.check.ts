@@ -280,4 +280,11 @@ const fila = construirFila(snap);
   assert.equal(s.fronteiraComum, "2026-03-01");
 }
 
-console.log("insights.check.ts: OK (A, B, C, D, E, F, G, H, I)");
+// J. "Sem termo" é um prazo conhecido: não se pede para confirmar.
+{
+  const pedidos = (term_kind: Contract["term_kind"]) => construirFila(buildSnapshot(
+    { ...raw, contracts: raw.contracts.map((c) => ({ ...c, term_kind })) }, TODAY)).itens.filter((i) => i.kind === "art72_prazo").length;
+  assert.deepEqual([pedidos("desconhecido"), pedidos("sem_termo")], [1, 0]);
+}
+
+console.log("insights.check.ts: OK (A a J)");

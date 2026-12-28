@@ -1,7 +1,7 @@
 import { upcomingContractEnds } from "../calc";
 import { monthLabel } from "../format";
 import { quotasDeclarantes, scopedExpense } from "../gestao";
-import { classifyUso } from "../irs";
+import { classifyUso, usoDoContrato } from "../irs";
 import { EXPENSE_CATEGORY_LABEL } from "../types";
 import type { Expense } from "../types";
 import { estaVaga } from "./imoveis";
@@ -85,7 +85,7 @@ function problemasDoContrato(a: Ativo, hoje: string): Problema[] {
       href: `/fracoes/${a.property.id}`,
     });
   }
-  if (classifyUso(a.property.typology) === "habitacao" && !fim
+  if (usoDoContrato(c, a.property.typology) === "habitacao" && !fim
     && c.term_kind !== "sem_termo" && !(c.duration_months && c.duration_months > 0)) {
     ps.push({
       tipo: "prazo_desconhecido", gravidade: 1, texto: "Prazo do contrato por registar",

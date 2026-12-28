@@ -1,6 +1,6 @@
 import { Linha, Money, Pilulas } from "@/components/kit";
 import { fmtDate } from "@/lib/format";
-import { semPrazoRegistado } from "@/lib/portfolio/contagens";
+import { semPrazoRegistado } from "@/lib/irs";
 import { chaveDoInquilino, rotaDoInquilino } from "@/lib/portfolio/inquilinos";
 import { nomeCurtoDaPessoa } from "@/lib/portfolio/nomes";
 import type { Snapshot } from "@/lib/portfolio/snapshot";

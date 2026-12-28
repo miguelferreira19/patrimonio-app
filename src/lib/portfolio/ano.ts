@@ -187,5 +187,5 @@ export async function carregarAno(anoPedido: number): Promise<DadosDoAno> {
   });
 
   return { ano, anos, senhorios, propriedades, owners, despesasDosDoisAnos, porSenhorio,
-    porAtribuir: rendasPorAtribuir(recibos, owners) };
+    porAtribuir: rendasPorAtribuir([...recibos, ...recibosSemData], owners) };
 }

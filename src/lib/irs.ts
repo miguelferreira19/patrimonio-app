@@ -436,6 +436,11 @@ function finalidade(c: Pick<Contract, "purpose" | "purpose_label">): { codigo: s
   };
 }
 
+/** Falta saber o prazo. "Sem termo" é um prazo conhecido: não falta nada. */
+export function semPrazoRegistado(c: Pick<Contract, "term_kind" | "expected_end_date">): boolean {
+  return c.term_kind !== "sem_termo" && !(c.term_kind === "prazo_certo" && c.expected_end_date);
+}
+
 /** O uso para o IRS: manda a finalidade do contrato; sem uma reconhecida, a tipologia. */
 export function usoDoContrato(
   c: Pick<Contract, "purpose" | "purpose_label">,

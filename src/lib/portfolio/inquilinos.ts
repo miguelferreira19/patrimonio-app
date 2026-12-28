@@ -6,8 +6,8 @@
 // estável. Agrupa-se por NIF quando existe, senão por nome normalizado — e diz-se qual
 // dos dois foi, porque um agrupamento por nome pode juntar homónimos. Nunca fuzzy match.
 //
-// A chave é a MESMA de `concentracao().porInquilino` em renda.ts (`nif:` / `nome:`), de
-// propósito: é o que permite ir da linha de concentração da /analise para esta ficha.
+// A chave (`nif:` / `nome:`) é a mesma em todo o lado: é o que permite ir de qualquer lista
+// para esta ficha.
 
 import type { Contract, Property } from "../types";
 import type { Ativo, Snapshot } from "./snapshot";

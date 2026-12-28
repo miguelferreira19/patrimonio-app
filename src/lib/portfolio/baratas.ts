@@ -7,7 +7,7 @@
 
 import { addMonthsKey, nomeProprio } from "../format";
 import { limiteDaCarta } from "../calc";
-import { chaveDaCartaDeRenda } from "./feito";
+import { chaveDaCartaDeRenda, feitosDaCarteira } from "./feito";
 import { emAtrasoDaCarteira } from "./insights";
 import { chaveDoInquilino, rotaDoInquilino } from "./inquilinos";
 import { nomeDaFracao } from "./predios";
@@ -137,6 +137,16 @@ const ganhoEmCentimos = (s: Pick<SubidaPossivel, "nova" | "renda">) => Math.roun
 export function porGanho(cartas: SubidaPossivel[]): SubidaPossivel[] {
   return [...cartas].sort((x, y) => ganhoEmCentimos(y) - ganhoEmCentimos(x)
     || (x.enviarAte ?? "").localeCompare(y.enviarAte ?? "") || x.nome.localeCompare(y.nome, "pt", { numeric: true }));
+}
+
+/** As cartas que faltam fazer e as que já foram: um "podes subir" nunca pede a mesma carta duas vezes. */
+export function cartasPorFazer(cartas: SubidaPossivel[], estados: Snapshot["insightState"]): {
+  porFazer: SubidaPossivel[]; feitas: SubidaPossivel[]; mes: number;
+} {
+  const feitos = feitosDaCarteira(estados);
+  const porFazer = cartas.filter((c) => !feitos.has(c.chaveFeito));
+  return { porFazer, feitas: cartas.filter((c) => feitos.has(c.chaveFeito)),
+    mes: porFazer.reduce((s, c) => s + ganhoEmCentimos(c), 0) / 100 };
 }
 
 export function rendasBaratas(snap: ComFontes): RendasBaratas {

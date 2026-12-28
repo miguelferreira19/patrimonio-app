@@ -17,7 +17,7 @@
 // 3 mil €/ano), "capacidade de investimento" (o resultado projetado com outro nome) e
 // "rever o yield". O rendimento face ao valor vive agora na Rentabilidade.
 
-import { porGanho, rendasBaratas } from "./baratas";
+import { cartasPorFazer, porGanho, rendasBaratas } from "./baratas";
 import { dependencia, LIMITE_DE_DEPENDENCIA } from "./dependencia";
 import { nomeDaFracao } from "./predios";
 import { fmtDate, fmtEur, fmtPct } from "../format";
@@ -74,7 +74,7 @@ const GERADORES: GeradorConselho[] = [
 
   // As MESMAS cartas de "Rendas baratas", do Início e das Tarefas: um número, uma definição.
   function rendaParadaAgregada(e) {
-    const { cartas, cartasMes } = rendasBaratas(e.snap);
+    const { porFazer: cartas, mes: cartasMes } = cartasPorFazer(rendasBaratas(e.snap).cartas, e.snap.insightState);
     const n = cartas.length;
     if (n === 0) return [];
 

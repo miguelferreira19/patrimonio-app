@@ -13,45 +13,45 @@ const TOM: Record<TomDaArea, { fundo: string; anel: string }> = {
   perda: { fundo: "bg-perda text-papel", anel: "outline-papel" },
   neutro: { fundo: "border border-dashed border-tinta-3 bg-carta text-tinta", anel: "outline-tinta" },
 };
-// Larguras de referência (px) só para decidir se o texto cabe: a menor de cada intervalo.
-const FORMATOS = [
-  { classe: "aspect-[4/3] sm:hidden", emColuna: "lg:block", largura: 343, altura: 257 },
-  { classe: "hidden aspect-[2/1] sm:block", emColuna: "lg:hidden", largura: 560, altura: 280 },
-];
+type Formato = { classe: string; largura: number; altura: number; minimo: number };
+// Larguras de referência (px) para decidir se o texto cabe: a menor de cada intervalo. `minimo` é o
+// lado mais pequeno de uma caixa: 44 px de dedo no telemóvel, mais os 2 px de intervalo.
+const LARGO = { classe: "hidden aspect-[2/1] sm:block", largura: 560, altura: 280, minimo: 24 };
+const PAGINA: Formato[] = [{ classe: "aspect-[4/5] sm:hidden", largura: 343, altura: 429, minimo: 46 }, LARGO];
+const COLUNA: Formato[] = [{ classe: "aspect-[4/3] sm:hidden lg:block", largura: 343, altura: 257, minimo: 24 },
+  { ...LARGO, classe: `${LARGO.classe} lg:hidden` }];
 const OUTROS = "__outros";
 const soma = (areas: Area[]) => areas.reduce((t, a) => t + a.valor, 0);
 const pct = (parte: number, total: number) => fmtPct(parte / total, parte / total < 0.01 ? 1 : 0);
 
-const LADO_MINIMO = 24;
-
-/** Os índices das caixas com um lado abaixo do mínimo, em algum dos dois formatos. */
-function estreitas(pesos: number[]): number[] {
-  const caixas = FORMATOS.map((f) => ({ f, c: mapaDeAreas(pesos, f.largura, f.altura) }));
+/** Os índices das caixas com um lado abaixo do mínimo do formato. */
+function estreitas(pesos: number[], f: Formato): number[] {
+  const caixas = mapaDeAreas(pesos, f.largura, f.altura);
   return pesos.flatMap((_, i) =>
-    caixas.some(({ f, c }) => Math.min((c[i].w / 100) * f.largura, (c[i].h / 100) * f.altura) < LADO_MINIMO) ? [i] : []);
+    Math.min((caixas[i].w / 100) * f.largura, (caixas[i].h / 100) * f.altura) < f.minimo ? [i] : []);
 }
 
 /** Áreas a desenhar. As que davam tiras de poucos píxeis viram "Outros (n)". `pesos` é o
  *  tamanho desenhado: igual ao valor, salvo no que ainda assim ficaria estreito demais para tocar. */
-function agrupar(todas: Area[]): { areas: Area[]; pesos: number[] } {
+function agrupar(todas: Area[], formato: Formato): { areas: Area[]; pesos: number[] } {
   const areas = todas.filter((a) => a.valor > 0).sort((a, b) => b.valor - a.valor);
   const juntas: Area[] = [];
   const comOutros = () => [...areas.map((a) => a.valor), ...(juntas.length ? [soma(juntas)] : [])];
   // A maior (índice 0) nunca entra, e "Outros" junta sempre pelo menos duas.
   while (areas.length > (juntas.length ? 1 : 2)) {
-    const sair = estreitas(comOutros()).filter((i) => i > 0 && i < areas.length);
+    const sair = estreitas(comOutros(), formato).filter((i) => i > 0 && i < areas.length);
     if (!sair.length) break;
     for (const i of sair.reverse()) juntas.push(...areas.splice(i, 1));
     while (juntas.length < 2) juntas.push(areas.pop()!);
   }
   const pesos = comOutros();
   // O que sobra estreito (quase sempre o próprio "Outros") cresce no desenho, sem engolir áreas grandes.
-  for (let volta = 0, ruins = estreitas(pesos); volta < 40 && ruins.length; volta++, ruins = estreitas(pesos)) {
+  for (let volta = 0, ruins = estreitas(pesos, formato); volta < 40 && ruins.length; volta++, ruins = estreitas(pesos, formato)) {
     for (const i of ruins) pesos[i] *= 1.25;
   }
   if (!juntas.length) return { areas, pesos };
   const outros: Area = {
-    id: OUTROS, nome: `Outros (${juntas.length})`, valor: soma(juntas), tom: "neutro",
+    id: `${OUTROS}${juntas.length}`, nome: `Outros (${juntas.length})`, valor: soma(juntas), tom: "neutro",
     detalhe: `São ${juntas.length}, pequenas demais para o mapa.`,
   };
   return { areas: [...areas, outros], pesos };
@@ -69,15 +69,15 @@ function Texto({ nome, parte, w, h }: { nome: string; parte: string; w: number; 
   );
 }
 
-function Mapa({ areas, pesos, formato, escolhida, escolher, sufixo, emColuna }: {
-  areas: Area[]; pesos: number[]; formato: (typeof FORMATOS)[number]; escolhida: string;
-  escolher: (id: string) => void; sufixo?: string; emColuna?: boolean;
+function Mapa({ areas, pesos, formato, escolhida, escolher, sufixo }: {
+  areas: Area[]; pesos: number[]; formato: Formato; escolhida: string;
+  escolher: (id: string) => void; sufixo?: string;
 }) {
   const { largura, altura } = formato;
   const caixas = mapaDeAreas(pesos, largura, altura);
   const total = soma(areas);
   return (
-    <div className={cn("relative w-full", formato.classe, emColuna && formato.emColuna)}>
+    <div className={cn("relative w-full", formato.classe)}>
       {areas.map((a, i) => {
         const c = caixas[i];
         const [w, h] = [(c.w / 100) * largura, (c.h / 100) * altura];
@@ -114,7 +114,7 @@ function Painel({ area, total, sufixo, seSair }: { area: Area; total: number; su
         {seSair ? (
           <>
             <p className="mt-1 font-display text-xl font-bold leading-tight">
-              {area.id === OUTROS ? "Se perderes estas rendas" : "Se perderes esta renda"}: menos {fmtEur(area.valor)} por mês
+              {area.id.startsWith(OUTROS) ? "Se perderes estas rendas" : "Se perderes esta renda"}: menos {fmtEur(area.valor)} por mês
             </p>
             <p className="mt-1 text-[13px] text-tinta-2">{pct(area.valor, total)} de tudo o que entra</p>
             {area.detalhe && <p className="text-[13px] text-tinta-2">{area.detalhe}</p>}
@@ -146,9 +146,9 @@ export function MapaDeAreas({ vistas, sufixo, legenda, seSair, emColuna }: {
   const comDados = vistas.filter((v) => v.areas.some((a) => a.valor > 0));
   if (!comDados.length) return null;
   const vista = comDados.find((v) => v.id === vistaId) ?? comDados[0];
-  const { areas, pesos } = agrupar(vista.areas);
+  const mapas = (emColuna ? COLUNA : PAGINA).map((formato) => ({ formato, ...agrupar(vista.areas, formato) }));
   // A primeira é a maior: `agrupar` ordena e "Outros" vai no fim.
-  const escolhida = areas.find((a) => a.id === areaId) ?? areas[0];
+  const escolhida = mapas.flatMap((m) => m.areas).find((a) => a.id === areaId) ?? mapas[0].areas[0];
 
   return (
     <div className="space-y-3">
@@ -164,10 +164,10 @@ export function MapaDeAreas({ vistas, sufixo, legenda, seSair, emColuna }: {
           ))}
         </div>
       )}
-      <Painel area={escolhida} total={soma(areas)} sufixo={sufixo} seSair={!!seSair} />
+      <Painel area={escolhida} total={soma(mapas[0].areas)} sufixo={sufixo} seSair={!!seSair} />
       <div key={vista.id}>
-        {FORMATOS.map((f) => (
-          <Mapa key={f.largura} areas={areas} pesos={pesos} formato={f} escolhida={escolhida.id} escolher={setAreaId} sufixo={sufixo} emColuna={emColuna} />
+        {mapas.map((m) => (
+          <Mapa key={m.formato.largura} {...m} escolhida={escolhida.id} escolher={setAreaId} sufixo={sufixo} />
         ))}
       </div>
       {legenda && (

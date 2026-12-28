@@ -31,10 +31,13 @@ export default function Resumo({ lista, escolhido, ano, anoCorrente, faltam, nom
     faltam={faltam} nomes={nomes} />;
   const semData = t.semData >= 1 && <Bloco tom="neutro" rotulo={`Rendas de ${ano} fora destas contas`}
     valor={<Money value={t.semData} escala="xl" />} legenda="Os recibos não têm data de emissão, e o IRS conta por essa data." />;
-  if (t.rendas === 0) return <div className="space-y-3"><p className="vazio">{escolhido ? `Sem rendas em nome deste senhorio em ${ano}.` : `Sem recibos de ${ano}.`}</p>{semData}{aviso}</div>;
+  const semTitular = porAtribuir && porAtribuir.semTitular >= 1 && <Bloco tom="neutro" rotulo="Rendas sem senhorio, fora destas contas"
+    valor={<Money value={porAtribuir.semTitular} escala="xl" />} legenda="Falta dizer de quem é a fração." />;
+  if (t.rendas === 0) return <div className="space-y-3"><p className="vazio">{escolhido ? `Sem rendas em nome deste senhorio em ${ano}.` : semData || semTitular ? `Sem rendas nestas contas em ${ano}.` : `Sem recibos de ${ano}.`}</p>{semData}{semTitular}{aviso}</div>;
   return <div className="space-y-3">
     <Bloco tom="tinta" tamanho="heroi" rotulo="Depois do imposto"
-      valor={<Money value={sobra} escala="hero" className="text-inherit text-[length:inherit] md:text-[length:inherit]" />} />
+      valor={<Money value={sobra} escala="hero" className="text-inherit text-[length:inherit] md:text-[length:inherit]" />}
+      legenda={t.dedutiveis === 0 && !porConhecer ? `Sem despesas dedutíveis registadas em ${ano}` : undefined} />
     <div className="grid gap-3 sm:grid-cols-2">
       <Bloco tom="neutro" rotulo="Rendas ilíquidas" valor={<Money value={t.rendas} escala="xl" />} />
       <Bloco tom="futuro" rotulo="Imposto estimado" valor={<Money value={t.imposto} escala="xl" className="text-inherit" />}
@@ -42,8 +45,7 @@ export default function Resumo({ lista, escolhido, ano, anoCorrente, faltam, nom
     </div>
     {semData}
     {aviso}
-    {porAtribuir && porAtribuir.semTitular >= 1 && <Bloco tom="neutro" rotulo="Rendas sem senhorio, fora destas contas"
-      valor={<Money value={porAtribuir.semTitular} escala="xl" />} legenda="Falta dizer de quem é a fração." />}
+    {semTitular}
     <Seccao titulo="Como o dinheiro do ano se decompõe"><Cascata degraus={degraus} /></Seccao>
     <Contas lista={lista} escolhido={escolhido} deOutros={porAtribuir?.parteDeOutros ?? 0} />
   </div>;

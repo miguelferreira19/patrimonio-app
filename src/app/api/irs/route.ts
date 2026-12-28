@@ -10,8 +10,10 @@ import {
   AIMI_THRESHOLD_SINGLE,
   aimiExposure,
   anexoFRows,
+  classifyUso,
   computeLandlordFiscalYear,
   expenseTotalsByProperty,
+  isRustico,
   reducedRateEligibility,
   taxasAutonomas,
 } from "@/lib/irs";
@@ -56,7 +58,7 @@ export async function GET(request: Request) {
   const yearStart = `${year}-01-01`;
   const yearEnd = `${year}-12-31`;
 
-  const [ownersQ, propsQ, contractsQ, receiptsQ, expensesQ] = await Promise.all([
+  const [ownersQ, propsQ, contractsQ, receiptsQ, semDataQ, expensesQ] = await Promise.all([
     supabase.from("property_owners").select("*"),
     supabase.from("properties").select("id,name,matriz_article,typology,vpt,status"),
     supabase.from("contracts").select("*"),
@@ -75,6 +77,21 @@ export async function GET(request: Request) {
         if (error) throw error;
         return data ?? [];
       },
+    ),
+    // Sem data de emissão não entram na declaração: o ficheiro tem de o dizer, como o ecrã.
+    paginateAll<Pick<Receipt, "property_id" | "amount" | "withholding" | "issue_date">>(async (from, to) =>
+      linhas(
+        await supabase
+          .from("receipts")
+          .select("property_id,contract_id,amount,withholding,issue_date:ref_month")
+          .is("issue_date", null)
+          .gte("ref_month", yearStart)
+          .lte("ref_month", yearEnd)
+          .eq("cancelled", false)
+          .order("id", { ascending: true })
+          .range(from, to),
+        "receipts",
+      ),
     ),
     paginateAll<
       Pick<Expense, "property_id" | "landlord_id" | "category" | "amount" | "expense_date" | "origem">
@@ -104,6 +121,7 @@ export async function GET(request: Request) {
   for (const o of owners) if (o.landlord_id === landlord.id) quotaByProperty.set(o.property_id, o.quota ?? 100);
 
   const fy = computeLandlordFiscalYear(landlord.id, year, owners, receipts, expenses, taxasAutonomas(contracts, propertiesById));
+  const semData = computeLandlordFiscalYear(landlord.id, year, owners, semDataQ, []).grossRent;
   const rows = anexoFRows(landlord.id, year, owners, contracts, propertiesById, receipts, expenses, todayISO());
   const aimi = aimiExposure(landlord.id, owners, propertiesById);
   const reducedList = contracts
@@ -193,6 +211,8 @@ export async function GET(request: Request) {
   for (const [propertyId, quotaPct] of quotaByProperty) {
     const p = propertiesById.get(propertyId);
     if (!p || !p.vpt || p.status === "vendido" || p.status === "terreno") continue;
+    // As mesmas exclusões de `aimiExposure`, para as linhas somarem o total.
+    if (isRustico(p.matriz_article) || classifyUso(p.typology) === "comercial") continue;
     const ref = campoByProperty.get(propertyId);
     aoa.push([ref ? `Q4.1 / ${ref}` : "", p.name, Math.round(p.vpt * (quotaPct / 100) * 100) / 100]);
   }
@@ -216,6 +236,13 @@ export async function GET(request: Request) {
   notas.push(["ESTIMATIVAS de apoio à decisão, não é aconselhamento fiscal vinculativo."]);
   notas.push(["Confirmar sempre no simulador da AT ou com contabilista antes de submeter a declaração real."]);
   notas.push([]);
+  const semContrato = Math.round((fy.grossRent - totalGross) * 100) / 100;
+  if (semData >= 1 || semContrato >= 1) {
+    notas.push(["RENDAS QUE FALTAM no quadro 4.1, confirmar antes de entregar"]);
+    if (semData >= 1) notas.push([`Recibos de ${year} sem data de emissão`, semData]);
+    if (semContrato >= 1) notas.push(["Recibos de frações sem contrato na app", semContrato]);
+    notas.push([]);
+  }
   notas.push(["Simulação de regime (rendimento predial líquido tratado isoladamente)"]);
   notas.push(["Rendimento predial líquido", fy.netIncome]);
   notas.push(["Imposto, taxa autónoma (28%; 25% na habitação desde 07/10/2023)", fy.autonomousTax]);

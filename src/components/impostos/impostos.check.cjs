@@ -35,7 +35,7 @@ function dados(despesas = anteriores) {
     despesasDosDoisAnos: despesas, porSenhorio, porAtribuir: { semTitular: 0, parteDeOutros: 0 } };
 }
 
-async function ecra(senhorio, d = dados()) {
+async function ecra(senhorio, d = dados(), isAdmin = true) {
   const snap = { hoje: "2026-12-28", correntes: propriedades.map((property, i) =>
     ({ property, activeContract: contratos[i] })) };
   const pagina = carregar("src/components/impostos/ano.tsx", {
@@ -43,7 +43,7 @@ async function ecra(senhorio, d = dados()) {
     "@/lib/portfolio/financas-load": { carregarImpostos: async () => ({ dados: d, snap }) },
   }).default;
   return renderToStaticMarkup(await pagina({ params: Promise.resolve({ ano: "2026" }),
-    searchParams: Promise.resolve({ senhorio }) })).replace(/\s/g, " ");
+    searchParams: Promise.resolve({ senhorio }), isAdmin })).replace(/\s/g, " ");
 }
 
 const texto = (html) => html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
@@ -81,6 +81,11 @@ async function umSenhorio() {
   assert.match(html, /IRS 2026 · Pessoa A/);
   assert.match(html, /href="\/api\/irs\?landlord=a&amp;year=2026"/);
   assert.match(html, /href="\/financas\?tab=impostos&amp;ano=2025&amp;senhorio=a"/);
+  assert.doesNotMatch(await ecra("a", dados(), false), /api\/irs/, "só o admin exporta");
+  const orfa = dados();
+  orfa.porSenhorio[0].anexoF = orfa.porSenhorio[0].anexoF.map((r) => ({ ...r, grossRent: r.grossRent - 500 }));
+  assert.match(texto(await ecra("a", orfa)), /Faltam aqui 500,00 € de rendas/);
+  assert.doesNotMatch(texto(html), /Faltam aqui/);
   assert.match(html, /Anexo F, quadro/);
   assert.match(html, /md:hidden/);
   assert.match(html, /hidden md:block/);
@@ -108,6 +113,9 @@ async function semDataDeEmissao() {
 }
 
 async function semNada() {
+  const vazio = { ...dados(), porAtribuir: { semTitular: 700, parteDeOutros: 0 } };
+  vazio.porSenhorio = vazio.porSenhorio.map((s) => ({ ...s, fy: { ...s.fy, grossRent: 0 } }));
+  assert.match(texto(await ecra(undefined, vazio)), /Sem rendas nestas contas em 2026.*sem senhorio.*700/);
   const igual = [despesa({ property_id: "p2", expense_date: "2025-05-01", amount: 300 }),
     despesa({ property_id: "p2", expense_date: "2026-05-01", amount: 300 })];
   const html = await ecra("b", dados(igual));

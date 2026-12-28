@@ -12,8 +12,8 @@ import Poupanca from "./poupanca";
 import Aimi from "./decisoes";
 import Anexo from "./anexo";
 
-export default async function AnoPage({ params, searchParams }: {
-  params: Promise<{ ano: string }>; searchParams: Promise<{ senhorio?: string }>;
+export default async function AnoPage({ params, searchParams, isAdmin }: {
+  params: Promise<{ ano: string }>; searchParams: Promise<{ senhorio?: string }>; isAdmin: boolean;
 }) {
   const [{ ano: pedido }, sp] = await Promise.all([params, searchParams]);
   const { dados, snap } = await carregarImpostos(parseInt(pedido, 10));
@@ -27,7 +27,7 @@ export default async function AnoPage({ params, searchParams }: {
     snap.correntes.map((a) => a.property.id), dados.ano);
   return <div className="space-y-6">
     <Lede nivel={2} title={`IRS ${dados.ano}${escolhido ? ` · ${nomeProprio(escolhido.landlord.name)}` : ""}`}
-      actions={escolhido && <a href={`/api/irs?landlord=${id}&year=${dados.ano}`}
+      actions={escolhido && isAdmin && <a href={`/api/irs?landlord=${id}&year=${dados.ano}`}
         className={buttonClass({ variant: "outline" })}><Download size={15} />Exportar Anexo F</a>} />
     <div data-print="none" className="space-y-2">
       <Pilulas ativo={String(dados.ano)} itens={dados.anos.map((a) => ({

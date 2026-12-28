@@ -6,7 +6,7 @@
 // ponytail: um array de geradores, não um registo com plugins. Acrescentar um gerador é
 // acrescentar uma função a `GERADORES`.
 
-import { reducedRateEligibility, yearsBetween } from "../irs";
+import { reducedRateEligibility, semPrazoRegistado, yearsBetween } from "../irs";
 import { nomeDaFracao } from "./predios";
 import { desalinhamentoDaRenda } from "../rent";
 import { addMonthsKey, fmtDate, fmtEur, fmtPct, mesPorExtenso, monthLabel, nomeProprio } from "../format";
@@ -147,7 +147,7 @@ const GERADORES: Gerador[] = [
     const elegiveis = todos.filter((x) => x.r.eligibleRate !== null && (x.r.annualSavings ?? 0) > 0);
     // A taxa depende do PRAZO do contrato, e muitos não o têm registado (`contratosSemPrazo().longos`, a mesma conta). Esses não são
     // poupança, são uma pergunta: quanto valeria SE o prazo for longo, à taxa de 5 anos.
-    const porConfirmar = todos.filter((x) => x.r.prazoDesconhecido);
+    const porConfirmar = todos.filter((x) => x.r.prazoDesconhecido && semPrazoRegistado(x.ativo.activeContract!));
     const itens: Insight[] = [];
     if (elegiveis.length > 0) {
       const n = elegiveis.length;
@@ -273,7 +273,7 @@ const GERADORES: Gerador[] = [
         // "a ganhar este ano" prometia 46.833 € que nenhuma decisão deste ano capta.
         confianca: "assumido",
         conta: `${fmtEur(s.mercado.potencialMes)}/mês × 12. Mediana INE de NOVOS contratos: não é o que se pode exigir a um contrato em vigor.`,
-        acoes: [{ label: "Ver rendas baratas", href: "/financas?tab=baratas" }],
+        acoes: [{ label: "Subir rendas", href: "/financas?tab=baratas" }],
       },
     ];
   },
