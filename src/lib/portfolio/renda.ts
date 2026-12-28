@@ -2,23 +2,16 @@
 //
 // Porque existe: a V2 olhava para 12 meses de histórico quando a base tem uma dezena de
 // anos de série mensal. Este módulo lê os pagamentos todos e devolve a leitura ao ano
-// (acumulado, série anual, crescimento), quem está a segurar a renda parada e quem
-// concentra o risco (inquilino ou fração). Módulo PURO: sem I/O, sem React, sem
+// (acumulado, série anual, crescimento). Módulo PURO: sem I/O, sem React, sem
 // `new Date()` escondido, o relógio entra sempre por parâmetro `hoje: Date` (mesma
 // convenção de `snapshot.ts` e `arrears.ts`).
 //
-// REGRA: nada de regra de negócio nova aqui além da agregação. A elegibilidade de
-// atualização de renda e o coeficiente vêm de `rentUpdateEligibility` (calc.ts); o
-// contrato ativo num mês vem de `contractActiveInMonth` (calc.ts).
+// REGRA: nada de regra de negócio nova aqui além da agregação. O contrato ativo num mês
+// vem de `contractActiveInMonth` (calc.ts).
 
-import {
-  contractActiveInMonth,
-  rentUpdateEligibility,
-  sum,
-  type RollPayment,
-} from "../calc";
-import { addMonthsKey, lastMonthsKeys, monthKeyFromDate } from "../format";
-import type { Contract, RentUpdate, UpdateCoefficient } from "../types";
+import { contractActiveInMonth, type RollPayment } from "../calc";
+import { addMonthsKey, monthKeyFromDate } from "../format";
+import type { Contract } from "../types";
 
 // ---------------------------------------------------------------------------
 // 1. Acumulado do ano (este ano vs ano anterior, linha a linha)
@@ -110,14 +103,14 @@ export interface AnoRenda {
 /**
  * Série anual de recebido, do primeiro ano com pagamentos até ao ano corrente.
  *
- * "Ano corrente" aqui é o ano mais recente presente nos PRÓPRIOS pagamentos (a fronteira
- * de dados, o mesmo princípio de `dataHorizonMonth` em arrears.ts), nunca o relógio do
- * sistema: este módulo não recebe `hoje` para esta função de propósito, é dado que se lê
- * dos próprios dados. `contracts` entra para bater o `meses` com meses em que a carteira
+ * `anoAtual` é o ano de hoje: rendas já pagas de meses do ano seguinte ficam de fora. Sem
+ * este teto, uma só renda adiantada fazia de 2027 o ano corrente e 2026, ainda a meio,
+ * aparecia como um ano completo com uma quebra. O último ano da série é sempre parcial. `contracts` entra para bater o `meses` com meses em que a carteira
  * esteve mesmo a operar (via `contractActiveInMonth`), e não com meses em que por acaso
  * caiu um pagamento.
  */
-export function serieAnual(payments: RollPayment[], contracts: Contract[]): AnoRenda[] {
+export function serieAnual(todos: RollPayment[], contracts: Contract[], anoAtual: number): AnoRenda[] {
+  const payments = todos.filter((p) => Number(p.ref_month.slice(0, 4)) <= anoAtual);
   if (payments.length === 0) return [];
 
   const recebidoPorAno = new Map<number, number>();
@@ -194,185 +187,4 @@ export function crescimento(serie: AnoRenda[]): Crescimento {
     }
   }
   return { cagr, porAno };
-}
-
-// ---------------------------------------------------------------------------
-// 3. Rendas paradas
-// ---------------------------------------------------------------------------
-
-export interface RendaParada {
-  contractId: string;
-  tenant: string;
-  rendaAtual: number;
-  mesesSemAtualizar: number;
-  rendaSugerida: number | null;
-  ganhoAnual: number;
-}
-
-/**
- * Contratos ativos sem atualização de renda há mais de `mesesMin` meses (24 por defeito,
- * o dobro da elegibilidade dos 12 meses de `rentUpdateEligibility`: aqui não se procura
- * quem já pode atualizar, procura-se quem está parado há MUITO tempo). Reusa a data-base
- * e a renda sugerida de `rentUpdateEligibility`; só acrescenta a contagem de meses e o
- * ganho anual, que essa função não devolve.
- */
-export function rendasParadas(
-  contracts: Contract[],
-  rentUpdates: RentUpdate[],
-  coefficients: UpdateCoefficient[],
-  hoje: Date,
-  mesesMin = 24,
-): RendaParada[] {
-  const hojeISO = isoDateLocal(hoje);
-  const out: RendaParada[] = [];
-
-  for (const c of contracts) {
-    if (c.status !== "ativo") continue;
-    const elig = rentUpdateEligibility(c, rentUpdates, coefficients, hojeISO);
-    if (!elig.baseDate) continue;
-
-    const mesesSemAtualizar = mesesEntreDatas(elig.baseDate, hojeISO);
-    if (mesesSemAtualizar < mesesMin) continue;
-
-    const rendaSugerida = elig.suggestedRent;
-    const ganhoAnual = rendaSugerida !== null ? (rendaSugerida - c.rent) * 12 : 0;
-
-    out.push({
-      contractId: c.id,
-      tenant: c.tenant_name,
-      rendaAtual: c.rent,
-      mesesSemAtualizar,
-      rendaSugerida,
-      ganhoAnual,
-    });
-  }
-
-  return out.sort((a, b) => b.ganhoAnual - a.ganhoAnual);
-}
-
-// ---------------------------------------------------------------------------
-// 4. Concentração (inquilino e fração)
-// ---------------------------------------------------------------------------
-
-export interface LinhaConcentracao {
-  chave: string;
-  nome: string;
-  recebido12m: number;
-  /** Fração do total recebido nos últimos 12 meses, de 0 a 1. */
-  quota: number;
-}
-
-export interface Concentracao {
-  porInquilino: LinhaConcentracao[];
-  /** Chave e nome são o `property_id`: este módulo não recebe a lista de frações, quem
-   *  consome faz o join com o nome real se precisar (o número é o que importa aqui). */
-  porFracao: LinhaConcentracao[];
-  /** Índice de Herfindahl-Hirschman por inquilino: soma dos quadrados das quotas, de 0
-   *  (disperso) a 1 (um único inquilino leva tudo). */
-  hhi: number;
-  /** Quantos grupos de `porInquilino` se formaram por nome normalizado em vez de NIF: é
-   *  a incerteza que a UI tem de declarar (ver a armadilha do inquilino em V3.md). */
-  agrupadosPorNome: number;
-}
-
-/**
- * Concentração de receita dos últimos 12 meses (a partir de `hoje`), por inquilino e por
- * fração.
- *
- * ARMADILHA DO INQUILINO: `contracts.tenant_name` é texto livre e `tenant_nif` é
- * frequentemente nulo, não há chave estável. Agrupa-se por NIF quando existe; senão por
- * nome normalizado (minúsculas, sem acentos, espaços colapsados). Nunca fuzzy match: dois
- * nomes parecidos sem NIF ficam em linhas separadas, de propósito.
- */
-export function concentracao(
-  contracts: Contract[],
-  payments: RollPayment[],
-  hoje: Date,
-): Concentracao {
-  const janela = new Set(lastMonthsKeys(12, monthKeyFromDate(hoje)).map((m) => m.slice(0, 7)));
-
-  const recebidoPorContrato = new Map<string, number>();
-  for (const p of payments) {
-    if (!janela.has(p.ref_month.slice(0, 7))) continue;
-    recebidoPorContrato.set(p.contract_id, (recebidoPorContrato.get(p.contract_id) ?? 0) + p.amount);
-  }
-
-  const contractsById = new Map(contracts.map((c) => [c.id, c]));
-  const total = sum(Array.from(recebidoPorContrato.values()));
-
-  const porInquilinoMap = new Map<string, { nome: string; recebido: number; porNome: boolean }>();
-  const porFracaoMap = new Map<string, number>();
-
-  for (const [contractId, recebido] of recebidoPorContrato) {
-    const c = contractsById.get(contractId);
-    if (!c) continue;
-
-    const nif = c.tenant_nif?.trim();
-    const chaveInquilino = nif ? `nif:${nif}` : `nome:${normalizarNome(c.tenant_name)}`;
-    const atual = porInquilinoMap.get(chaveInquilino);
-    if (atual) atual.recebido += recebido;
-    else porInquilinoMap.set(chaveInquilino, { nome: c.tenant_name, recebido, porNome: !nif });
-
-    porFracaoMap.set(c.property_id, (porFracaoMap.get(c.property_id) ?? 0) + recebido);
-  }
-
-  const porInquilino: LinhaConcentracao[] = Array.from(porInquilinoMap.entries())
-    .map(([chave, v]) => ({
-      chave,
-      nome: v.nome,
-      recebido12m: v.recebido,
-      quota: total > 0 ? v.recebido / total : 0,
-    }))
-    .sort((a, b) => b.recebido12m - a.recebido12m);
-
-  const porFracao: LinhaConcentracao[] = Array.from(porFracaoMap.entries())
-    .map(([chave, recebido]) => ({
-      chave,
-      nome: chave,
-      recebido12m: recebido,
-      quota: total > 0 ? recebido / total : 0,
-    }))
-    .sort((a, b) => b.recebido12m - a.recebido12m);
-
-  const hhi = porInquilino.reduce((acc, l) => acc + l.quota ** 2, 0);
-  const agrupadosPorNome = Array.from(porInquilinoMap.values()).filter((v) => v.porNome).length;
-
-  return { porInquilino, porFracao, hhi, agrupadosPorNome };
-}
-
-// ---------------------------------------------------------------------------
-// Utilitários locais (formatação de data, não regra de negócio)
-// ---------------------------------------------------------------------------
-
-/** Data local em ISO "YYYY-MM-DD", a mesma convenção de `isoDate` em snapshot.ts e de
- *  `todayISO()` em format.ts (local, não UTC). Repetido aqui porque nenhum dos dois está
- *  exportado, e isto é só formatação, não lógica de domínio. */
-function isoDateLocal(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${dd}`;
-}
-
-/** Meses inteiros decorridos entre duas datas ISO, contando só quando o dia do mês já
- *  passou (a mesma noção de "12 meses depois" que `rentUpdateEligibility` usa). */
-function mesesEntreDatas(baseISO: string, hojeISO: string): number {
-  const base = new Date(`${baseISO.slice(0, 10)}T00:00:00Z`);
-  const agora = new Date(`${hojeISO}T00:00:00Z`);
-  let meses =
-    (agora.getUTCFullYear() - base.getUTCFullYear()) * 12 +
-    (agora.getUTCMonth() - base.getUTCMonth());
-  if (agora.getUTCDate() < base.getUTCDate()) meses -= 1;
-  return Math.max(0, meses);
-}
-
-/** Normalização de nome para a chave de agrupamento sem NIF: minúsculas, sem acentos,
- *  espaços colapsados. Nunca fuzzy match, só isto. */
-function normalizarNome(nome: string): string {
-  return nome
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .replace(/\s+/g, " ")
-    .trim();
 }

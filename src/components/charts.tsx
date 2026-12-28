@@ -94,7 +94,7 @@ function EtiquetaFimDeLinha({
 }) {
   if (index !== ultimo || !value || x === undefined || y === undefined) return null;
   return (
-    <text x={x} y={y - 8} textAnchor="end" className="tabular-nums" fontSize={11} fontWeight={600} fill={TINTA}>
+    <text x={x} y={y - 8} textAnchor="end" className="tabular-nums" fontSize={12} fontWeight={600} fill={TINTA}>
       {fmtEur(value)}
     </text>
   );
@@ -131,7 +131,7 @@ function ProjecaoTooltip({ active, payload, label }: TooltipProps<number, string
         </div>
         {p10 != null && banda != null && (
           <p className="border-t border-regua pt-1 text-tinta-3">
-            Entre {fmtEur(p10)} e {fmtEur(p10 + banda)}, com 90% de confiança
+            Entre {fmtEur(p10)} e {fmtEur(p10 + banda)}
           </p>
         )}
       </div>

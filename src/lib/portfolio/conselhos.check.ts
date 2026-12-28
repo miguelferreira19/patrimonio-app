@@ -1,9 +1,9 @@
 // Self-check de conselhos.ts. Corre com `npm run check`.
 import assert from "node:assert/strict";
-import { buildSnapshot } from "./snapshot";
+import { buildSnapshot, type Snapshot } from "./snapshot";
 import { LIMIAR_CONSELHO_EUR, construirConselhos } from "./conselhos";
 import type { EntradaConselhos } from "./conselhos";
-import type { Concentracao, RendaParada } from "./renda";
+import { dependencia } from "./dependencia";
 import type { CapacidadeDeInvestimento, MesProjetado, ResumoDaProjecao } from "./futuro";
 import type { RawData } from "./load";
 import type { Contract, MarketBenchmark, Payment, Property } from "../types";
@@ -90,64 +90,69 @@ function capacidadeNeutra(): CapacidadeDeInvestimento {
 function resumoNeutro(): ResumoDaProjecao {
   return { total: 0, totalP10: 0, totalP90: 0, mediaMensal: 0, quedaContratada: 0 };
 }
-function concentracaoNeutra(): Concentracao {
-  return { porInquilino: [], porFracao: [], hhi: 0, agrupadosPorNome: 0 };
+/** A renda de cada contrato posta à mão: o teste não depende dos coeficientes nem do relógio.
+ *  Sem subida indicada, o contrato não tem carta nenhuma. */
+function comSubidas(snap: Snapshot, subidas: Record<string, { nova: number; eligible: boolean }>): Snapshot {
+  return {
+    ...snap,
+    correntes: snap.correntes.map((a) => {
+      const s = subidas[a.activeContract?.id ?? ""];
+      const rendaAtualizavel = s ? {
+        eligible: s.eligible, podeEnviarCarta: true, suggestedRent: s.nova,
+        eligibleSince: "2026-09-01", effectiveFrom: "2026-09-01", baseDate: "2024-01-01",
+      } : null;
+      return { ...a, rendaAtualizavel: rendaAtualizavel as typeof a.rendaAtualizavel };
+    }),
+  };
 }
 
 function entradaBase(overrides: Partial<EntradaConselhos> = {}): EntradaConselhos {
   return {
-    snap: buildSnapshot(rawBase(), TODAY),
+    snap: comSubidas(buildSnapshot(rawBase(), TODAY), {}),
     projecao: projecaoNeutra(),
     capacidade: capacidadeNeutra(),
     resumo: resumoNeutro(),
-    concentracao: concentracaoNeutra(),
-    rendasParadas: [],
     hoje: TODAY,
     ...overrides,
   };
 }
 
-// A — inquilino com 40% da receita gera conselho; com 5% não gera.
-{
-  const alta: Concentracao = {
-    porInquilino: [{ chave: "nif:123456789", nome: "Grande Inquilino Lda", recebido12m: 8000, quota: 0.4 }],
-    porFracao: [],
-    hhi: 0.16,
-    agrupadosPorNome: 0,
-  };
-  const conselhosAlta = construirConselhos(entradaBase({ concentracao: alta }));
-  const itemAlta = conselhosAlta.find((c) => c.kind === "concentracao_inquilino");
-  assert.ok(itemAlta, "40% de um só inquilino gera conselho");
-  assert.equal(itemAlta!.euros, 8000, "euros = recebido12m do inquilino no topo");
-  assert.equal(itemAlta!.confianca, "medido", "agrupado por NIF: confianca medido");
+/** Uma fração por inquilino, com a renda indicada. */
+function snapDe(inquilinos: Array<{ rent: number; tenant_name?: string; tenant_nif?: string }>): Snapshot {
+  const ids = inquilinos.map((_, i) => `q${i}`);
+  return buildSnapshot({
+    ...rawBase(),
+    properties: ids.map((id) => prop({ id })),
+    contracts: inquilinos.map((t, i) => contr({ id: `k${i}`, property_id: ids[i], tenant_name: `Pessoa ${i}`, ...t })),
+    owners: ids.map((id) => ({ property_id: id, landlord_id: "L1", quota: 100 })),
+    payments: [], receiptsRecentes: [], paymentsRecentes: [],
+  }, TODAY);
+}
+const daConcentracao = (snap: Snapshot) =>
+  construirConselhos(entradaBase({ snap })).find((c) => c.kind === "concentracao_inquilino");
+const nove = Array.from({ length: 9 }, () => ({ rent: 100 }));
 
-  const baixa: Concentracao = {
-    porInquilino: [{ chave: "nif:999999999", nome: "Inquilino Pequeno", recebido12m: 500, quota: 0.05 }],
-    porFracao: [],
-    hhi: 0.0025,
-    agrupadosPorNome: 0,
-  };
-  const conselhosBaixa = construirConselhos(entradaBase({ concentracao: baixa }));
-  assert.ok(
-    !conselhosBaixa.some((c) => c.kind === "concentracao_inquilino"),
-    "5% de um so inquilino nao gera conselho",
-  );
+// A — a mesma conta do ecrã Concentração: renda contratada, acima de 10% num inquilino.
+{
+  assert.equal(daConcentracao(snapDe([...nove, { rent: 100 }])), undefined, "10% certos não passam o limite");
+
+  const snap = snapDe([...nove, { rent: 200, tenant_name: "Grande Lda", tenant_nif: "123456789" }]);
+  const item = daConcentracao(snap)!;
+  const topo = dependencia(snap).inquilino[0];
+  assert.equal(item.subject, topo.chave);
+  assert.equal(item.euros, topo.renda * 12);
+  assert.equal(item.euros, 2400);
+  assert.equal(item.porque, "Pesa 18% da renda contratada.");
+  assert.equal(item.confianca, "medido", "agrupado por NIF");
+  assert.doesNotMatch(item.conta!, /homónimos/);
 }
 
-// A2 — sem NIF (agrupado por nome), a confianca desce para estimado e a conta avisa do
-// risco de homonimos.
+// A2 — sem NIF o grupo é pelo nome: estimado, e a conta avisa dos homónimos.
 {
-  const porNome: Concentracao = {
-    porInquilino: [{ chave: "nome:familia silva", nome: "Familia Silva", recebido12m: 6000, quota: 0.35 }],
-    porFracao: [],
-    hhi: 0.12,
-    agrupadosPorNome: 2,
-  };
-  const conselhos = construirConselhos(entradaBase({ concentracao: porNome }));
-  const item = conselhos.find((c) => c.kind === "concentracao_inquilino");
-  assert.ok(item, "concentracao por nome tambem gera conselho");
-  assert.equal(item!.confianca, "estimado", "sem NIF: confianca estimado");
-  assert.ok(item!.conta?.includes("homónimos"), "a conta avisa do risco de homonimos");
+  const item = daConcentracao(snapDe([...nove, { rent: 200, tenant_name: "Familia Silva" }]))!;
+  assert.equal(item.confianca, "estimado");
+  assert.match(item.conta!, /× 12.*homónimos/);
+  assert.equal(daConcentracao(snapDe([])), undefined, "sem rendas não há sugestão");
 }
 
 // B, C, D — os conselhos que ordenavam património ao lado de rendimento saíram (13/10/2026,
@@ -179,47 +184,42 @@ function entradaBase(overrides: Partial<EntradaConselhos> = {}): EntradaConselho
   }
 }
 
-// E — conselhos abaixo do limiar de materialidade não aparecem.
+// E — a subida conta as MESMAS cartas dos outros ecrãs (rendasBaratas().cartas): as que já
+// podem sair e as que fazem 12 meses em breve. Abaixo do limiar não aparece.
 {
-  const paradasPequenas: RendaParada[] = [
-    { contractId: "c1", tenant: "Inquilino", rendaAtual: 400, mesesSemAtualizar: 30, rendaSugerida: 420, ganhoAnual: 100 },
-  ];
-  assert.ok(100 < LIMIAR_CONSELHO_EUR, "o fixture tem de estar mesmo abaixo do limiar");
-  const conselhos = construirConselhos(entradaBase({ rendasParadas: paradasPequenas }));
-  assert.ok(
-    !conselhos.some((c) => c.kind === "renda_parada"),
-    "ganho anual de 100 EUR fica abaixo do limiar de 250 e nao aparece",
-  );
+  const base = buildSnapshot(rawBase(), TODAY);
+  const pequena = construirConselhos(entradaBase({ snap: comSubidas(base, { c1: { nova: 408, eligible: true } }) }));
+  assert.ok(8 * 12 < LIMIAR_CONSELHO_EUR, "o fixture tem de estar abaixo do limiar");
+  assert.ok(!pequena.some((c) => c.kind === "renda_parada"), "96 EUR por ano não aparece");
 
-  // O mesmo gerador, com o dobro do numero de rendas paradas e o mesmo ganho unitario,
-  // passa a ser material e aparece: prova que o corte e o VALOR, nao a existencia do sinal.
-  const paradasMateriais: RendaParada[] = [
-    ...paradasPequenas,
-    { contractId: "c2", tenant: "Outro Inquilino", rendaAtual: 400, mesesSemAtualizar: 30, rendaSugerida: 450, ganhoAnual: 600 },
-  ];
-  const conselhos2 = construirConselhos(entradaBase({ rendasParadas: paradasMateriais }));
-  assert.ok(
-    conselhos2.some((c) => c.kind === "renda_parada"),
-    "700 EUR de ganho anual agregado ja passa o limiar",
-  );
+  const duas = construirConselhos(entradaBase({ snap: comSubidas(base, {
+    c1: { nova: 420, eligible: true }, c2: { nova: 310, eligible: false },
+  }) })).find((c) => c.kind === "renda_parada")!;
+  assert.equal(duas.titulo, "Subir 2 rendas pelo coeficiente");
+  assert.equal(duas.euros, (20 + 10) * 12, "soma também a que só faz 12 meses em breve");
+  assert.equal(duas.unidade, "por_ano");
+  assert.equal(duas.acoes[0].href, "/financas?tab=baratas");
+
+  const uma = construirConselhos(entradaBase({ snap: comSubidas(base, { c1: { nova: 430, eligible: true } }) }));
+  assert.equal(uma.find((c) => c.kind === "renda_parada")!.titulo, "Subir 1 renda pelo coeficiente");
 }
 
-// F — a lista devolvida está ordenada por euros decrescente.
+// F — a lista devolvida está ordenada por euros decrescente, e nenhuma ligação é antiga.
 {
+  const base = buildSnapshot(rawBase(), TODAY);
+  const snap = comSubidas(base, { c1: { nova: 500, eligible: true } });
   const entrada = entradaBase({
-    concentracao: {
-      porInquilino: [{ chave: "nif:1", nome: "Inquilino A", recebido12m: 5000, quota: 0.3 }],
-      porFracao: [],
-      hhi: 0.09,
-      agrupadosPorNome: 0,
-    },
-    rendasParadas: [
-      { contractId: "c1", tenant: "Inquilino B", rendaAtual: 400, mesesSemAtualizar: 30, rendaSugerida: 500, ganhoAnual: 1200 },
-    ],
+    snap: { ...snap, contratosATerminar: [{ contract: contr({ id: "c9", property_id: "p1", end_date: "2026-09-30" }), property: snap.correntes[0].property }] as Snapshot["contratosATerminar"] },
     resumo: { total: 0, totalP10: 0, totalP90: 0, mediaMensal: 0, quedaContratada: 500 },
   });
   const conselhos = construirConselhos(entrada);
-  assert.ok(conselhos.length >= 3, "o cenario gera varios conselhos de kinds diferentes");
+  assert.deepEqual(Object.fromEntries(conselhos.map((c) => [c.kind, c.acoes[0].href])), {
+    concentracao_inquilino: "/financas?tab=concentracao",
+    renda_parada: "/financas?tab=baratas",
+    fim_de_contrato: "/contratos",
+    renda_a_expirar: "/contratos",
+  });
+  assert.doesNotMatch(conselhos.find((c) => c.kind === "fim_de_contrato")!.porque, /2026-09-30/, "data por extenso");
   const euros = conselhos.map((c) => c.euros);
   assert.deepEqual(euros, euros.slice().sort((a, b) => b - a), "ordenado por euros decrescente");
 }
@@ -227,14 +227,7 @@ function entradaBase(overrides: Partial<EntradaConselhos> = {}): EntradaConselho
 // G — todo o conselho tem conta, porque, titulo e pelo menos uma ação (mesma regra F do
 // insights.check.ts: um item sem ação e informação, nao pertence a uma lista de decisões).
 {
-  const entrada = entradaBase({
-    concentracao: {
-      porInquilino: [{ chave: "nif:1", nome: "Inquilino A", recebido12m: 5000, quota: 0.3 }],
-      porFracao: [],
-      hhi: 0.09,
-      agrupadosPorNome: 0,
-    },
-  });
+  const entrada = entradaBase();
   const conselhos = construirConselhos(entrada);
   assert.ok(conselhos.length > 0, "ha pelo menos um conselho para verificar");
   for (const c of conselhos) {

@@ -1,8 +1,8 @@
 // DE QUEM E DE ONDE DEPENDE A RENDA (21/12/2026). Módulo PURO.
 //
 // Sobre a renda CONTRATADA hoje, e não sobre recibos: a herança não tem recibos desde agosto
-// e, por recibos, os prédios dela pareciam valer metade. `concentracao()` (renda.ts) continua
-// a medir o que foi recebido, para a projeção.
+// e, por recibos, os prédios dela pareciam valer metade. A sugestão da Projeção (conselhos.ts)
+// usa esta mesma conta.
 
 import { nomeProprio } from "../format";
 import { chaveDoInquilino, rotaDoInquilino } from "./inquilinos";
