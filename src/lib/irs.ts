@@ -76,17 +76,20 @@ export const INICIO_TAXA_HABITACIONAL = "2023-10-07";
  *  ponytail: um contrato antigo RENOVADO depois de 07/10/2023 também passa a 25%; sem as datas
  *  de renovação (42 contratos sem prazo registado) fica a 28%, o lado prudente: sobrestima o
  *  imposto autónomo, nunca o subestima. */
-export function taxaAutonoma(c: Pick<Contract, "start_date">, typology: string | null): number {
+export function taxaAutonoma(
+  c: Pick<Contract, "start_date" | "purpose" | "purpose_label">,
+  typology: string | null,
+): number {
   const recente = (c.start_date ?? "") >= INICIO_TAXA_HABITACIONAL;
-  return recente && classifyUso(typology) === "habitacao" ? HABITACIONAL_RATE : AUTONOMOUS_RATE;
+  return recente && usoDoContrato(c, typology) === "habitacao" ? HABITACIONAL_RATE : AUTONOMOUS_RATE;
 }
 
 /** A taxa autónoma de cada fração, pelo contrato mais recente dela. */
 export function taxasAutonomasPorFracao(
-  contracts: Array<Pick<Contract, "property_id" | "start_date">>,
+  contracts: Array<Pick<Contract, "property_id" | "start_date" | "purpose" | "purpose_label">>,
   propertiesById: Map<string, Pick<Property, "typology">>,
 ): Map<string, number> {
-  const recente = new Map<string, Pick<Contract, "property_id" | "start_date">>();
+  const recente = new Map<string, (typeof contracts)[number]>();
   for (const c of contracts) {
     const atual = recente.get(c.property_id);
     if (!atual || (c.start_date ?? "") > (atual.start_date ?? "")) recente.set(c.property_id, c);
@@ -412,6 +415,39 @@ export function classifyUso(typology: string | null): UsoClassification {
   return "a_confirmar";
 }
 
+/** A finalidade do contrato no Portal, normalizada: código em maiúsculas, etiqueta sem acentos. */
+function finalidade(c: Pick<Contract, "purpose" | "purpose_label">): { codigo: string; etiqueta: string } {
+  return {
+    codigo: (c.purpose ?? "").trim().toUpperCase(),
+    etiqueta: (c.purpose_label ?? "")
+      .normalize("NFD")
+      .replace(/\p{Diacritic}/gu, "")
+      .toLowerCase()
+      .replace(/\s+/g, " "),
+  };
+}
+
+/** O uso para o IRS: manda a finalidade do contrato; sem uma reconhecida, a tipologia. */
+export function usoDoContrato(
+  c: Pick<Contract, "purpose" | "purpose_label">,
+  typology: string | null,
+): UsoClassification {
+  const { codigo, etiqueta } = finalidade(c);
+  if (codigo === "NH") return "comercial";
+  if (codigo.startsWith("H_")) return "habitacao";
+  // "nao habitacional" contém "habitac": testa-se primeiro.
+  if (etiqueta.includes("nao habitac")) return "comercial";
+  if (etiqueta.includes("habitac")) return "habitacao";
+  return classifyUso(typology);
+}
+
+/** Habitação que o Portal diz claramente não ser permanente: sem art.º 72.º. */
+function naoPermanente(c: Pick<Contract, "purpose" | "purpose_label">): boolean {
+  const { codigo, etiqueta } = finalidade(c);
+  if (etiqueta.includes("nao permanente")) return true;
+  return codigo.startsWith("H_") && codigo !== "H_PERM" && !etiqueta.includes("permanente");
+}
+
 /** Anos completos decorridos entre duas datas ISO (chão — não arredonda para cima). */
 export function yearsBetween(startISO: string, endISO: string): number {
   const start = new Date(`${startISO}T00:00:00Z`);
@@ -444,6 +480,8 @@ export interface ReducedRateResult {
   annualSavings: number | null;
   /** Habitação com 5+ anos de casa mas sem prazo registado: pode ser elegível, falta saber. */
   prazoDesconhecido: boolean;
+  /** Habitação não permanente: fora do art.º 72.º, com ou sem prazo. */
+  naoPermanente?: boolean;
 }
 
 /** P2-7: elegibilidade de um contrato à taxa reduzida de longa duração. Só contratos de
@@ -456,14 +494,22 @@ export interface ReducedRateResult {
  *  Anexo F sugeria declarar uma taxa a que o contrato não tem direito. Sem prazo registado
  *  não há taxa reduzida; o contrato fica `prazoDesconhecido` quando já leva 5+ anos. */
 export function reducedRateEligibility(
-  contract: Pick<Contract, "id" | "property_id" | "start_date" | "rent" | "term_kind" | "expected_end_date">,
+  contract: Pick<
+    Contract,
+    "id" | "property_id" | "start_date" | "rent" | "term_kind" | "expected_end_date" | "purpose" | "purpose_label"
+  >,
   typology: string | null,
   quotaPct: number,
   todayISO: string,
 ): ReducedRateResult {
-  const uso = classifyUso(typology);
-  const base = { contractId: contract.id, propertyId: contract.property_id, uso };
-  if (uso !== "habitacao" || !contract.start_date) {
+  const uso = usoDoContrato(contract, typology);
+  const base = {
+    contractId: contract.id,
+    propertyId: contract.property_id,
+    uso,
+    naoPermanente: uso === "habitacao" && naoPermanente(contract),
+  };
+  if (uso !== "habitacao" || base.naoPermanente || !contract.start_date) {
     return { ...base, durationYears: null, eligibleRate: null, annualSavings: null, prazoDesconhecido: false };
   }
   if (contract.term_kind !== "prazo_certo" || !contract.expected_end_date) {
@@ -526,8 +572,9 @@ export function isRustico(matriz: string | null | undefined): boolean {
  *  - RÚSTICOS (`-R-` no artigo, ou `status = 'terreno'`): o AIMI incide sobre prédios
  *    urbanos. Antes só se olhava ao `status`, e os cinco rústicos do avô estão como "vago"
  *    porque foi assim que o Portal os importou: entravam todos na base.
- *  - urbanos de COMÉRCIO, INDÚSTRIA ou SERVIÇOS (art. 135.º-B n.º 2), reconhecidos pelo
- *    mesmo `classifyUso` do art. 72.º. Foi o erro grande: uma só fração de serviços
+ *  - urbanos de COMÉRCIO, INDÚSTRIA ou SERVIÇOS (art. 135.º-B n.º 2), reconhecidos pela
+ *    tipologia (`classifyUso`), não pela finalidade do contrato: o AIMI é sobre o imóvel.
+ *    Foi o erro grande: uma só fração de serviços
  *    (182341-U-2198-A, VPT 310.492 €) inflacionava o AIMI do avô em mais de 1.500 €/ano.
  *    Sem tipologia na ficha (`a_confirmar`) a fração CONTA — não se abate imposto por
  *    causa de um campo vazio.
@@ -621,7 +668,11 @@ export function anexoFRows(
   year: number,
   owners: PropertyOwner[],
   contracts: Array<
-    Pick<Contract, "id" | "property_id" | "pf_contract_no" | "start_date" | "rent" | "term_kind" | "expected_end_date">
+    Pick<
+      Contract,
+      | "id" | "property_id" | "pf_contract_no" | "start_date" | "rent" | "term_kind" | "expected_end_date"
+      | "purpose" | "purpose_label"
+    >
   >,
   propertiesById: Map<string, Pick<Property, "id" | "matriz_article" | "typology">>,
   receipts: IrsReceiptInput[],

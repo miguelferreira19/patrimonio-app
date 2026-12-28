@@ -15,6 +15,8 @@ import {
   receiptTotalsByProperty,
   reducedRateEligibility,
   taxaAutonoma,
+  taxasAutonomasPorFracao,
+  usoDoContrato,
   yearsBetween,
 } from "./irs";
 import type { Contract, Property, PropertyOwner } from "./types";
@@ -432,6 +434,68 @@ function prop(id: string, vpt: number, extra: Partial<PropAimi> = {}): [string, 
     computeLandlordFiscalYear("L1", 2025, owners, receipts, expenses).grossRent,
     "a soma do quadro bate com o mapa anual",
   );
+}
+
+// ---------- usoDoContrato: a finalidade do Portal ganha à tipologia ----------
+{
+  assert.equal(usoDoContrato({ purpose: "H_PERM" }, "Loja"), "habitacao");
+  assert.equal(usoDoContrato({ purpose: " h_perm " }, "Loja"), "habitacao");
+  assert.equal(usoDoContrato({ purpose: "NH" }, "T2"), "comercial");
+  assert.equal(usoDoContrato({ purpose: " nh" }, "T2"), "comercial");
+  assert.equal(usoDoContrato({ purpose_label: "Não habitacional" }, "T2"), "comercial");
+  assert.equal(usoDoContrato({ purpose_label: "Arrendamento para fins não habitacionais" }, "T2"), "comercial");
+  assert.equal(usoDoContrato({ purpose_label: "HABITAÇÃO não permanente" }, "Loja"), "habitacao");
+  assert.equal(usoDoContrato({ purpose: "XYZ", purpose_label: "XYZ" }, "Loja"), "comercial", "desconhecido: tipologia");
+  assert.equal(usoDoContrato({ purpose: "XYZ" }, "T1"), "habitacao");
+  assert.equal(usoDoContrato({ purpose: null, purpose_label: null }, null), "a_confirmar");
+  assert.equal(usoDoContrato({}, "T2"), "habitacao");
+
+  assert.equal(taxaAutonoma({ start_date: "2025-01-01", purpose: "H_PERM" }, "Loja"), 0.25);
+  assert.equal(taxaAutonoma({ start_date: "2025-01-01", purpose: "NH" }, "T2"), 0.28);
+
+  const prazo10 = comPrazo("f1", "2024-01-01", "2034-01-01");
+  const loja = reducedRateEligibility({ ...prazo10, purpose: "H_PERM" }, "Loja", 100, "2026-01-01");
+  assert.equal(loja.eligibleRate, 0.10);
+  assert.equal(loja.annualSavings, 900, "(25% - 10%) x 6000");
+  assert.equal(reducedRateEligibility({ ...prazo10, purpose: "NH" }, "T2", 100, "2026-01-01").eligibleRate, null);
+
+  // Art. 72.º só para habitação PERMANENTE; a taxa de base da habitação mantém-se.
+  const semPrazo = { id: "f2", property_id: "p1", start_date: "2015-01-01", rent: 500, expected_end_date: null };
+  for (const fim of [
+    { purpose_label: "Habitação não permanente" },
+    { purpose: "H_PERM", purpose_label: "Habitação não  permanente" },
+    { purpose: "H_NPERM" },
+    { purpose: "H_NPERM", purpose_label: "H_NPERM" },
+  ]) {
+    const r = reducedRateEligibility({ ...prazo10, ...fim }, "T2", 100, "2026-01-01");
+    assert.equal(r.uso, "habitacao");
+    assert.equal(r.eligibleRate, null, JSON.stringify(fim));
+    assert.equal(r.annualSavings, null);
+    assert.equal(r.naoPermanente, true);
+    assert.equal(reducedRateEligibility({ ...semPrazo, ...fim }, "T2", 100, "2026-01-01").prazoDesconhecido, false);
+    assert.equal(taxaAutonoma({ start_date: "2024-01-01", ...fim }, "Loja"), 0.25);
+  }
+  const permanente = { ...prazo10, purpose: "H_OUTRO", purpose_label: "Habitação permanente" };
+  assert.equal(reducedRateEligibility(permanente, "T2", 100, "2026-01-01").eligibleRate, 0.10);
+
+  // Taxas por fração e Anexo F com finalidade.
+  const contratos = [
+    { id: "a", property_id: "loja", pf_contract_no: "1", start_date: "2024-01-01", rent: 500, purpose: "H_PERM",
+      term_kind: "prazo_certo" as const, expected_end_date: "2029-01-01" },
+    { id: "b", property_id: "casa", pf_contract_no: "2", start_date: "2024-01-01", rent: 500, purpose: "NH" },
+  ];
+  const props = new Map<string, Pick<Property, "id" | "matriz_article" | "typology">>([
+    ["loja", { id: "loja", matriz_article: null, typology: "Loja" }],
+    ["casa", { id: "casa", matriz_article: null, typology: "T2" }],
+  ]);
+  const taxas = taxasAutonomasPorFracao(contratos, props);
+  assert.deepEqual([taxas.get("loja"), taxas.get("casa")], [0.25, 0.28]);
+  const owners: PropertyOwner[] = ["loja", "casa"].map((property_id) => ({ property_id, landlord_id: "L1", quota: 100 }));
+  const recibos = contratos.map((c) => ({ property_id: c.property_id, contract_id: c.id, amount: 1_000, withholding: 0, issue_date: "2025-01-01" }));
+  const linhas = anexoFRows("L1", 2025, owners, contratos, props, recibos, [], "2026-01-01");
+  assert.deepEqual(linhas.map((l) => [l.taxaAutonoma, l.reduced.uso, l.reduced.eligibleRate]), [
+    [0.25, "habitacao", 0.15], [0.28, "comercial", null],
+  ]);
 }
 
 console.log("irs.check.ts: OK");
