@@ -76,7 +76,7 @@ async function verificarFonteParada() {
   E.contexto.snap = buildSnapshot(raw, new Date("2026-11-13T12:00:00Z"));
   const inicio = require("../../app/(app)/page.tsx").default;
   const html = renderToStaticMarkup(await inicio());
-  assert.match(html.replaceAll("<!-- -->", ""), /Herança do avô: sem recibos desde ago 2026\. Os meses seguintes não entram nesta conta \(1 fração\)/);
+  assert.match(html.replaceAll("<!-- -->", ""), /Herança do avô: sem recibos desde ago 2026\. Os meses desde então não entram nesta conta \(1 fração\)/);
   assert.match(html, /rendas#sem-informacao/);
   assert.match(html, /Este mês: 1 de 1 pagaram/, "a fonte parada fica fora da barra do mês");
 }

@@ -5,7 +5,7 @@
 // de uma vez: ler `snap.nomesCurtos[property.id]`.
 
 import { nomeProprio } from "../format";
-import { agruparPredios, nomeDaFracao, type FracaoBase } from "./predios";
+import { agruparPredios, nomeDaFracao, normalizarMorada, type FracaoBase } from "./predios";
 
 const TIPO_DE_VIA = /^(?:rua|r\.|avenida|av\.?|travessa|largo|praça|praceta)\s+(?:(?:da|do|das|dos|de)\s+)?/i;
 
@@ -15,11 +15,15 @@ export function nomeCurtoDoPredio(nome: string): string {
   return curto ? curto.charAt(0).toUpperCase() + curto.slice(1) : nome;
 }
 
+/** "Casa" ou "Garagem" sozinhos não dizem qual: junta-se a rua. */
+const GENERICO = /^(?:casa|garagem|loja|armazém|arrumo|arrecadação|apartamento|fração)$/i;
+
 /** Id da fração -> nome curto, sem repetições: o curto, depois o completo, depois numerado. */
 export function nomesCurtosDasFracoes(fracoes: FracaoBase[]): Record<string, string> {
   const opcoes = agruparPredios(fracoes).flatMap((p) => p.fracoes.map((f) => {
     const predio = nomeCurtoDoPredio(p.nome), completo = nomeDaFracao(f.property);
-    const curto = p.tipo === "terrenos" ? f.rotulo : p.fracoes.length === 1 ? predio : `${predio} · ${f.rotulo}`;
+    const rua = GENERICO.test(predio) ? normalizarMorada(f.property.address) : null;
+    const curto = rua ? `${predio}, ${nomeCurtoDoPredio(rua)}` : p.tipo === "terrenos" ? f.rotulo : p.fracoes.length === 1 ? predio : `${predio} · ${f.rotulo}`;
     return { id: f.property.id, nomes: [curto, completo] };
   }));
   const nivel = new Map(opcoes.map((o) => [o.id, 0]));

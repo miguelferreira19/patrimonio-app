@@ -28,7 +28,7 @@ const MAX_PILULAS = 4;
 function FonteParada({ f }: { f: FonteSemRecibos }) {
   const nome = f.nome.charAt(0).toUpperCase() + f.nome.slice(1);
   return <Link href="/rendas#sem-informacao" className="flex min-h-11 items-center text-[13px] text-tinta-2 underline underline-offset-2">
-    {nome}: sem recibos desde {monthLabel(f.desde)}. Os meses seguintes não entram nesta conta ({f.fracoes} {f.fracoes === 1 ? "fração" : "frações"}).
+    {nome}: sem recibos desde {monthLabel(f.desde)}. Os meses desde então não entram nesta conta ({f.fracoes} {f.fracoes === 1 ? "fração" : "frações"}).
   </Link>;
 }
 
