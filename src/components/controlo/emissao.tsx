@@ -1,6 +1,5 @@
-import Link from "next/link";
-import { Bloco, Figure, Seccao } from "@/components/kit";
-import { EmptyState, Table, Td, Th } from "@/components/ui";
+import { Bloco, Figure, Linha, Seccao } from "@/components/kit";
+import { EmptyState } from "@/components/ui";
 import { fmtNum, nomeProprio } from "@/lib/format";
 import type { atrasoDeEmissao } from "@/lib/controlo";
 import type { Contract } from "@/lib/types";
@@ -24,15 +23,12 @@ export function Contas({ emissao }: { emissao: Emissao }) {
 export function PorInquilino({ emissao, contratos }: { emissao: Emissao; contratos: Contract[] }) {
   const linhas = [...emissao.porContrato].filter(([, m]) => m.n > 0)
     .sort((a, b) => b[1].mediana - a[1].mediana || a[0].localeCompare(b[0])).slice(0, 15);
-  return <Seccao titulo="Emissão por inquilino">
-    {linhas.length ? <div className="max-w-full overflow-x-auto"><Table>
-      <thead><tr><Th>Inquilino</Th><Th className="text-right">Mediana (dias)</Th><Th className="text-right">n</Th></tr></thead>
-      <tbody>{linhas.map(([numero, m]) => {
-        const href = ligacaoDoContrato(numero, contratos);
-        const nome = nomeProprio(contratos.find((c) => c.pf_contract_no === numero)?.tenant_name);
-        return <tr key={numero}><Td>{href ? <Link className="inline-flex min-h-11 items-center" href={href}>{nome}</Link> : numero}</Td>
-          <Td className="text-right tabular-nums">{dias(m.mediana)}</Td><Td className="text-right tabular-nums">{m.n}</Td></tr>;
-      })}</tbody>
-    </Table></div> : <EmptyState>Ainda não há contratos com medição.</EmptyState>}
+  return <Seccao titulo="Emissão por inquilino" nota="Mediana de dias até à emissão">
+    {linhas.length ? <ul className="divide-y divide-regua">{linhas.map(([numero, m]) => {
+      const nome = nomeProprio(contratos.find((c) => c.pf_contract_no === numero)?.tenant_name);
+      return <li key={numero}><Linha href={ligacaoDoContrato(numero, contratos)} titulo={nome || `Contrato ${numero}`}
+        sub={`${m.n} ${m.n === 1 ? "recibo medido" : "recibos medidos"}`}
+        valor={<Figure value={dias(m.mediana)} unit="dias" escala="lg" />} /></li>;
+    })}</ul> : <EmptyState>Ainda não há contratos com medição.</EmptyState>}
   </Seccao>;
 }
