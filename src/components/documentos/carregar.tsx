@@ -119,7 +119,7 @@ export function Carregar({
             aria-label="Destino dos documentos a carregar"
             value={escopoFixo}
             onChange={(e) => setEscopoFixo(e.target.value)}
-            className="min-w-0 flex-1"
+            className="min-h-11 min-w-0 flex-1"
           >
             <option value="">Adivinhar a fração pelo nome do ficheiro</option>
             <option value={GERAL}>Geral (carteira toda)</option>
@@ -131,7 +131,7 @@ export function Carregar({
           </Select>
         )}
 
-        <label className={buttonClass({ variant: "outline", size: "sm", className: "cursor-pointer" })}>
+        <label className={buttonClass({ variant: "outline", size: "sm", className: "min-h-11 cursor-pointer" })}>
           <FileUp size={14} strokeWidth={1.75} />
           {aEnviar ? "A carregar…" : "Arquivar ficheiros"}
           <input
@@ -163,7 +163,7 @@ export function Carregar({
               <button
                 type="button"
                 onClick={() => setResultados([])}
-                className="text-tinta-3 underline hover:text-tinta-2"
+                className="min-h-11 text-tinta-3 underline hover:text-tinta-2"
               >
                 Limpar
               </button>

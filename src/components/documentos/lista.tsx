@@ -1,14 +1,14 @@
-// A LISTA de documentos arquivados, partilhada pelas duas páginas que a mostram: o
-// arquivo geral (`/documentos`) e a ficha de cada fração.
+// A LISTA de documentos arquivados, partilhada pelo arquivo (`/arquivo`) e pela ficha da fração.
 //
 // Server component, sem hooks. A leitura do bucket vive aqui em vez de em cada página
 // porque é sempre a mesma sequência (um `list()` da raiz, um `createSignedUrls()` em lote)
 // e porque a convenção de caminhos plana só é óbvia num sítio: ver `lib/documentos.ts`.
 
-import { FileText } from "lucide-react";
 import { ApagarDocumento } from "./acoes";
+import { LinhaDocumento } from "./linha";
+import { comTituloRepetido } from "./modelo";
 import { fmtDate } from "@/lib/format";
-import { BUCKET, partirCaminho } from "@/lib/documentos";
+import { BUCKET, partirCaminho, tituloDoDocumento } from "@/lib/documentos";
 import type { createClient } from "@/lib/supabase/server";
 
 type Cliente = Awaited<ReturnType<typeof createClient>>;
@@ -70,32 +70,21 @@ export function ListaDocumentos({
   docs: DocumentoArquivado[];
   isAdmin: boolean;
 }) {
+  const repetidos = comTituloRepetido(docs);
   return (
     <ul className="divide-y divide-regua">
       {docs.map((f) => (
-        <li key={f.path} className="flex items-center gap-3 py-2">
-          <FileText size={15} strokeWidth={1.5} className="shrink-0 text-tinta-3" />
-          <div className="min-w-0 flex-1">
-            {f.url ? (
-              <a
-                href={f.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block truncate text-sm text-tinta hover:text-acao hover:underline"
-              >
-                {f.nome}
-              </a>
-            ) : (
-              <span className="block truncate text-sm text-tinta-2">{f.nome}</span>
-            )}
-            <p className="text-xs text-tinta-3">
-              {[tamanho(f.bytes), f.atualizado ? fmtDate(f.atualizado.slice(0, 10)) : ""]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-          </div>
-          {isAdmin && <ApagarDocumento path={f.path} nome={f.nome} />}
-        </li>
+        <LinhaDocumento
+          key={f.path}
+          nome={f.nome}
+          titulo={tituloDoDocumento(f.nome)}
+          url={f.url}
+          repetido={repetidos.has(f.path)}
+          detalhe={[f.atualizado ? fmtDate(f.atualizado.slice(0, 10)) : "", tamanho(f.bytes)]
+            .filter(Boolean)
+            .join(" · ")}
+          acao={isAdmin && <ApagarDocumento path={f.path} nome={f.nome} />}
+        />
       ))}
     </ul>
   );

@@ -21,11 +21,11 @@ export function CartaoPredio({ p, nome, ordem, maximo }: {
   p: ResumoPredio; nome: string; ordem: OrdemImoveis; maximo: number;
 }) {
   const [primeiro, segundo] = numerosDoPredio(p, ordem);
-  const tom = tomDoPredio(p);
+  const tom = tomDoPredio(p), selos = selosDoPredio(p);
   return <Linha href={destinoDoPredio(p)} titulo={nome}
     sub={<>
-      {p.fracoes.length > 1 && `${contar(p.fracoes.length, "fração", "frações")} · `}
-      {selosDoPredio(p).map((s, i) => <span key={s.texto}>{i > 0 && " · "}<span className={TOM[s.tom]}>{s.texto}</span></span>)}
+      {p.fracoes.length > 1 && selos[0].tom === "confirmado" && `${contar(p.fracoes.length, "fração", "frações")} · `}
+      {selos.map((s, i) => <span key={s.texto}>{i > 0 && " · "}<span className={cn("whitespace-nowrap", TOM[s.tom])}>{s.texto}</span></span>)}
     </>}
     valor={primeiro && <span className="block text-right">
       {primeiro.texto}

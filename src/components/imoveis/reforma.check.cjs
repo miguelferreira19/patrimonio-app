@@ -124,7 +124,7 @@ async function verificarPredio() {
   assert.match(html, /href="\/fracoes\/C"/); assert.match(html, /‹ Imóveis/);
   const lista = await pagina("imoveis", com({ f: "atraso" }));
   assert.match(texto(lista), /Em atraso 1 Vagas 1/);
-  assert.match(texto(lista), /Ensaio 5 4 frações · 1 em atraso · 1 vaga · sem contrato na app/, "n.º 46: nome curto");
+  assert.match(texto(lista), /Ensaio 5 1 em atraso · 1 vaga · sem contrato na app/, "n.º 46: nome curto");
   await assert.rejects(pagina("imoveis/[chave]", predioDe("inexistente")), /404/);
 }
 
