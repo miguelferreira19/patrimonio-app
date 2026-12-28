@@ -15,7 +15,7 @@ function areaDoPredio(p: ResumoPredio): Omit<Area, "valor"> {
     p.renda > 0 && `renda ${fmtEur(p.renda)} por mês`,
     p.valor.rendimento !== null && `rende ${fmtPct(p.valor.rendimento, 1)} por ano`,
   ].filter(Boolean).join(" · ");
-  const tom = p.divida > 0 ? "perda" : p.baratas > 0 ? "futuro" : p.arrendadas === 0 ? "neutro" : "tinta";
+  const tom = p.divida > 0 ? "perda" : p.baratas > 0 ? "futuro" : p.renda === 0 ? "neutro" : "tinta";
   return { id: p.chave, nome: p.nome, tom, detalhe, href: destinoDoPredio(p) };
 }
 
@@ -30,12 +30,13 @@ export function vistasDoMapa(predios: ResumoPredio[]) {
 
 export type Selo = { texto: string; tom: "perda" | "futuro" | "neutro" | "confirmado" };
 
-/** Os selos de um prédio: "2 em atraso", "sem recibos", "1 vaga" ou "em dia". */
+/** Os selos de um prédio: "2 em atraso", "sem recibos", "1 vaga", "sem contrato na app" ou "em dia". */
 export function selosDoPredio(p: ResumoPredio): Selo[] {
   const selos: Selo[] = [];
   if (p.fracoesEmAtraso > 0) selos.push({ texto: `${p.fracoesEmAtraso} em atraso`, tom: "perda" });
   if (p.recibosParados) selos.push({ texto: "sem recibos", tom: "futuro" });
   if (p.vagas > 0) selos.push({ texto: `${p.vagas} ${p.vagas === 1 ? "vaga" : "vagas"}`, tom: "neutro" });
+  if (p.ocupadas > 0) selos.push({ texto: "sem contrato na app", tom: "neutro" });
   if (selos.length === 0) selos.push({ texto: p.correntes === 0 ? "sem frações arrendáveis" : "em dia", tom: "confirmado" });
   if (p.baratas > 0) selos.push({ texto: contar(p.baratas, "renda barata", "rendas baratas"), tom: "futuro" });
   return selos;

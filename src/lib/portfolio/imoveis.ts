@@ -16,7 +16,7 @@ import type { MonthCellStatus } from "../monthcell";
 
 /** Os meses de um cartão: os fechados que a app conhece, mais o mês em curso. */
 export type EstadoMes = MonthCellStatus | "curso";
-export type EstadoPredio = "atraso" | "parado" | "vaga" | "terreno" | "vendido" | "em_dia";
+export type EstadoPredio = "atraso" | "parado" | "vaga" | "sem_contrato" | "terreno" | "vendido" | "em_dia";
 
 export interface ResumoPredio {
   chave: string;
@@ -31,6 +31,8 @@ export interface ResumoPredio {
   divida: number;
   /** Frações com dívida em atraso. */
   fracoesEmAtraso: number;
+  /** As arrendadas sem contrato na app: não se sabe se pagam. */
+  ocupadas: number;
   /** Frações mesmo vazias (`estaVaga`). */
   vagas: number;
   meses: EstadoMes[];
@@ -97,6 +99,7 @@ export function resumirPredios(snap: Entrada): ResumoPredio[] {
       return !!fonte && parados.has(fonte);
     });
     const vagas = correntes.filter(estaVaga).length;
+    const ocupadas = correntes.filter(ocupadaSemContrato).length;
     const estado: EstadoPredio =
       divida > 0
         ? "atraso"
@@ -104,6 +107,8 @@ export function resumirPredios(snap: Entrada): ResumoPredio[] {
           ? "parado"
           : vagas > 0
             ? "vaga"
+            : ocupadas > 0 && comContrato.length === 0
+              ? "sem_contrato"
             : correntes.length > 0
               ? "em_dia"
               : p.fracoes.every((f) => f.property.status === "vendido")
@@ -116,7 +121,8 @@ export function resumirPredios(snap: Entrada): ResumoPredio[] {
       morada: p.morada,
       tipo: p.tipo,
       fracoes: p.fracoes,
-      arrendadas: comContrato.length + correntes.filter(ocupadaSemContrato).length,
+      arrendadas: comContrato.length + ocupadas,
+      ocupadas,
       correntes: correntes.length,
       renda: comContrato.reduce((s, f) => s + f.activeContract!.rent, 0),
       divida,
@@ -136,7 +142,7 @@ export function resumirPredios(snap: Entrada): ResumoPredio[] {
 export type FiltroImoveis = "todos" | "atraso" | "parados" | "vagas" | "atualizavel";
 export type OrdemImoveis = "valor" | "renda" | "rendimento" | "estado" | "nome";
 
-const PESO: Record<EstadoPredio, number> = { atraso: 0, parado: 1, vaga: 2, em_dia: 3, terreno: 4, vendido: 5 };
+const PESO: Record<EstadoPredio, number> = { atraso: 0, parado: 1, vaga: 2, sem_contrato: 3, em_dia: 4, terreno: 5, vendido: 6 };
 
 export function filtrarPredios(
   lista: ResumoPredio[],

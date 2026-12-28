@@ -13,6 +13,7 @@ Pedido pequeno (um ecrã, poucos ficheiros): uma conversa só, sem equipas.
 ## Donos dos ficheiros
 Um ficheiro tem um dono. Quem precisa de mudar um ficheiro de outro pede ao dono, com a mudança exata.
 Os testes de um módulo são de quem tem o módulo. Um ficheiro novo fica na pasta da equipa.
+**Um ficheiro que não esteja nesta tabela é da coordenação.**
 
 | Equipa | Pasta e porta | Ecrãs (`src/app/(app)`) | Componentes | `src/lib/portfolio` |
 |---|---|---|---|---|
@@ -22,7 +23,7 @@ Os testes de um módulo são de quem tem o módulo. Um ficheiro novo fica na pas
 | Finanças | `.worktrees/financas` · 3004 | `financas/`, `impostos`, `dinheiro`, `relatorios`; `src/app/api/irs` | `financas/`, `impostos/`, `ano/`, `rentabilidade/`, `charts`, `graficos/halteres` | `baratas`, `dependencia`, `poupanca`, `rentabilidade`, `financas-load`, `ano`, `conselhos`, `futuro`, `renda`, `ambito`; `src/lib/irs` |
 | Mais | `.worktrees/mais` · 3005 | `mais`, `senhorios`, `saude/`, `admin/` (menos `catalogo`), `controlo/`; `src/app/api/pesquisa` | `ajuda`, `pesquisa`, `controlo/`, `gestao/recibos`, `importar/` | `pesquisa`; `src/lib/controlo*`, `health` |
 
-**Só a coordenação muda:** `components/kit/`, `ui.tsx`, `forms.tsx`, `folha.tsx`, `modal.tsx`, `esqueleto.tsx`, `shell.tsx`, `destinos.ts`, `botao-feito.tsx`, `ensaio.cjs`, `carregar.cjs`, `graficos/graficos.check.cjs`, `admin/catalogo`, `globals.css`, `next.config.ts`, `package*.json`, `tsconfig*`, `scripts/`, `supabase/`, `CLAUDE.md`, `docs/equipas.md`, `lib/actions/`, `lib/supabase/`, e em `lib`: `monthcell`, `arrears`, `rent`, `calc`, `format`, `types`, `papeis`, `validar`; em `lib/portfolio`: `snapshot`, `load`, `index`, `feito`, `contagens`, `nomes`, `insights`, `predios`, `risk`, `graficos`.
+**Só a coordenação muda:** `components/kit/`, `ui.tsx`, `forms.tsx`, `folha.tsx`, `modal.tsx`, `esqueleto.tsx`, `shell.tsx`, `destinos.ts`, `botao-feito.tsx`, `ensaio.cjs`, `carregar.cjs`, `graficos/ensaio.cjs`, `admin/catalogo`, `globals.css`, `next.config.ts`, `package*.json`, `tsconfig*`, `scripts/`, `supabase/`, `CLAUDE.md`, `docs/equipas.md`, `lib/actions/`, `lib/supabase/`, e em `lib`: `monthcell`, `arrears`, `rent`, `calc`, `format`, `types`, `papeis`, `validar`; em `lib/portfolio`: `snapshot`, `load`, `index`, `feito`, `contagens`, `nomes`, `insights`, `predios`, `risk`, `graficos`, `ativo-ensaio`.
 
 Uma função que outra equipa já usa não muda de nome nem de tipo sem avisar: `git grep` antes de mexer. Acrescentar um campo opcional pode-se.
 

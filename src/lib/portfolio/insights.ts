@@ -141,7 +141,7 @@ const GERADORES: Gerador[] = [
         r: reducedRateEligibility(a.activeContract!, a.property.typology, 100, s.hoje),
       }));
     const elegiveis = todos.filter((x) => x.r.eligibleRate !== null && (x.r.annualSavings ?? 0) > 0);
-    // A taxa depende do PRAZO do contrato, e 42 não o têm registado (irs.ts). Esses não são
+    // A taxa depende do PRAZO do contrato, e muitos não o têm registado (`contratosSemPrazo().longos`, a mesma conta). Esses não são
     // poupança, são uma pergunta: quanto valeria SE o prazo for longo, à taxa de 5 anos.
     const porConfirmar = todos.filter((x) => x.r.prazoDesconhecido);
     const itens: Insight[] = [];
@@ -404,7 +404,7 @@ const GERADORES: Gerador[] = [
       kind: "fonte_parada",
       subject: f.landlord.id,
       grupo: "saber" as const,
-      titulo: `Recibos de ${f.landlord.name} parados desde ${mesPorExtenso(f.horizonte, true)}`,
+      titulo: `${f.nome.charAt(0).toUpperCase()}${f.nome.slice(1)}: sem recibos desde ${mesPorExtenso(f.desde, true)}`,
       porque: `${f.contratos} ${f.contratos === 1 ? "contrato" : "contratos"} sem recibo emitido depois de ${fmtDate(f.ultimaEmissao)}. Esses meses ficam sem informação, não em atraso, até os recibos serem emitidos.`,
       euros: f.acumulado,
       unidade: "acumulado" as const,

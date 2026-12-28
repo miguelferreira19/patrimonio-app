@@ -42,7 +42,7 @@ export default async function Imoveis({ searchParams }: { searchParams: Promise<
       <ValorTotal total={valorDaCarteira(snap)} />
       <MapaDeAreas vistas={vistasDoMapa(todos)} legenda={[
         { tom: "perda", texto: "com dívida" }, { tom: "futuro", texto: "com renda barata" },
-        { tom: "tinta", texto: "tudo normal" }, { tom: "neutro", texto: "vazio" },
+        { tom: "tinta", texto: "tudo normal" }, { tom: "neutro", texto: "sem renda na app" },
       ]} />
       <CasasVazias {...casasVazias(snap.ativos)} />
       <Pilulas ativo={ordem} itens={ORDENS.map((o) => ({ ...o, href: `/imoveis?ordem=${o.id}` }))} />

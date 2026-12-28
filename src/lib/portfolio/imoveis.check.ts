@@ -54,6 +54,10 @@ assert.equal(p20.estado, "em_dia");
 assert.equal(predios.find((p) => p.chave === "1-U-30")!.estado, "parado");
 assert.equal(predios.find((p) => p.tipo === "terrenos")!.estado, "terreno");
 
+const [ocupado] = resumirPredios({ ...snap, ativos: [ativo("z", "1-U-90")] as unknown as Snapshot["ativos"] });
+assert.equal(ocupado.estado, "sem_contrato", "arrendada sem contrato na app: não se diz que está em dia");
+assert.equal(ocupado.vagas, 0);
+
 // C. Filtros e ordem.
 assert.deepEqual(filtrarPredios(predios, { filtro: "atraso" }).map((p) => p.chave), ["1-U-10"]);
 assert.deepEqual(filtrarPredios(predios, { filtro: "vagas" }).map((p) => p.chave), ["1-U-10"]);

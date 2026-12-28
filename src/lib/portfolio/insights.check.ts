@@ -272,7 +272,8 @@ const fila = construirFila(snap);
   assert.ok(aviso, "um aviso de fonte parada");
   assert.equal(aviso!.euros, 300 * 3, "abr, mai e jun (até à fronteira global), não até julho");
   assert.equal(aviso!.confianca, "assumido", "não soma ao número de topo");
-  assert.deepEqual(s.cobertura.fontesParadas, [{ nome: "Miguel", horizonte: "2026-03-01" }]);
+  assert.deepEqual(s.cobertura.fontesParadas, [{ nome: "herança do avô", horizonte: "2026-03-01" }]);
+  assert.equal(aviso!.titulo, "Herança do avô: sem recibos desde abril de 2026", "o mesmo nome e mês do Início");
   assert.equal(s.fronteiraComum, "2026-03-01");
 }
 

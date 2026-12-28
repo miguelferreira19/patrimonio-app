@@ -39,6 +39,7 @@ import {
   type VacancyGap,
 } from "../calc";
 import { addMonthsKey, lastMonthsKeys, monthKeyFromDate } from "../format";
+import { nomeDaFonte } from "./insights";
 import { nomesCurtosDasFracoes } from "./nomes";
 import { monthCellStatus, type MonthCellData } from "../monthcell";
 import { acumuladoDoAno, type PontoAcumulado } from "./renda";
@@ -519,7 +520,7 @@ export function buildSnapshot(raw: RawData, today: Date, options: SnapshotOption
       recibosOrfaos: raw.orphanReceipts,
       fontesParadas: fontes
         .filter((f) => f.parada && f.contratos > 0)
-        .map((f) => ({ nome: f.landlord.name, horizonte: f.horizonte })),
+        .map((f) => ({ nome: nomeDaFonte(f.landlord.name), horizonte: f.horizonte })),
     },
     ativos,
     nomesCurtos: nomesCurtosDasFracoes(ativos),

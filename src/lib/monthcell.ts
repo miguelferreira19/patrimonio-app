@@ -153,9 +153,8 @@ export function monthCellStatus({
   if (!activeInMonth) return "fora";
   if (horizon === null || month > horizon) return "futuro";
   if (isMonthSettled(paid, expected)) return "pago";
-  if (porEsclarecer(month, ultimoPago)) return "esclarecer";
   // EPSILON_EUR (1 €) e não `> 0`: abaixo disso é ruído de cêntimos de um recibo
   // repartido, não um pagamento parcial. Mesmo limiar de arrears.ts.
   if (paid >= EPSILON_EUR) return "parcial";
-  return "falta";
+  return porEsclarecer(month, ultimoPago) ? "esclarecer" : "falta";
 }

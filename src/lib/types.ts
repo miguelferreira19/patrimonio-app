@@ -78,6 +78,7 @@ export interface Contract {
   term_source?: string | null;
   terms_confirmed_at?: string | null;
   /** Do Portal das Finanças (importar_portal.py). */
+  purpose?: string | null;
   purpose_label?: string | null;
   withholding_regime?: string | null;
 }

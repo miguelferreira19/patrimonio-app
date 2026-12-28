@@ -109,6 +109,7 @@ function status(over: Partial<Parameters<typeof monthCellStatus>[0]> = {}) {
   assert.equal(monthCellStatus({ ...celula, ultimoPago: "2026-07-01" }), "esclarecer");
   assert.equal(monthCellStatus({ ...celula, ultimoPago: "2026-04-01" }), "falta");
   assert.equal(monthCellStatus({ ...celula, paid: 400, ultimoPago: "2026-07-01" }), "pago");
+  assert.equal(monthCellStatus({ ...celula, paid: 200, ultimoPago: "2026-07-01" }), "parcial", "há recibo: não se diz que falta");
   assert.equal(estadoDoMes({ ...base, vencido: true, conhecido: true, pagoDepois: true }), "por_esclarecer");
   assert.equal(estadoDoMes({ ...base, vencido: true, conhecido: false, pagoDepois: true }), "sem_info");
 }

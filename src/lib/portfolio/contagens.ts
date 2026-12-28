@@ -1,7 +1,7 @@
 // AS CONTAGENS que vários ecrãs mostram. Módulo PURO. Uma pergunta, um número: quem precisar
-// de uma parte diz que parte é ("24 dos 42 contratos sem prazo").
+// de uma parte diz que parte é.
 
-import { reducedRateEligibility } from "../irs";
+import { classifyUso, reducedRateEligibility } from "../irs";
 import type { Contract } from "../types";
 import { fonteParadaDoContrato } from "./insights";
 import { devedores } from "./inquilinos";
@@ -13,11 +13,12 @@ export function semPrazoRegistado(c: Pick<Contract, "term_kind" | "expected_end_
   return c.term_kind !== "sem_termo" && !(c.term_kind === "prazo_certo" && c.expected_end_date);
 }
 
-/** `total`: contratos ativos sem prazo. `porEsclarecer`: a parte que pode ter taxa reduzida de
- *  IRS (habitação com 5 ou mais anos de casa). */
-export function contratosSemPrazo(snap: Pick<Snapshot, "correntes" | "hoje">): { total: number; porEsclarecer: number } {
+/** Contratos ativos sem prazo. `habitacao`: os que interessam ao IRS. `longos`: desses, os que já
+ *  levam 5 ou mais anos e podem ter taxa reduzida, que são os que vale a pena confirmar. */
+export function contratosSemPrazo(snap: Pick<Snapshot, "correntes" | "hoje">): { total: number; habitacao: number; longos: number } {
   const sem = snap.correntes.filter((a) => a.activeContract && semPrazoRegistado(a.activeContract));
-  return { total: sem.length, porEsclarecer: sem.filter((a) =>
+  return { total: sem.length, habitacao: sem.filter((a) => classifyUso(a.property.typology) === "habitacao").length,
+    longos: sem.filter((a) =>
     reducedRateEligibility(a.activeContract!, a.property.typology, 100, snap.hoje).prazoDesconhecido).length };
 }
 
