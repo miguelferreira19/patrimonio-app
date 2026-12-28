@@ -35,7 +35,7 @@ function Partes({ m }: { m: MesComAnterior }) {
 /** A diferença só se diz num mês completo: com renda por entrar, a comparação seria falsa. */
 function Comparacao({ m }: { m: MesComAnterior }) {
   if (typeof m.anoAnterior !== "number") return null;
-  const completo = !m.emAtraso && !m.porReceber && !m.semRecibos;
+  const completo = !m.incompleto && !m.emAtraso && !m.porReceber && !m.semRecibos;
   const diferenca = Math.round(m.recebido) - Math.round(m.anoAnterior);
   return (
     <p className="mt-2 text-[13px] text-tinta-2">

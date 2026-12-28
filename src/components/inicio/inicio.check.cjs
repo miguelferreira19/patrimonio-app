@@ -45,6 +45,32 @@ function verificarLimiteDeCartas() {
   assert.deepEqual(dias, [...dias].sort(), "por data limite");
 }
 
+/** Dois contratos do mesmo inquilino, um deles com a carta já enviada: só se pede a outra. */
+function verificarDoisContratos() {
+  const { cobrancas } = require("../../lib/portfolio/cobrar.ts");
+  const { raw } = E.ensaio(true), hoje = new Date("2026-11-13T12:00:00Z");
+  raw.properties.push({ ...raw.properties[0], id: "p9" });
+  raw.contracts.push({ ...raw.contracts[0], id: "c9", property_id: "p9", rent: 200 });
+  raw.payments.push(...raw.payments.filter((p) => p.contract_id === "c1" && p.ref_month < "2026-06-01")
+    .map((p) => ({ ...p, id: `c9:${p.id}`, contract_id: "c9", amount: 200 })));
+  const antes = buildSnapshot(raw, hoje), [devedor] = cobrancas(antes);
+  assert.deepEqual(devedor.cartas.map((c) => c.tipo).sort(), ["interpelacao", "lembrete"]);
+  assert.match(tarefasDoInicio(antes, [], false, true)[0].titulo, /Enviar interpelação/);
+  const feita = devedor.cartas.find((c) => c.tipo === "interpelacao").chaveFeito;
+  const [t] = tarefasDoInicio(buildSnapshot({ ...raw, insightState: marcar(feita) }, hoje), [], false, true);
+  assert.deepEqual([t.titulo, t.sub, t.valor], ["Enviar lembrete a João Silva", "1 mês em atraso", 500]);
+}
+
+/** Nada em dívida, mas com uma fonte parada: não se diz "Tudo em dia". */
+function verificarSemDivida() {
+  const { QuemDeveInicio } = require("./resumo.tsx");
+  const q = { total: 0, inquilinos: 0, predios: [], emDia: 0, pagos: 1, contratos: 1, faltam: [], semRecibos: [] };
+  const ver = (over) => renderToStaticMarkup(React.createElement(QuemDeveInicio, { q: { ...q, ...over }, hoje: "2026-11-13" }));
+  assert.match(ver({}), /Tudo em dia/);
+  const parada = ver({ semRecibos: [{ id: "h", nome: "herança do avô", desde: "2026-08-01" }] });
+  assert.match(parada, /Nada em atraso/); assert.match(parada, /Sem contar herança do avô, sem recibos desde ago 2026/);
+}
+
 const limpo = (html) => html.replaceAll("<!-- -->", "");
 const marcar = (...chaves) => chaves.map((subject) => ({ kind: "prazo", subject, dismissed_at: "2026-11-13T09:00:00Z", snoozed_until: null }));
 
@@ -168,6 +194,8 @@ function verificarSemana() {
 verificarSemana();
 verificarTarefas();
 verificarLimiteDeCartas();
+verificarDoisContratos();
+verificarSemDivida();
 verificarPaginas().then(verificarFeito).then(verificarFonteParada).then(verificarTotais)
   .then(() => console.log("OK: Início, totais, quem deve, fontes, cartas sugeridas, limite de 3 linhas, feito em todo o lado, últimos 7 dias e vazios (SSR sintético)."))
   .catch((erro) => { console.error(erro); process.exitCode = 1; });

@@ -98,4 +98,23 @@ for (const m of r.slice(0, -1)) {
 // Dias 1 a 7: outubro ainda não é atraso, mas também não está completo. É por receber.
 const dia5 = entradasPorMes(buildSnapshot(raw, new Date("2026-11-05T12:00:00Z"))).find((m) => m.mes === "2026-10-01")!;
 assert.deepEqual([dia5.emAtraso, dia5.porReceber], [0, 600]);
+// Buraco com meses pagos depois: por esclarecer. Não é dívida, mas o mês não está completo.
+const semSetembro = { ...raw, payments: payments.filter((p) => p.id !== "k-2026-09-01") };
+const comBuraco = entradasPorMes(buildSnapshot({ ...semSetembro, paymentsRecentes: semSetembro.payments }, new Date("2026-11-13T12:00:00Z")));
+const setembro = comBuraco.find((m) => m.mes === "2026-09-01")!;
+assert.equal(setembro.incompleto, true);
+assert.equal(setembro.emAtraso, 600, "não passou a dívida");
+const soK = entradasPorMes(buildSnapshot({ ...raw, contracts: [k] }, new Date("2026-11-13T12:00:00Z")));
+assert.equal(soK.find((m) => m.mes === "2026-09-01")!.incompleto, undefined, "um mês todo pago está completo");
+
+// Quem pagou e saiu a meio do mês conta no que entrou, como nos outros meses.
+const saiu = { ...x, id: "saiu", start_date: "2024-01-01", end_date: "2026-11-20" };
+const pagou = [...payments, { ...pagos(k, MES)[0], id: "saiu-nov", contract_id: "saiu", ref_month: MES, amount: 250 }];
+const comSaida = buildSnapshot({ ...raw, contracts: [...contratos, saiu], payments: pagou, paymentsRecentes: pagou }, new Date("2026-11-13T12:00:00Z"));
+assert.equal(entradasPorMes(comSaida).at(-1)!.recebido, 350, "100 de k e 250 de quem saiu");
+
+// Janeiro: a janela atravessa o ano e o mês corrente é o último.
+const janeiro = entradasPorMes(buildSnapshot(raw, new Date("2027-01-10T12:00:00Z")), payments);
+assert.equal(janeiro.at(-1)!.mes, "2027-01-01");
+assert.equal(janeiro.at(-1)!.emAtraso, 0);
 console.log("entradas.check.ts: OK (atraso na janela, por receber parcial, stale, fonte parada)");

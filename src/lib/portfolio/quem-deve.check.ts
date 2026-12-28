@@ -41,7 +41,7 @@ function snapshot(hoje: string) {
   assert.deepEqual(q.predios.map((p) => p.valor), [1000, 300], "ordenados por valor");
   assert.deepEqual(q.predios[0].linhas[0].meses, ["2026-09-01", "2026-10-01"]);
   assert.equal(q.predios[0].linhas[0].chave, "nome:a");
-  assert.equal(q.predios[0].linhas[0].fracao, "1.º Esq.");
+  assert.equal(q.predios[0].linhas[0].casa, snap.nomesCurtos.p1);
   assert.equal(q.predios.reduce((s, p) => s + p.valor, 0), q.total);
   assert.equal(q.pagos, 1);
   assert.equal(q.contratos, 3);

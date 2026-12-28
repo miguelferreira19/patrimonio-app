@@ -47,6 +47,9 @@ function comparacao() {
   const incompleto = texto(mostra(mes("2026-11-01", { recebido: 900, porReceber: 100, anoAnterior: 1200 })));
   assert.match(incompleto, /novembro de 2025: 1 ?200 €/);
   assert.doesNotMatch(incompleto, /mais|menos|igual|%/);
+  const porEsclarecer = texto(mostra(mes("2026-09-01", { recebido: 900, incompleto: true, anoAnterior: 1200 })));
+  assert.match(porEsclarecer, /setembro de 2025: 1 ?200 €/);
+  assert.doesNotMatch(porEsclarecer, /mais|menos|igual/);
   assert.match(texto(mostra(mes("2027-01-01", { recebido: 5, anoAnterior: 5 }))), /janeiro de 2026: 5 €, igual/);
 }
 

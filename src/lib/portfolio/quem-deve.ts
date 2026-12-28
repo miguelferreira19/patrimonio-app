@@ -15,8 +15,6 @@ export interface DividaDeFracao {
   /** Chave do inquilino (leva à ficha). */
   chave: string;
   nome: string;
-  /** A fração dentro do prédio ("1.º Esq."). */
-  fracao: string;
   /** Nome curto e único da casa (`snap.nomesCurtos`). */
   casa: string;
   /** Meses em falta ("YYYY-MM-01"), por ordem. */
@@ -39,7 +37,6 @@ export interface FonteSemRecibos {
   nome: string;
   /** Primeiro mês sem recibos. */
   desde: string;
-  fracoes: number;
 }
 
 /** Um contrato que ainda não pagou o mês corrente. Não é dívida. */
@@ -76,7 +73,7 @@ export function quemDeve(snap: Snapshot): QuemDeve {
       const predio = porPredio.get(chave) ?? { chave, nome: nomes.get(chave) ?? rotuloDaFracao(c.property), valor: 0, linhas: [] };
       predio.valor += c.divida;
       predio.linhas.push({
-        chave: d.chave, nome: nomeCurtoDaPessoa(c.contract.tenant_name), fracao: rotuloDaFracao(c.property),
+        chave: d.chave, nome: nomeCurtoDaPessoa(c.contract.tenant_name),
         casa: snap.nomesCurtos[c.property.id], valor: c.divida,
         meses: Array.from({ length: c.meses }, (_, i) => addMonthsKey(c.desde, i)),
         semRecibosDesde: fonteParadaDoContrato(snap, c.contract.id)?.desde ?? null,
@@ -103,7 +100,6 @@ export function quemDeve(snap: Snapshot): QuemDeve {
       id: f.landlord.id,
       nome: f.nome,
       desde: f.desde,
-      fracoes: f.contratos,
     })),
   };
 }

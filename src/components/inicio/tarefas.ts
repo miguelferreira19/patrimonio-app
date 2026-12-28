@@ -2,7 +2,7 @@ import { endOfMonthISO, monthLabel } from "@/lib/format";
 import { somarDias, type PrazoDoAno } from "@/lib/portfolio/agenda";
 import { rendasBaratas } from "@/lib/portfolio/baratas";
 import { calendarioDaCarteira, porData } from "@/lib/portfolio/calendario";
-import { ROTULO_DA_CARTA_SUGERIDA } from "@/lib/portfolio/carta-sugerida";
+import { cartaSugerida, ROTULO_DA_CARTA_SUGERIDA } from "@/lib/portfolio/carta-sugerida";
 import { cobrancas, type DevedorACobrar } from "@/lib/portfolio/cobrar";
 import { feitosDaCarteira } from "@/lib/portfolio/feito";
 import { rotaDoInquilino } from "@/lib/portfolio/inquilinos";
@@ -27,6 +27,13 @@ const DIAS_NO_INICIO = 30, DIAS_NAS_TAREFAS = 90;
 
 const contar = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 const diaCurto = (iso: string) => `${Number(iso.slice(8, 10))} ${monthLabel(iso, false)}`;
+
+/** Só com as cartas que faltam enviar: um inquilino com dois contratos pode já ter uma feita. */
+function porEnviarDe(d: DevedorACobrar): DevedorACobrar {
+  const cartas = d.cartas.filter((c) => c.feitaEm === null);
+  const meses = Math.max(...cartas.map((c) => c.meses));
+  return { ...d, cartas, meses, tipo: cartaSugerida(meses), divida: cartas.reduce((s, c) => s + c.divida, 0) };
+}
 
 const cobrar = (d: DevedorACobrar): TarefaDoInicio => ({
   id: `carta:${d.chave}`, grupo: "cobrar", dia: null, href: rotaDoInquilino(d.chave),
@@ -54,13 +61,16 @@ function cartasDeSubida(snap: Snapshot): TarefaDoInicio[] {
   const cartas = rendasBaratas(snap).cartas.filter((c) => !feitos.has(c.chaveFeito));
   if (cartas.length === 0) return [];
   const ja = cartas.filter((c) => c.enviarAte === null).length;
+  const confirmar = cartas.filter((c) => c.semRecibosDesde !== null).length;
   const primeira = cartas.find((c) => c.enviarAte !== null)?.enviarAte;
   return [{
     id: "cartas-de-subida", grupo: "prazos", href: "/financas?tab=baratas",
     dia: cartas[0].enviarAte ?? snap.hoje, quando: ja > 0 ? "Já" : undefined,
     titulo: cartas.length === 1 ? `Enviar carta de subida de renda a ${nomeCurtoDaPessoa(cartas[0].inquilino)}`
       : `Enviar ${cartas.length} cartas de subida de renda`,
-    sub: ja > 0 && primeira ? `${ja} já. Das outras, a primeira até ${diaCurto(primeira)}` : undefined,
+    sub: [ja > 0 && primeira && `${ja} já. Das outras, a primeira até ${diaCurto(primeira)}.`,
+      confirmar > 0 && (cartas.length === 1 ? "Confirma primeiro a renda: está sem recibos."
+        : `Confirma primeiro a renda em ${confirmar}: ${confirmar === 1 ? "está" : "estão"} sem recibos.`)].filter(Boolean).join(" ") || undefined,
     valor: cartas.reduce((s, c) => s + Math.round((c.nova - c.renda) * 1200), 0) / 100, unidade: "a mais por ano",
   }];
 }
@@ -97,7 +107,7 @@ const porPrazo = (a: TarefaDoInicio, b: TarefaDoInicio) => (a.dia ?? "9999").loc
 export function tarefasDoInicio(
   snap: Snapshot, prazos: PrazoDoAno[], isAdmin: boolean, todas = false,
 ): TarefaDoInicio[] {
-  const porEnviar = cobrancas(snap).filter((d) => !d.feito);
+  const porEnviar = cobrancas(snap).filter((d) => !d.feito).map(porEnviarDe);
   const subida = cartasDeSubida(snap), calendario = datas(prazos);
   const ate = (dias: number) => calendario.filter((t) => t.dia! <= somarDias(snap.hoje, dias));
   if (!todas) return [...cobrarNumaLinha(porEnviar, snap.hoje), ...subida, ...ate(DIAS_NO_INICIO)]

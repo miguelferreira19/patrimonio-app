@@ -8,7 +8,11 @@ import { devedores } from "./inquilinos";
 import { resumoDoSnapshot } from "./mes";
 import type { Snapshot } from "./snapshot";
 
-export type MesComAnterior = MesDeEntradas & { anoAnterior?: number | null };
+export type MesComAnterior = MesDeEntradas & {
+  anoAnterior?: number | null;
+  /** Falta alguma renda, mesmo que não seja dívida (por esclarecer: sem recibo, com meses pagos depois). */
+  incompleto?: boolean;
+};
 
 /** Os 12 meses do snapshot, com o que entrou, o que está em atraso e o que não se sabe.
  *  Com `historico` (todos os pagamentos) junta o mesmo mês do ano anterior. */
@@ -29,14 +33,14 @@ export function entradasPorMes(snap: Snapshot, historico?: RollPayment[]): MesCo
   return meses;
 }
 
-/** O mês corrente sai dos baldes do resumo do mês: os mesmos números das Rendas. */
+/** O que falta no mês corrente sai dos baldes do resumo do mês. O que entrou é o do `fluxo`, como
+ *  nos outros meses: conta também quem pagou e saiu a meio do mês. */
 function usarCascata(snap: Snapshot, meses: MesComAnterior[]): void {
   const resumo = resumoDoSnapshot(snap);
   const atual = meses.find((m) => m.mes === resumo.mes);
   if (!atual) return;
   const balde = Object.fromEntries(resumo.cascata.baldes.map((b) => [b.chave, b.valor]));
   Object.assign(atual, {
-    recebido: balde.recebido,
     emAtraso: 0,
     porReceber: balde.por_receber,
     semRecibos: balde.sem_informacao,
@@ -65,7 +69,7 @@ function somarAtraso(snap: Snapshot, porMes: Map<string, MesDeEntradas>): void {
 /** O que falta sem ser dívida: sem recibos (fonte parada, depois do horizonte dela) ou, nos dias
  *  1 a 7, o mês anterior ainda por receber (`mesVencido`). O mês corrente não passa por aqui
  *  (ver `usarCascata`). Mesma regra de "pago" do resumo do mês (mes.ts). */
-function somarFalta(snap: Snapshot, meses: MesDeEntradas[]): void {
+function somarFalta(snap: Snapshot, meses: MesComAnterior[]): void {
   const fechados = meses.filter((m) => m.mes < `${snap.hoje.slice(0, 7)}-01`);
   const paradas = new Map(snap.fontes.filter((f) => f.parada).map((f) => [f.landlord.id, f.horizonte]));
   const pago = new Map<string, number>();
@@ -79,10 +83,11 @@ function somarFalta(snap: Snapshot, meses: MesDeEntradas[]): void {
     const horizonte = paradas.get(snap.fonteDoContrato[c.id]);
     const esperado = snap.expectedByContract[c.id] ?? c.rent;
     for (const m of fechados) {
-      const falta = horizonte ? m.mes > horizonte : !mesVencido(m.mes, snap.hoje);
-      if (!falta || !contractActiveInMonth(c, m.mes)) continue;
       const entrou = pago.get(`${c.id}|${m.mes}`) ?? 0;
-      if (!isMonthSettled(entrou, esperado)) m[horizonte ? "semRecibos" : "porReceber"] += Math.max(0, esperado - entrou);
+      if (!contractActiveInMonth(c, m.mes) || isMonthSettled(entrou, esperado)) continue;
+      const falta = horizonte ? m.mes > horizonte : !mesVencido(m.mes, snap.hoje);
+      if (falta) m[horizonte ? "semRecibos" : "porReceber"] += Math.max(0, esperado - entrou);
+      else if ((a.arrears?.cadence ?? 1) === 1) m.incompleto = true;
     }
   }
 }

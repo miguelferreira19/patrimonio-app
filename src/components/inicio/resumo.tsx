@@ -33,7 +33,10 @@ export function QuemDeveInicio({ q, hoje }: { q: QuemDeve; hoje: string }) {
     <div className="destaque">
       <Bloco tom={q.total > 0 ? "perda" : "tinta"} rotulo={q.total > 0
         ? `Em atraso · ${q.inquilinos} ${q.inquilinos === 1 ? "inquilino" : "inquilinos"}` : undefined}
-        valor={q.total > 0 ? <Money value={q.total} escala="hero" className={MOEDA_HERDADA} /> : "Tudo em dia"} />
+        valor={q.total > 0 ? <Money value={q.total} escala="hero" className={MOEDA_HERDADA} />
+          : q.semRecibos.length > 0 ? "Nada em atraso" : "Tudo em dia"}
+        legenda={q.total === 0 && q.semRecibos.length > 0
+          ? `Sem contar ${q.semRecibos.map((f) => f.nome).join(" e ")}, sem recibos desde ${monthLabel(q.semRecibos[0].desde)}` : undefined} />
     </div>
     {devedores.length > 0 && <ul className="stagger divide-y divide-regua">
       {devedores.map((d) => <li key={d.chave}>
