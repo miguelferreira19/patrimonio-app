@@ -62,6 +62,12 @@ Na pasta da equipa, em Git Bash:
 
 Os checks de ecrã correm quatro de cada vez. Para um só: `node src/components/rendas/rendas.check.cjs`.
 
+## Vez no computador
+O computador não aguenta cinco equipas a testar ao mesmo tempo. No máximo dois servidores `dev` e um `npm run check` completo de cada vez.
+- Tirar a vez com `mkdir` em `.worktrees/`: `.vez-browser-1` ou `.vez-browser-2` para o `dev`, `.vez-testes` para os testes completos e o `build`. Se o `mkdir` falhar, está ocupada: esperar.
+- Pôr lá dentro um ficheiro com o nome da equipa e a hora. Apagar a pasta no fim, e só a própria.
+- Desligar o `dev` assim que se acaba de ver ecrãs. Pelo meio, correr só os testes da área.
+
 ## Entrega
 Uma mensagem à coordenação com: ramo e último commit; cada número com "feito" ou o que falta; pedidos a ficheiros de outros; o que se verificou e como; o que não se conseguiu verificar. Nada de "deve funcionar".
 
