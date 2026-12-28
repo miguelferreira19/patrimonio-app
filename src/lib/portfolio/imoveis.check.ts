@@ -1,6 +1,6 @@
 // Self-check de imoveis.ts. Corre com `npm run check`.
 import assert from "node:assert/strict";
-import { casasVazias, filtrarPredios, piorEstado, resumirPredios } from "./imoveis";
+import { casasVazias, filtrarPredios, piorEstado, resumirPredios, vagaDaFracao } from "./imoveis";
 import type { MonthCellStatus } from "../monthcell";
 import type { Snapshot } from "./snapshot";
 
@@ -66,6 +66,12 @@ assert.deepEqual(filtrarPredios(predios, { senhorio: "L2" }).map((p) => p.chave)
 const porEstado = filtrarPredios(predios, {}).map((p) => p.estado);
 assert.deepEqual(porEstado, ["atraso", "parado", "em_dia", "terreno"], "atraso primeiro, terrenos no fim");
 assert.equal(filtrarPredios(predios, { ordem: "renda" })[0].chave, "1-U-10");
+assert.deepEqual(filtrarPredios(predios, { filtro: "baratas" }).map((p) => p.chave), ["1-U-10"]);
+{
+  const p30 = predios.find((p) => p.chave === "1-U-30")!;
+  const chaves = filtrarPredios([p20, p30, { ...p30, chave: "vaga", vagas: 1 }, { ...p20, chave: "maior", valor: { ...p20.valor, valor: 90000 } }], {});
+  assert.deepEqual(chaves.map((p) => p.chave), ["vaga", "1-U-30", "maior", "1-U-20"], "fonte parada não esconde a casa vaga; em dia, o de maior valor primeiro");
+}
 assert.deepEqual(filtrarPredios(predios, { filtro: "parados" }).map((p) => p.chave), ["1-U-30"]);
 assert.equal(filtrarPredios([{ ...p10, recibosParados: true }], { filtro: "parados" }).length, 1, "atraso não esconde uma fonte parada");
 
@@ -93,5 +99,8 @@ assert.deepEqual(vazias.ocupadas.map((c) => c.ativo.property.id), ["i"], "arrend
 assert.equal(vazias.anexos, 1);
 assert.equal(vazias.outras, 1, "uma loja vazia não desaparece");
 assert.equal(vazias.casas[0].podiaRender, 400, "sem contrato anterior: mediana × área");
+assert.equal(vazias.casas[0].fonteDaRenda, "mercado");
+const anterior = vagaDaFracao({ ...vazias.casas[0].ativo, contracts: [{ rent: 250 }], vazios: [{ gapStart: "2026-03-01", gapEnd: null }] } as unknown as Snapshot["ativos"][number]);
+assert.deepEqual([anterior.podiaRender, anterior.fonteDaRenda, anterior.desde], [250, "contrato", "2026-03-01"]);
 
 console.log("imoveis.check.ts: OK (A a E)");
