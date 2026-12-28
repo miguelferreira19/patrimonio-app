@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Barra, Bloco, Linha, MesesEmFalta, Money, Seccao } from "@/components/kit";
 import { fmtPct, monthLabel } from "@/lib/format";
 import type { Sinal } from "@/lib/portfolio/antecipar";
@@ -78,10 +77,8 @@ export function SemInformacao({ q, contagem }: { q: QuemDeve; contagem: { inquil
   if (q.semRecibos.length === 0) return null;
   const fontes = q.semRecibos.map((f) => `${f.nome.charAt(0).toUpperCase()}${f.nome.slice(1)}: sem recibos desde ${monthLabel(f.desde)}`);
   const { inquilinos: n, devedores: d } = contagem;
-  return <Link href="/rendas#sem-informacao" className="flex min-h-11 flex-col justify-center py-1 text-[13px] text-tinta-2">
-    <span className="font-semibold text-tinta underline underline-offset-2">{fontes.join(". ")}</span>
-    <span>{n} {n === 1 ? "inquilino" : "inquilinos"} sem informação{d > 0 && `, mais ${d} que já ${d === 1 ? "estava" : "estavam"} em atraso`}. Esses meses não contam como dívida.</span>
-  </Link>;
+  return <Linha href="/rendas#sem-informacao" titulo={fontes.join(". ")}
+    sub={`${n} ${n === 1 ? "inquilino" : "inquilinos"} sem informação${d > 0 ? `, mais ${d} que já ${d === 1 ? "estava" : "estavam"} em atraso` : ""}. Esses meses não contam como dívida.`} />;
 }
 
 export function QuantoVale({ v }: { v: ValorDoConjunto }) {
