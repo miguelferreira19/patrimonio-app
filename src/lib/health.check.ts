@@ -2,7 +2,7 @@
 // Mesmo espírito do arrears.check.ts: sem framework, só os casos que, se se partirem num
 // refactor, transformam a página num alarme falso (ou pior, num silêncio falso).
 import assert from "node:assert/strict";
-import { computeHealth, groupByKind, overlaps, type HealthInput } from "./health";
+import { computeHealth, groupByKind, overlaps, KIND_LABEL, KIND_ORDER, type HealthInput } from "./health";
 import type { ArrearsRow } from "./arrears";
 import type { Contract, Property, PropertyOwner } from "./types";
 
@@ -294,3 +294,47 @@ console.log("health: casos OK (A, B, C, C2, C3, C4, D, E, F, G, H, I, J)");
 
 assert.ok(run({ contracts: [contract("sem-nif", { tenant_nif: null })] }).some((i) => i.kind === "inquilino_incompleto"));
 assert.ok(!run({ properties: [property("p1", { quota_remainder_kind: "externa" })], owners: [{ property_id: "p1", landlord_id: "l", quota: 50 }] }).some((i) => i.kind === "quotas"));
+
+// K) TEXTOS (n.º 44): PT-PT sem calão, sem códigos nem datas ISO, em duas frases no máximo.
+{
+  const nomes = ["p1", "p2", "p3", "p4", "p5", "p6", "p7"];
+  const todos = run({
+    properties: nomes.map((id) => property(id, id === "p7" ? { area_m2: null, vpt: null } : {})),
+    contracts: [
+      contract("a", { property_id: "p1", tenant_name: "ANA DOS SANTOS", tenant_nif: null, term_kind: "desconhecido" }),
+      contract("b", { property_id: "p1", tenant_name: "RUI MELO", start_date: "2024-02-01" }),
+      contract("c", { property_id: "p2", end_date: "2026-01-15" }),
+      contract("d", { property_id: "p3", rent: 0 }),
+      contract("e", { property_id: "p4", rent: 175 }),
+      contract("f", { property_id: "p5", rent: 1400 }),
+    ],
+    arrears: [
+      arrearsRow({ contractId: "z", propertyId: "p6", tenantName: "EVA LUZ", stale: true, streak: 1 }),
+      arrearsRow({ contractId: "g", propertyId: "p6", rent: 1600, expectedRent: 1200 }),
+    ],
+    owners: [
+      { property_id: "p1", landlord_id: "l1", quota: 66.7 },
+      { property_id: "p2", landlord_id: "l1", quota: 120 },
+    ],
+    rendaObservada: { e: { valor: 1331, vezes: 18 }, f: { valor: 1100, vezes: 12 } },
+    orphanReceipts: 1,
+  });
+  assert.deepEqual(groupByKind(todos).map(([k]) => k), KIND_ORDER, "a varredura tem de cobrir todos os tipos");
+  for (const i of todos) {
+    const texto = `${i.title} ${i.detail}`;
+    assert.doesNotMatch(texto, /EUR|\d{4}-\d{2}|\/mes|tipica|dar baixa|dá baixa|órfão|zombie|snapshot|·|—|–/i, texto);
+    assert.doesNotMatch(texto, /ANA DOS|RUI MELO|EVA LUZ/, "nomes com nomeProprio");
+    assert.ok(i.detail.split(/[.!?](?=\s|$)/).filter((f) => f.trim()).length <= 2, `duas frases: ${i.detail}`);
+  }
+  const de = (kind: string) => todos.filter((i) => i.kind === kind).map((i) => i.detail).join(" ");
+  assert.match(de("contrato_zombie"), /há 1 mês\./);
+  assert.match(de("contrato_expirado"), /15\/01\/2026/);
+  assert.match(de("renda_errada"), /1\s156,00\s€/);
+  assert.match(de("quotas"), /120%/);
+  assert.match(de("quotas"), /66,7%/);
+  assert.match(de("quotas"), /33,3%/);
+  assert.match(de("contratos_sobrepostos"), /Ana dos Santos/);
+  const recibos = todos.find((i) => i.kind === "recibos_orfaos")!;
+  assert.equal(recibos.title, "1 recibo");
+  for (const rotulo of Object.values(KIND_LABEL)) assert.doesNotMatch(rotulo, /órfão|zombie|—/i);
+}

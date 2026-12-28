@@ -7,7 +7,7 @@
 // `expectedRent`), em vez de reimplementar essa análise.
 
 import type { ArrearsRow } from "./arrears";
-import { fmtEur, fmtNum } from "./format";
+import { fmtDate, fmtEur, fmtPct, nomeProprio } from "./format";
 import { isCurrentProperty, missingFichaFields } from "./calc";
 import { DESALINHAMENTO_MIN, REPETICOES_MIN, desalinhamentoDaRenda, type RendaObservada } from "./rent";
 import type { Contract, Property, PropertyOwner } from "./types";
@@ -39,10 +39,10 @@ export const KIND_LABEL: Record<string, string> = {
   contrato_zombie: "Contratos ativos sem recibos recentes",
   contrato_expirado: "Contratos ativos com data de fim já passada",
   renda_desalinhada: "Recebido abaixo da renda do contrato",
-  renda_errada: "Renda registada desalinhada dos recibos",
+  renda_errada: "Renda registada diferente dos recibos",
   contratos_sobrepostos: "Dois contratos ativos na mesma fração",
   renda_invalida: "Rendas a zero ou negativas",
-  quotas: "Quotas de propriedade por fechar",
+  quotas: "Quotas que não somam 100%",
   recibos_orfaos: "Recibos sem contrato associado",
   ficha_incompleta: "Fichas de fração por completar",
   inquilino_incompleto: "Identificação do inquilino por completar",
@@ -71,6 +71,10 @@ export interface HealthInput {
   /** YYYY-MM-DD — para o check de contratos com data de fim já passada. */
   today: string;
 }
+
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+/** Uma casa decimal só quando faz falta: 100,6% não pode ler-se "101%". */
+const percentagem = (pontos: number) => fmtPct(pontos / 100, Number.isInteger(Math.round(pontos * 10) / 10) ? 0 : 1);
 
 /** true se dois intervalos [aStart, aEnd] e [bStart, bEnd] se cruzam (fim nulo = em aberto). */
 export function overlaps(
@@ -105,7 +109,7 @@ export function computeHealth(input: HealthInput): HealthIssue[] {
       kind: "contrato_zombie",
       severity: "erro",
       title: name(row.propertyId),
-      detail: `${row.tenantName} · sem recibos há ${row.streak} meses. Confirmar se o contrato cessou e dar baixa, ou importar os recibos em falta.`,
+      detail: `Sem recibos de ${nomeProprio(row.tenantName)} há ${plural(row.streak, "mês", "meses")}. Se saiu, muda o estado para Cessado em Contratos, no botão Editar contrato; se não, importa os recibos em falta.`,
       href: `/fracoes/${row.propertyId}`,
     });
   }
@@ -118,7 +122,7 @@ export function computeHealth(input: HealthInput): HealthIssue[] {
       kind: "contrato_expirado",
       severity: "aviso",
       title: name(c.property_id),
-      detail: `${c.tenant_name} · fim registado em ${c.end_date}, contrato ainda marcado como ativo. Renovar a data de fim ou dar baixa do contrato.`,
+      detail: `O contrato de ${nomeProprio(c.tenant_name)} terminou a ${fmtDate(c.end_date)}, mas continua ativo. Em Contratos, no botão Editar contrato, corrige a data de fim ou muda o estado para Cessado.`,
       href: `/fracoes/${c.property_id}`,
     });
   }
@@ -165,7 +169,7 @@ export function computeHealth(input: HealthInput): HealthIssue[] {
       kind: "renda_desalinhada",
       severity: "aviso",
       title: name(row.propertyId),
-      detail: `Contrato diz ${fmtEur(row.rent, 2)}, mas o recebido por mês fica em ${fmtEur(row.expectedRent, 2)} (mediana dos pagamentos) e os recibos não confirmam a renda do contrato. Verificar se a renda está desatualizada ou se há meses faturados a menos.`,
+      detail: `A renda é ${fmtEur(row.rent, 2)}, mas o habitual é receber ${fmtEur(row.expectedRent, 2)} por mês e os recibos não confirmam a renda. Confirma se a renda mudou ou se há meses com recibos a menos.`,
       href: `/fracoes/${row.propertyId}`,
     });
   }
@@ -204,7 +208,7 @@ export function computeHealth(input: HealthInput): HealthIssue[] {
           kind: "contratos_sobrepostos",
           severity: "erro",
           title: name(propertyId),
-          detail: `Dois contratos ativos: ${a.tenant_name} (desde ${a.start_date ?? "?"}) e ${b.tenant_name} (desde ${b.start_date ?? "?"}). A app usa o mais recente (${a.tenant_name}); dar baixa do outro para as contas deixarem de contar duas rendas.`,
+          detail: `Há dois contratos ativos, de ${nomeProprio(a.tenant_name)} (desde ${fmtDate(a.start_date)}) e de ${nomeProprio(b.tenant_name)} (desde ${fmtDate(b.start_date)}), e a app usa o de ${nomeProprio(a.tenant_name)}. Em Contratos, muda o outro para Cessado no botão Editar contrato, para não contar duas rendas.`,
           href: `/fracoes/${propertyId}`,
         });
       }
@@ -218,7 +222,7 @@ export function computeHealth(input: HealthInput): HealthIssue[] {
       kind: "renda_invalida",
       severity: "erro",
       title: name(c.property_id),
-      detail: `${c.tenant_name} · renda registada: ${c.rent} €.`,
+      detail: `O contrato de ${nomeProprio(c.tenant_name)} tem a renda em ${fmtEur(c.rent, 2)}. Corrige o valor em Contratos, no botão Editar contrato.`,
       href: `/fracoes/${c.property_id}`,
     });
   }
@@ -251,8 +255,8 @@ export function computeHealth(input: HealthInput): HealthIssue[] {
       severity: excesso ? "erro" : "info",
       title: name(propertyId),
       detail: excesso
-        ? `As quotas registadas somam ${fmtNum(total)}%, mais do que a fração inteira. Alguém está a declarar parte a mais no Anexo F.`
-        : `Estão registados ${fmtNum(total)}% de titulares. Confirma se os restantes ${fmtNum(100 - total)}% pertencem a titulares externos ou se falta documentação. Os totais por quota usam apenas a parte conhecida.`,
+        ? `As quotas somam ${percentagem(total)}, mais do que a fração inteira, e alguém está a declarar a mais no Anexo F. Confirma as quotas na caderneta predial.`
+        : `Só há titulares para ${percentagem(total)} da fração, e os totais por quota contam apenas essa parte. Confirma se os outros ${percentagem(100 - total)} são de pessoas de fora ou se falta documentação.`,
       href: `/fracoes/${propertyId}`,
     });
   }
@@ -263,11 +267,13 @@ export function computeHealth(input: HealthInput): HealthIssue[] {
     issues.push({
       kind: "recibos_orfaos",
       severity: "aviso",
-      title: `${orphanReceipts} recibos`,
+      title: plural(orphanReceipts, "recibo", "recibos"),
       affectedCount: orphanReceipts,
       href: "/saude/recibos",
       detail:
-        "Foram importados sem contrato associado, por isso não contam para pagamentos nem atrasos. Normalmente falta o contrato no Portal ou o nº de contrato não bate certo.",
+        orphanReceipts === 1
+          ? "Este recibo não tem contrato e não conta para pagamentos nem atrasos. Associa-o ao contrato certo."
+          : "Estes recibos não têm contrato e não contam para pagamentos nem atrasos. Associa cada um ao contrato certo.",
     });
   }
 
@@ -285,22 +291,19 @@ export function computeHealth(input: HealthInput): HealthIssue[] {
     issues.push({
       kind: "renda_errada",
       severity: "erro",
-      title: property?.name ?? c.tenant_name,
+      title: property?.name ?? nomeProprio(c.tenant_name),
       detail:
         d.direcao === "baixa"
-          ? `Renda registada ${c.rent} EUR, mas ${obs!.vezes} meses de recibos repetem ${obs!.valor} EUR. ` +
-            `Faltam ${d.diferenca} EUR/mes. Causa tipica: a renda foi inferida de um mes com apenas ` +
-            `parte dos recibos emitidos. Corrigir na ficha do contrato ou correr "Sincronizar rendas".`
-          : `Renda registada ${c.rent} EUR, acima dos ${obs!.valor} EUR que ${obs!.vezes} meses de ` +
-            `recibos repetem. Confirmar se a renda subiu ou se esta inflacionada.`,
+          ? `A renda registada é ${fmtEur(c.rent, 2)}, mas ${obs!.vezes} meses de recibos mostram ${fmtEur(obs!.valor, 2)} (mais ${fmtEur(d.diferenca, 2)} por mês). Corrige em Contratos, no botão Editar contrato, ou usa "Sincronizar agora" na Administração.`
+          : `A renda registada é ${fmtEur(c.rent, 2)}, mas ${obs!.vezes} meses de recibos mostram ${fmtEur(obs!.valor, 2)}. Confirma se a renda subiu ou se o valor registado está alto demais.`,
       href: property ? `/fracoes/${property.id}` : undefined,
     });
   }
 
   // 7) Fichas de fração incompletas — bloqueiam o €/m² vs INE na página de Mercado (P0-2).
   for (const c of contracts.filter((c) => c.status === "ativo")) {
-    if (!c.tenant_nif) issues.push({ kind: "inquilino_incompleto", severity: "info", title: c.tenant_name, detail: "NIF do inquilino por confirmar. Completa a identificação no contrato após consultar a documentação.", href: `/contratos?id=${c.id}` });
-    if (c.term_kind === "desconhecido") issues.push({ kind: "prazo_desconhecido", severity: "info", title: c.tenant_name, detail: "Duração, renovação e pré-aviso ainda não foram verificados. A agenda não assume um fim de contrato.", href: `/contratos?id=${c.id}` });
+    if (!c.tenant_nif) issues.push({ kind: "inquilino_incompleto", severity: "info", title: nomeProprio(c.tenant_name), detail: "Falta o NIF do inquilino. Confirma-o nos documentos e junta-o em Editar contrato.", href: `/contratos?id=${c.id}` });
+    if (c.term_kind === "desconhecido") issues.push({ kind: "prazo_desconhecido", severity: "info", title: nomeProprio(c.tenant_name), detail: "A duração, a renovação e o pré-aviso não estão confirmados, por isso a agenda não assume um fim. Confirma-os no contrato assinado.", href: `/contratos?id=${c.id}` });
   }
   // A regra vive em calc.ts porque a tira de Cobertura conta o mesmo (PLANO.md §7).
   for (const p of properties) {
@@ -310,7 +313,7 @@ export function computeHealth(input: HealthInput): HealthIssue[] {
       kind: "ficha_incompleta",
       severity: "info",
       title: p.name,
-      detail: `Em falta: ${missing.join(", ")}. Preencher a partir da caderneta predial.`,
+      detail: `Em falta: ${missing.join(", ")}. Preenche a partir da caderneta predial.`,
       href: `/fracoes/${p.id}`,
     });
   }
