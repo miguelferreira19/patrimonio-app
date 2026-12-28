@@ -46,15 +46,17 @@ async function verificarRota() {
 
   // Primeira página cheia, com uma pasta e o marcador pelo meio: a segunda tem de ser lida.
   const objetos = [{ id: null, name: "pasta" }, ficheiro(".emptyFolderPlaceholder"), ficheiro("geral__irs.pdf"),
-    ...Array.from({ length: 997 }, (_, i) => ficheiro(`1-U-1-A__anexo_${i}.pdf`)), ficheiro("1-U-1-A__ultimo.pdf")];
-  for (const [isAdmin, total] of [[true, 999], [false, 998]]) {
+    ...Array.from({ length: 996 }, (_, i) => ficheiro(`1-U-1-A__anexo_${i}.pdf`)), ficheiro("9-U-9-Z__orfao.pdf"), ficheiro("1-U-1-A__ultimo.pdf")];
+  for (const [role, total] of [["admin", 999], ["gestor", 997], ["viewer", 997]]) {
+    const isAdmin = role === "admin";
     const cliente = bucket(objetos);
-    const resposta = await rota({ user: {}, isAdmin, supabase: cliente })(pedido("?docs=1"));
+    const resposta = await rota({ user: {}, role, isAdmin, supabase: cliente })(pedido("?docs=1"));
     assert.equal(resposta.headers.get("Cache-Control"), "no-store");
     const docs = await resposta.json();
     assert.deepEqual(cliente.pedidos, [0, 1000]);
     assert.equal(docs.length, total);
     assert.equal(docs.some((d) => d.sub === "Geral"), isAdmin, "geral é só do admin");
+    assert.equal(docs.some((d) => /9-U-9-Z/.test(d.id)), isAdmin, "sem casa é só do admin");
     assert.equal(docs.at(-1).href, "/arquivo?fracao=p1");
   }
 

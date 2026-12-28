@@ -1,7 +1,7 @@
 // O índice da pesquisa global (V4 F7). A filtragem é feita no browser com a mesma função
 // pura (`procurar`), sem ir à BD por cada tecla. Dois pedidos, para o arquivo não atrasar
 // o resto: sem parâmetros vêm pessoas, casas e prédios; com `?docs=1` vêm os documentos.
-import { BUCKET, partirCaminho } from "@/lib/documentos";
+import { BUCKET, escopoSeguro, partirCaminho } from "@/lib/documentos";
 import { getSession } from "@/lib/data";
 import { getSnapshot, getSnapshotLeve } from "@/lib/portfolio";
 import { construirIndice, indiceDeDocumentos } from "@/lib/portfolio/pesquisa";
@@ -33,8 +33,11 @@ export async function GET(pedido: Request) {
   }
   const [snap, caminhos] = await Promise.all([getSnapshotLeve(), listarArquivo(supabase)]);
   if (!caminhos) return new Response("Arquivo indisponível.", { status: 502, headers: SEM_CACHE });
+  // Como em /arquivo: o que não é de nenhuma casa (geral ou artigo desconhecido) é só do admin.
+  const comCasa = new Set(snap.ativos.flatMap((a) =>
+    a.property.matriz_article ? [escopoSeguro(a.property.matriz_article)] : []));
   const docs = caminhos
     .map((path) => ({ path, ...partirCaminho(path) }))
-    .filter((d) => isAdmin || d.escopo !== "geral");
+    .filter((d) => isAdmin || comCasa.has(d.escopo));
   return Response.json(indiceDeDocumentos(snap, docs), { headers: SEM_CACHE });
 }
