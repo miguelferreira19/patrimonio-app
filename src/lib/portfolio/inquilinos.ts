@@ -38,11 +38,15 @@ export function rotaDoInquilino(chave: string): string {
   return `/inquilinos/${idPublico(chave)}`;
 }
 
-/** Do segmento do URL à chave interna. Aceita o formato antigo (`nif:`/`nome:`) por compatibilidade. */
+/** Do segmento do URL à chave interna. Aceita o formato antigo (`nif:`/`nome:`) e o endereço de
+ *  quando o contrato ainda não tinha NIF: preenchê-lo muda a chave, e a ficha aberta não pode desaparecer. */
 export function chaveDoUrl(snap: Snapshot, segmento: string): string | undefined {
   const texto = decodeURIComponent(segmento);
-  if (texto.startsWith("nif:") || texto.startsWith("nome:")) return texto;
-  return fichasDeInquilinos(snap).find((f) => idPublico(f.chave) === texto)?.chave;
+  const fichas = fichasDeInquilinos(snap);
+  const corresponde = (chave: string) => chave === texto || idPublico(chave) === texto;
+  return fichas.find((f) => corresponde(f.chave))?.chave
+    ?? fichas.find((f) => f.contratos.some((c) => corresponde(`nome:${normalizarNome(c.contract.tenant_name)}`)))?.chave
+    ?? (/^(nif|nome):/.test(texto) ? texto : undefined);
 }
 
 export interface ContratoDoInquilino {

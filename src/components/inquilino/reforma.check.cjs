@@ -61,7 +61,8 @@ function factos() {
   assert.doesNotMatch(resultado, /01\/02\/2015/);
   assert.match(resultado, /NIF[\s\S]*123456789/);
   assert.match(resultado, /Costuma pagar ao dia/);
-  assert.match(resultado, /arquivo\?fracao=p/);
+  const arquivo = [{ id: "c1", fracaoId: "p", fracao: null, resultado: { tipo: "ver" } }];
+  assert.match(html(FactosInquilino, { ficha, atualizacao: null, diaHabitual: null, arquivo }), /arquivo\?fracao=p"[^>]*>Ver documentos/);
   assert.doesNotMatch(html(FactosInquilino, { ficha: { ...ficha, nif: null }, atualizacao: null, diaHabitual: null }), /NIF/);
 
   const ativo = { property: ficha.contratos[0].property, activeContract: { id: "c1", rent: 300 }, titulares: [],
