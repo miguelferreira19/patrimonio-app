@@ -1,13 +1,13 @@
 import { Money, Seccao } from "@/components/kit";
-import { nomeProprio } from "@/lib/format";
+import { nomeCurtoDaPessoa } from "@/lib/portfolio/nomes";
 import type { GrupoDaSemana, Semana } from "@/lib/portfolio/semana";
 
 const MAX_NOMES = 3;
 
-/** Nomes curtos ("Ana Silva, João Costa e mais 4"). Sem ligações: as fichas estão na lista
- *  de prédios logo abaixo, e linhas grandes aqui repetiam-na e empurravam-na para baixo. */
+/** Nomes curtos ("Ana Silva, João Costa e mais 4"). Sem ligações: as fichas estão em
+ *  "quem deve", e linhas grandes aqui repetiam-nas. */
 function nomes(g: GrupoDaSemana): string {
-  const primeiros = g.pessoas.slice(0, MAX_NOMES).map((p) => nomeProprio(p.nome));
+  const primeiros = g.pessoas.slice(0, MAX_NOMES).map((p) => nomeCurtoDaPessoa(p.nome));
   const resto = g.inquilinos - primeiros.length;
   return resto > 0 ? `${primeiros.join(", ")} e mais ${resto}` : primeiros.join(", ");
 }
@@ -25,15 +25,14 @@ function Cartao({ rotulo, g, tom }: { rotulo: string; g: GrupoDaSemana; tom: "ti
 
 /** "O que mudou": recibos emitidos e meses que passaram a atraso nos últimos 7 dias. */
 export function SemanaInicio({ semana }: { semana: Semana }) {
+  if (semana.vazia) return null;
   const grupos = [
     { rotulo: "Pagaram", g: semana.pagaram, tom: "tinta" as const },
     { rotulo: "Passaram a atraso", g: semana.atraso, tom: "perda" as const },
   ].filter((x) => x.g.inquilinos > 0);
   return <Seccao titulo="Últimos 7 dias">
-    {semana.vazia
-      ? <p className="text-sm text-tinta-2">Sem novidades nos últimos 7 dias</p>
-      : <div className={`grid gap-2.5 ${grupos.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
-        {grupos.map((x) => <Cartao key={x.rotulo} {...x} />)}
-      </div>}
+    <div className={`grid gap-2.5 ${grupos.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+      {grupos.map((x) => <Cartao key={x.rotulo} {...x} />)}
+    </div>
   </Seccao>;
 }

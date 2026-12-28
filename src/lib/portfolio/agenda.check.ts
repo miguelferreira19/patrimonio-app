@@ -176,4 +176,17 @@ for (const [total, esperado] of [
   assert.deepEqual(recentes.filter((p) => p.tipo === "imi" && p.senhorio === "s1").map((p) => p.valor), [90]);
 }
 
-console.log("agenda.check.ts: OK (A a J)");
+// K. Só o IMI, o AIMI e o pagamento do IRS são dinheiro a pagar; os ids não mudam.
+{
+  const e = { ...entrada([despesa(90)]), ano: 2027, hoje: "2027-01-01",
+    senhorios: [senhorio("s1", "Ana"), senhorio("h1", "Herança de Teste")],
+    aimi: [{ senhorio: "Ana", valor: 10 }], rendas: [renda({ elegivelDesde: "2027-03-01" })] };
+  const prazos = prazosDoAno({ ...e, despesas: [despesa(90, { expense_date: "2026-12-31" })] });
+  assert.deepEqual(prazos.map((p) => `${p.id} ${p.pagamento ?? false}`).sort(), [
+    "aimi:2027:s1 true", "heranca:2027:h1:irs false", "imi:2027:h1:1 true", "imi:2027:s1:1 true",
+    "irs:2027:entrega false", "irs:2027:pagamento true", "renda-c1-2027-03-01 false",
+  ]);
+  assert.ok(prazos.every((p) => p.tipo === "renda" || p.valor === null || p.pagamento));
+}
+
+console.log("agenda.check.ts: OK (A a K)");

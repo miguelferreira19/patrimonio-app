@@ -63,6 +63,8 @@ export type PrazoDoAno = {
   tipo: TipoDePrazo;
   feito: boolean;
   nota?: string;
+  /** True só no que é dinheiro a pagar (IMI, AIMI, pagamento do IRS). */
+  pagamento?: boolean;
 };
 
 export type EntradaDosPrazos = {
@@ -98,7 +100,7 @@ function prazosImi(e: EntradaDosPrazos): PrazoDoAno[] {
       titulo: `IMI: ${centimos === null ? "prestação de maio" : datas.length === 1 ? "pagamento único" : `${i + 1}.ª prestação`} (${s.name})`,
       valor: centimos === null || parcela === null ? null :
         (i === datas.length - 1 ? centimos - parcela * i : parcela) / 100,
-      estimado: true, senhorio: s.name, tipo: "imi" as const, feito: false,
+      estimado: true, senhorio: s.name, tipo: "imi" as const, feito: false, pagamento: true,
       nota: ano ? `Estimativa pelo IMI de ${ano}.` : "Sem despesas de IMI nos três anos anteriores.",
     }));
   });
@@ -115,11 +117,11 @@ export function prazosDoAno(e: EntradaDosPrazos): PrazoDoAno[] {
       estimado: false, senhorio: null, tipo: "irs", feito: false,
       nota: "Entrega de 1 de abril a 30 de junho." },
     { id: `irs:${e.ano}:pagamento`, dia: `${e.ano}-08-31`, titulo: "IRS: pagamento",
-      valor: null, estimado: false, senhorio: null, tipo: "irs", feito: false },
+      valor: null, estimado: false, senhorio: null, tipo: "irs", feito: false, pagamento: true },
     ...e.aimi.filter((a) => a.valor > 0).map((a): PrazoDoAno => ({
       id: `aimi:${e.ano}:${e.senhorios.find((s) => s.name === a.senhorio)?.id ?? a.senhorio}`,
       dia: `${e.ano}-09-30`, titulo: `AIMI: pagamento (${a.senhorio})`, valor: a.valor,
-      estimado: true, senhorio: a.senhorio, tipo: "aimi", feito: false,
+      estimado: true, senhorio: a.senhorio, tipo: "aimi", feito: false, pagamento: true,
     })),
     ...prazosDeRenda(e.rendas, e.hoje, `${e.ano}-12-31`, { incluirJa: true })
       .filter((p) => p.data.startsWith(`${e.ano}-`)).map((p): PrazoDoAno => ({
@@ -226,7 +228,7 @@ export function prazosDeRenda(
       data,
       id: chaveDaCartaDeRenda(r.contractId, r.elegivelDesde),
       tipo: "renda",
-      titulo: `Enviar a carta de atualização: ${r.fracao}`,
+      titulo: `Enviar a carta de subida de renda: ${r.fracao}`,
       detalhe:
         `A renda de ${r.inquilino} pode subir ${ja ? "já" : `a partir de ${r.elegivelDesde.split("-").reverse().join("/")}`}, ` +
         `e a carta tem de chegar com ${ANTECEDENCIA_DA_CARTA_DIAS} dias de antecedência (art. 1077.º do CC).` +

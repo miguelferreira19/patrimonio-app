@@ -4,7 +4,7 @@ import { fmtPct, monthLabel } from "@/lib/format";
 import type { Sinal } from "@/lib/portfolio/antecipar";
 import { Badge } from "@/components/ui";
 import { rotaDoInquilino } from "@/lib/portfolio/inquilinos";
-import type { FonteSemRecibos, QuemDeve } from "@/lib/portfolio/quem-deve";
+import type { QuemDeve } from "@/lib/portfolio/quem-deve";
 import { arredondarValor, type ValorDoConjunto } from "@/lib/portfolio/valor";
 
 const MOEDA_HERDADA = "text-inherit text-[length:inherit] md:text-[length:inherit] font-[number:inherit]";
@@ -16,7 +16,7 @@ function porInquilino(q: QuemDeve) {
     const d = mapa.get(l.chave) ?? { chave: l.chave, nome: l.nome, locais: [], meses: [], valor: 0, semRecibosDesde: null };
     mapa.set(l.chave, {
       ...d, valor: d.valor + l.valor, semRecibosDesde: d.semRecibosDesde ?? l.semRecibosDesde, meses: [...new Set([...d.meses, ...l.meses])].sort(),
-      locais: [...d.locais, l.fracao === p.nome ? p.nome : `${p.nome} · ${l.fracao}`],
+      locais: [...d.locais, l.casa],
     });
   }
   return [...mapa.values()].sort((a, b) => b.valor - a.valor);
@@ -25,14 +25,7 @@ function porInquilino(q: QuemDeve) {
 /** Muitas pílulas partem a linha em duas e empurram os outros nomes para fora do ecrã. */
 const MAX_PILULAS = 4;
 
-function FonteParada({ f }: { f: FonteSemRecibos }) {
-  const nome = f.nome.charAt(0).toUpperCase() + f.nome.slice(1);
-  return <Link href="/rendas#sem-informacao" className="flex min-h-11 items-center text-[13px] text-tinta-2 underline underline-offset-2">
-    {nome}: sem recibos desde {monthLabel(f.desde)}. Os meses desde então não entram nesta conta ({f.fracoes} {f.fracoes === 1 ? "fração" : "frações"}).
-  </Link>;
-}
-
-/** O total em atraso, o que fica fora da conta e quem deve. */
+/** O total em atraso e quem deve. O que não se sabe está em `SemInformacao`. */
 export function QuemDeveInicio({ q, hoje }: { q: QuemDeve; hoje: string }) {
   const devedores = porInquilino(q);
   const maior = devedores[0]?.valor ?? 0;
@@ -42,7 +35,6 @@ export function QuemDeveInicio({ q, hoje }: { q: QuemDeve; hoje: string }) {
         ? `Em atraso · ${q.inquilinos} ${q.inquilinos === 1 ? "inquilino" : "inquilinos"}` : undefined}
         valor={q.total > 0 ? <Money value={q.total} escala="hero" className={MOEDA_HERDADA} /> : "Tudo em dia"} />
     </div>
-    {q.semRecibos.map((f) => <FonteParada key={f.id} f={f} />)}
     {devedores.length > 0 && <ul className="stagger divide-y divide-regua">
       {devedores.map((d) => <li key={d.chave}>
         <Linha href={rotaDoInquilino(d.chave)} titulo={<span className="line-clamp-1">{d.nome}</span>}
@@ -61,12 +53,32 @@ export function QuemDeveInicio({ q, hoje }: { q: QuemDeve; hoje: string }) {
   </section>;
 }
 
+/** Quantos pagaram este mês; tocar abre quem falta. O mês corrente nunca é dívida. */
 export function EsteMes({ q }: { q: QuemDeve }) {
   if (q.contratos === 0) return null;
-  return <div className="space-y-1.5">
-    <p className="text-sm font-semibold text-tinta">Este mês: {q.pagos} de {q.contratos} pagaram</p>
-    <Barra parte={q.pagos} total={q.contratos} tom="tinta" />
-  </div>;
+  const frase = `Este mês: ${q.pagos} de ${q.contratos} pagaram`;
+  if (q.faltam.length === 0) return <p className="text-base font-semibold text-tinta">{frase}</p>;
+  return <details>
+    <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-x-3 text-base font-semibold text-tinta">
+      {frase}<span className="text-sm font-normal text-tinta-2 underline underline-offset-2">Ver quem falta</span>
+    </summary>
+    <ul className="mb-3 divide-y divide-regua">
+      {q.faltam.map((f) => <li key={f.contratoId}>
+        <Linha href={rotaDoInquilino(f.chave)} titulo={f.nome} sub={f.casa} valor={<Money value={f.valor} escala="lg" tom="futuro" />} />
+      </li>)}
+    </ul>
+  </details>;
+}
+
+/** De quem não chegam recibos, e quantos inquilinos são. */
+export function SemInformacao({ q, contagem }: { q: QuemDeve; contagem: { inquilinos: number; devedores: number } }) {
+  if (q.semRecibos.length === 0) return null;
+  const fontes = q.semRecibos.map((f) => `${f.nome.charAt(0).toUpperCase()}${f.nome.slice(1)}: sem recibos desde ${monthLabel(f.desde)}`);
+  const { inquilinos: n, devedores: d } = contagem;
+  return <Link href="/rendas#sem-informacao" className="flex min-h-11 flex-col justify-center py-1 text-[13px] text-tinta-2">
+    <span className="font-semibold text-tinta underline underline-offset-2">{fontes.join(". ")}</span>
+    <span>{n} {n === 1 ? "inquilino" : "inquilinos"} sem informação{d > 0 && `, mais ${d} que já ${d === 1 ? "estava" : "estavam"} em atraso`}. Esses meses não contam como dívida.</span>
+  </Link>;
 }
 
 export function QuantoVale({ v }: { v: ValorDoConjunto }) {

@@ -2,7 +2,7 @@
 // Calendário, já com o que está feito (`feito.ts`).
 
 import { addMonthsKey, nomeProprio } from "../format";
-import { aimiPorSenhorio, prazosDoAno, rendasDosAtivos, type PrazoDoAno } from "./agenda";
+import { aimiPorSenhorio, prazosDoAno, rendasDosAtivos, somarDias, type PrazoDoAno } from "./agenda";
 import { feitosDaCarteira } from "./feito";
 import type { RawData } from "./load";
 import { nomeDaFracao } from "./predios";
@@ -28,18 +28,45 @@ export function calendarioDaCarteira(
   return [...prazosDoAno({ ...entrada, ano }), ...prazosDoAno({ ...entrada, ano: ano + 1 })];
 }
 
-/** Os prazos de um mês, com as cartas de renda do mesmo dia juntas numa só entrada. */
-export function juntarCartas(prazos: PrazoDoAno[]): PrazoDoAno[][] {
-  const grupos = new Map<string, PrazoDoAno[]>();
-  for (const p of prazos) {
-    const chave = p.tipo === "renda" ? `renda|${p.dia}|${p.feito}` : p.id;
-    grupos.set(chave, [...(grupos.get(chave) ?? []), p]);
-  }
-  return [...grupos.values()];
+export interface DataDoCalendario {
+  dia: string; prazos: PrazoDoAno[]; titulo: string; valor: number | null;
+  porSaber: number; estimado: boolean; feito: boolean; feitos: number;
 }
 
-export const tituloDoGrupo = (g: PrazoDoAno[]) =>
-  g.length === 1 ? g[0].titulo : `Enviar ${g.length} cartas de atualização de renda`;
+const lista = new Intl.ListFormat("pt-PT");
+
+/** Resume os prazos de um dia: sem nomes de pessoas quando são vários. */
+function tituloDaData(prazos: PrazoDoAno[]): string {
+  if (prazos.length === 1) return prazos[0].titulo;
+  const cartas = prazos.filter((p) => p.tipo === "renda").length;
+  const partes = [...new Set(prazos.filter((p) => p.tipo !== "renda")
+    .map((p) => p.tipo === "imi" ? "IMI" : p.tipo === "aimi" ? "AIMI" : p.titulo))];
+  if (cartas) partes.push(`${partes.length ? "enviar" : "Enviar"} ${cartas} ${cartas === 1 ? "carta" : "cartas"} de subida de renda`);
+  return lista.format(partes);
+}
+
+function dataDoCalendario(dia: string, prazos: PrazoDoAno[]): DataDoCalendario {
+  const feitos = prazos.filter((p) => p.feito).length;
+  const feito = feitos === prazos.length;
+  const contam = feito ? prazos : prazos.filter((p) => !p.feito);
+  const pagamentos = contam.filter((p) => p.pagamento);
+  const conhecidos = pagamentos.filter((p) => p.valor !== null);
+  return {
+    dia, prazos, titulo: tituloDaData(contam), feito, feitos,
+    valor: conhecidos.length ? conhecidos.reduce((s, p) => s + Math.round(p.valor! * 100), 0) / 100 : null,
+    porSaber: pagamentos.length - conhecidos.length,
+    estimado: conhecidos.some((p) => p.estimado),
+  };
+}
+
+/** Uma entrada por dia, por ordem de dia; dentro do dia, por id. */
+export function porData(prazos: PrazoDoAno[]): DataDoCalendario[] {
+  const dias = new Map<string, PrazoDoAno[]>();
+  for (const p of [...prazos].sort((a, b) => a.dia.localeCompare(b.dia) || a.id.localeCompare(b.id))) {
+    dias.set(p.dia, [...(dias.get(p.dia) ?? []), p]);
+  }
+  return [...dias].map(([dia, doDia]) => dataDoCalendario(dia, doDia));
+}
 
 export function calendarioVisivel(prazos: PrazoDoAno[], hoje: string) {
   const inicio = `${hoje.slice(0, 7)}-01`;
@@ -48,14 +75,15 @@ export function calendarioVisivel(prazos: PrazoDoAno[], hoje: string) {
     return { mes, prazos: prazos.filter((p) => p.dia >= hoje && p.dia.startsWith(mes.slice(0, 7)))
       .sort((a, b) => a.dia.localeCompare(b.dia) || a.id.localeCompare(b.id)) };
   });
-  const limite = new Date(`${hoje}T00:00:00Z`);
-  limite.setUTCDate(limite.getUTCDate() + 90);
+  const limite = somarDias(hoje, 90);
   const porFazer = meses.flatMap((m) => m.prazos).filter((p) => !p.feito);
-  // O ganho de uma subida de renda não é dinheiro a pagar: fica fora da soma.
-  const conhecidos = porFazer.filter((p) => p.tipo !== "renda" && p.dia <= limite.toISOString().slice(0, 10) && p.valor !== null);
+  // Só o que é pagamento: o ganho de uma subida de renda não é dinheiro a pagar.
+  const conhecidos = porFazer.filter((p) => p.pagamento && p.dia <= limite && p.valor !== null);
   return {
     meses, proximo: porFazer[0] ?? null,
-    tituloDoProximo: porFazer[0] ? tituloDoGrupo(juntarCartas(porFazer)[0]) : undefined,
+    tituloDoProximo: porData(porFazer)[0]?.titulo,
+    // Procura em todos os prazos: o próximo pagamento pode estar para lá dos 12 meses.
+    proximoPagamento: porData(prazos.filter((p) => p.pagamento && !p.feito && p.dia >= hoje))[0] ?? null,
     valor90Dias: conhecidos.reduce((s, p) => s + Math.round(p.valor! * 100), 0) / 100,
     incluiEstimativas: conhecidos.some((p) => p.estimado),
   };
