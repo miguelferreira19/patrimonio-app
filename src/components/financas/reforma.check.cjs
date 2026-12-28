@@ -5,11 +5,9 @@ const { carregar, raiz } = require("../carregar.cjs");
 
 function separadoresEDestinos() {
   const m = carregar("src/components/financas/modelo.ts");
-  assert.equal(m.separadorFinanceiro("mercado"), "baratas");
-  assert.equal(m.separadorFinanceiro("baratas"), "baratas");
-  assert.equal(m.separadorFinanceiro("concentracao"), "concentracao");
-  assert.equal(m.separadorFinanceiro("impostos"), "impostos");
-  assert.equal(m.separadorFinanceiro("desconhecido"), "resultado");
+  const esperado = { mercado: "baratas", baratas: "baratas", concentracao: "resultado", despesas: "resultado",
+    projecao: "resultado", poupanca: "impostos", impostos: "impostos", calendario: "calendario", desconhecido: "resultado" };
+  for (const [tab, separador] of Object.entries(esperado)) assert.equal(m.separadorFinanceiro(tab), separador, tab);
   assert.equal(m.destinoImpostos({ ano: "2025", senhorio: "a b" }),
     "/financas?tab=impostos&ano=2025&senhorio=a+b");
 }
@@ -23,32 +21,46 @@ function elementos(no) {
 async function separadores() {
   const kit = Object.fromEntries(["Lede", "Pilulas", "Linha", "Seccao"].map((n) => [n, () => null]));
   const mocks = { "@/components/kit": kit };
-  const componentes = ["impostos/ano", "financas/resultado", "calendario/calendario", "financas/poupanca",
+  const componentes = ["impostos/ano", "financas/resultado", "calendario/calendario",
     "financas/baratas", "financas/concentracao", "rentabilidade/despesas", "rentabilidade/projecao"];
   for (const nome of componentes) mocks[`@/components/${nome}`] = { default: () => null };
   const tipo = (nome) => mocks[`@/components/${nome}`].default;
   for (const isAdmin of [false, true]) {
     mocks["@/lib/data"] = { getSession: async () => ({ isAdmin }) };
     const pagina = carregar("src/app/(app)/financas/page.tsx", mocks).default;
-    for (const tab of [undefined, "mercado", "baratas", "concentracao", "despesas", "projecao"]) {
-      // Cada análise abre sozinha; Despesas e Projeção só para admin (o resto vê o Resultado).
-      const nos = elementos(await pagina({ searchParams: Promise.resolve({ tab }) }));
-      const abre = isAdmin && (tab === "despesas" || tab === "projecao");
-      const baratas = tab === "mercado" || tab === "baratas";
+    const abrir = async (query) => elementos(await pagina({ searchParams: Promise.resolve(query) }));
+    for (const tab of [undefined, "mercado", "baratas", "concentracao", "despesas", "projecao", "poupanca", "calendario"]) {
+      const nos = await abrir({ tab });
       const tem = (nome) => nos.some((n) => n.type === tipo(nome));
-      assert.equal(tem("financas/resultado"), !abre && !baratas && tab !== "concentracao");
+      const admin = isAdmin && (tab === "despesas" || tab === "projecao");
+      const analise = admin || tab === "concentracao";
+      const baratas = tab === "mercado" || tab === "baratas";
+      const outro = baratas || tab === "poupanca" || tab === "calendario";
+      // Cada análise abre sozinha; Despesas e Projeção só para admin (o resto vê o Resultado).
+      assert.equal(tem("financas/resultado"), !analise && !outro, `${tab} ${isAdmin}`);
       assert.equal(tem("financas/baratas"), baratas);
       assert.equal(tem("financas/concentracao"), tab === "concentracao");
       assert.equal(tem("rentabilidade/despesas"), isAdmin && tab === "despesas");
       assert.equal(tem("rentabilidade/projecao"), isAdmin && tab === "projecao");
-      const maisAnalises = nos.some((n) => n.props?.titulo === "Mais análises");
-      assert.equal(maisAnalises, isAdmin && !abre && !baratas && tab !== "concentracao");
+      assert.equal(tem("impostos/ano"), tab === "poupanca");
+      assert.equal(nos.some((n) => n.props?.children === "Voltar ao Resultado"), analise);
+      assert.equal(nos.some((n) => n.props?.titulo === "Ver também"), !analise && !outro);
+      if (!analise && !outro) assert.deepEqual(nos.filter((n) => n.type === kit.Linha).map((n) => n.props.titulo),
+        isAdmin ? ["Concentração", "Despesas", "Projeção"] : ["Concentração"]);
+      const pilulas = nos.find((n) => n.type === kit.Pilulas).props;
+      assert.deepEqual(pilulas.itens.map((i) => [i.id, i.rotulo]), [["resultado", "Resultado"],
+        ["baratas", "Subir rendas"], ["impostos", "Impostos"], ["calendario", "Calendário"]]);
     }
-    const nos = elementos(await pagina({ searchParams: Promise.resolve({ tab: "impostos", ano: "2025", senhorio: "s1" }) }));
+    const nos = await abrir({ tab: "impostos", ano: "2025", senhorio: "s1" });
     const ano = nos.find((n) => n.type === tipo("impostos/ano"));
     assert.deepEqual(await ano.props.params, { ano: "2025" });
     assert.deepEqual(await ano.props.searchParams, { senhorio: "s1" });
     assert(!nos.some((n) => n.type === tipo("rentabilidade/despesas")));
+    for (const [tab, nome] of isAdmin ? [["despesas", "rentabilidade/despesas"], ["projecao", "rentabilidade/projecao"]] : []) {
+      const query = { tab, de: "2025-01", ate: "2025-12", q: "x", imovel: "p1", ambito: "familia", senhorio: "s1" };
+      const analise = (await abrir(query)).find((n) => n.type === tipo(nome));
+      assert.deepEqual(await analise.props.searchParams, query);
+    }
   }
 }
 
@@ -67,33 +79,6 @@ async function redirecionamentos() {
   }).default;
   await assert.rejects(() => pagina({ searchParams: Promise.resolve({ ano: "2025", senhorio: "s1" }) }),
     /\/financas\?tab=impostos&ano=2025&senhorio=s1/);
-}
-
-async function verificarPoupanca() {
-  const { renderToStaticMarkup } = require("react-dom/server");
-  const linha = (contratoId, falta, eurosPorAno = 0) => ({ contratoId, propertyId: contratoId,
-    senhorio: "Pessoa de ensaio", taxaAtual: 0.28, taxaPossivel: 0.28, falta, eurosPorAno });
-  const dados = { ano: 2026, resumo: { realizavel: 100, porConfirmar: 0 }, despesas: [], porSenhorio: [],
-    propriedades: ["sem1", "sem2", "curto", "ganho", "aplicada"].map((id) => ({ id, name: id })), linhas: [
-      linha("sem1", "registar o prazo do contrato"), linha("sem2", "registar o prazo do contrato"),
-      { ...linha("sem1", "registar o prazo do contrato"), senhorio: "Outro titular" },
-      linha("curto", "prazo inferior a 5 anos"), linha("ganho", null, 100), linha("aplicada", null),
-    ] };
-  const pagina = carregar("src/components/financas/poupanca.tsx", {
-    "next/link": { default: ({ children, ...props }) => require("react").createElement("a", props, children) },
-    "@/lib/portfolio/financas-load": { carregarPoupanca: async () => dados },
-  }).default;
-  const html = renderToStaticMarkup(await pagina());
-  assert.match(html, /2 contratos sem prazo registado/);
-  assert.match(html, /sem prazo não há taxa reduzida/);
-  assert.match(html, /href="\/contratos"/);
-  assert.match(html, /ganho/);
-  assert.match(html, /aplicada/);
-  assert.doesNotMatch(html, /registar o prazo do contrato|prazo inferior a 5 anos|>sem1<|>sem2<|>curto</);
-  dados.linhas = [linha("curto", "prazo inferior a 5 anos")];
-  const vazio = renderToStaticMarkup(await pagina());
-  assert.match(vazio, /vazio/);
-  assert.match(vazio, /Sem poupança por realizar/);
 }
 
 function custos() {
@@ -126,28 +111,46 @@ async function verificarBaratas() {
   const pagina = carregar("src/components/financas/baratas.tsx", {
     "next/link": link,
     "@/lib/portfolio": { getSnapshot: async () => ({ correntes: [] }) },
-    "@/lib/portfolio/baratas": { ehBarata: real.ehBarata, rendasBaratas: () => dados },
+    "@/lib/portfolio/baratas": { ehBarata: real.ehBarata, porGanho: real.porGanho, rendasBaratas: () => dados },
     "@/components/graficos/halteres": { Halteres: (p) => { itens.push(...p.itens); return null; } },
   }).default;
+  const texto = async (isAdmin) => html(await pagina({ isAdmin })).replace(/<[^>]+>/g, " ").replace(/ +/g, " ");
   const barata = (id, mercado, rendimento) => ({ id, nome: `Casa ${id}`, inquilino: "Pessoa de ensaio",
     href: `/inquilinos/${id}`, renda: 100, mercado, desvio: null, rendimento });
-  dados = { subirAno: 90.6, diferencaMes: 200, comparadas: 4,
-    subir: [{ contratoId: "c1", nome: "Casa de ensaio", inquilino: "Pessoa de ensaio", renda: 295, nova: 302.55,
-      desde: "2027-01-20", parada: "2024-01-01" }],
-    breve: [{ contratoId: "c2", nome: "Outra casa", inquilino: "Outra pessoa", renda: 300, nova: 307.68,
-      desde: "2027-02-01", parada: "2026-02-01" }],
+  const carta = (id, ganho, extra) => ({ contratoId: id, nome: `Fração ${id}`, inquilino: `Pessoa ${id}`,
+    renda: 300, nova: 300 + ganho, desde: "2027-02-01", parada: "2026-02-01", semRecibosDesde: null,
+    enviarAte: null, emAtraso: false, ...extra });
+  dados = { cartasMes: 15.23, diferencaMes: 200, comparadas: 4,
+    cartas: [carta("c1", 7.55, { emAtraso: true, semRecibosDesde: "2026-08-01" }),
+      carta("c2", 7.68, { enviarAte: "2026-12-23" })],
     baratas: [barata("a", 300, null), barata("loja", null, 0.002)] };
-  const admin = html(await pagina({ isAdmin: true }));
-  assert.match(admin, /href="\/carta\/c1"/);
-  assert.match(admin, /hoje 295 €, sem subir desde jan 2024[\s\S]*302,55 €/);
-  assert.match(admin, /vale a partir de 20 jan 2027/);
+  const marcado = html(await pagina({ isAdmin: true }));
+  const admin = await texto(true);
+  assert.match(marcado, /href="\/carta\/c1"/);
+  assert.match(admin, /Podes subir 2 rendas[\s\S]*15 ?,23 €[\s\S]*a mais por mês, pelo coeficiente oficial/);
+  assert.match(admin, /Fração c2[\s\S]*de 300 € para 307,68 €[\s\S]*envia a carta até 23 dez[\s\S]*Fração c1/, "maior ganho primeiro");
+  assert.match(admin, /\+7 ?,68 €/);
+  assert.doesNotMatch(admin, /envia a carta já/, "sem recibos: primeiro confirma-se");
+  assert.match(admin, /a partir de 1 fev/);
+  assert.match(marcado, /text-perda[^>]*>tem rendas em atraso/);
+  assert.match(admin, /sem recibos desde ago 2026: confirma antes de enviar/);
+  assert.match(admin, /Confirma 1 renda antes de enviar a carta/);
+  assert.doesNotMatch(admin, /Ver as? outra|por ano\. /);
   assert.match(admin, /1 de 4 casas comparadas/);
-  assert.match(admin, /Mais 1 pode subir até 1 fev 2027/);
   assert.match(admin, /rende 0,2% por ano do valor das Finanças/);
-  assert.deepEqual(itens.map((i) => i.id), ["a"]);
+  assert.deepEqual([...new Set(itens.map((i) => i.id))], ["a"]);
   assert.doesNotMatch(html(await pagina({ isAdmin: false })), /\/carta\//);
-  dados = { ...dados, subir: [], subirAno: 0 };
-  assert.match(html(await pagina({ isAdmin: true })), /Nenhuma renda pode subir agora/);
+
+  dados = { ...dados, cartas: [carta("c1", 5)], cartasMes: 5 };
+  assert.match(await texto(true), /Podes subir 1 renda(?!s)[\s\S]*envia a carta já/);
+  dados.cartas = [1, 2, 3, 4, 5, 6].map((n) => carta(`c${n}`, n));
+  assert.match(await texto(true), /Fração c2[\s\S]*Ver a outra[\s\S]*Fração c1/);
+  dados.cartas.push(carta("c7", 7));
+  assert.match(await texto(true), /Ver as outras 2/);
+  dados = { ...dados, cartas: [], cartasMes: 0 };
+  const vazio = await texto(true);
+  assert.match(vazio, /Nenhuma renda pode subir agora/);
+  assert.doesNotMatch(vazio, /Podes subir/);
 }
 
 async function verificarConcentracao() {
@@ -191,6 +194,5 @@ function verificarTipografia() {
   await verificarConcentracao();
   await separadores();
   await redirecionamentos();
-  await verificarPoupanca();
   console.log("OK: Finanças, separadores e redirects (dados sintéticos).");
 })().catch((erro) => { console.error(erro); process.exitCode = 1; });

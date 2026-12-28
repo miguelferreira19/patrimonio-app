@@ -3,7 +3,8 @@ import { EXPENSE_CATEGORY_LABEL, type ExpenseCategory } from "@/lib/types";
 
 export function separadorFinanceiro(tab?: string): string {
   if (tab === "mercado") return "baratas";
-  return ["baratas", "concentracao", "impostos", "calendario", "poupanca"].includes(tab ?? "") ? tab! : "resultado";
+  if (tab === "poupanca") return "impostos";
+  return ["baratas", "impostos", "calendario"].includes(tab ?? "") ? tab! : "resultado";
 }
 
 type Entrada = Parameters<typeof rentabilidade>[0];
