@@ -1,6 +1,6 @@
 import { toMonthKey } from "../arrears";
 import { contractActiveInMonth } from "../calc";
-import { addMonthsKey, lastMonthsKeys, nomeProprio } from "../format";
+import { addMonthsKey, lastMonthsKeys, monthLabel, nomeProprio } from "../format";
 import { estadoDoMes, mesVencido, monthCellStatus, porEsclarecer, type EstadoMes, type MonthCellData } from "../monthcell";
 import { chaveDoInquilino, devedores, type Devedor } from "./inquilinos";
 import { fontesParadas } from "./insights";
@@ -11,6 +11,8 @@ import type { Ativo, Snapshot } from "./snapshot";
 export type EstadoRenda = "em_atraso" | "por_receber" | "paga" | "sem_informacao";
 export type LinhaDeRenda = {
   chave: string; nome: string; fracoes: string[]; estado: EstadoRenda;
+  /** Os nomes de `fracoes` em curto, só para listas. */
+  fracoesCurtas?: string[];
   valorEmAtraso: number; mesesEmAtraso: number; desde: string | null;
   /** Os meses em falta ("YYYY-MM-01"), por ordem; vazio se não deve nada. */
   mesesEmFalta: string[];
@@ -24,6 +26,30 @@ const ORDEM_ESTADO: Record<EstadoRenda, number> = {
 };
 const PIOR_MES: EstadoMes[] = ["atraso", "por_esclarecer", "sem_info", "por_receber", "pago", "fora"];
 type Contexto = ReturnType<typeof contexto>;
+
+/** O mês não se sabe: contrato sem recibos há muito, histórico por carregar ou fonte parada antes
+ *  desse mês. A mesma regra nas Rendas e no extrato; o pago e o fora decidem-se antes. */
+export function semInformacaoNoMes(snap: Snapshot): (contractId: string, mes: string) => boolean {
+  const horizontes = new Map(fontesParadas(snap).map((f) => [f.landlord.id, f.horizonte]));
+  const stale = new Set(snap.arrears.rows.filter((r) => r.stale).map((r) => r.contractId));
+  return (contractId, mes) => {
+    const horizonte = horizontes.get(snap.fonteDoContrato[contractId]);
+    return stale.has(contractId) || !snap.historicoCarregado || (horizonte !== undefined && mes > horizonte);
+  };
+}
+
+/** "4 meses por saber: ago a nov", a partir dos meses sem informação da tira; null se não há. */
+export function mesesPorSaber(tira: LinhaDeRenda["tira"], hoje: string): string | null {
+  const meses = tira.filter((m) => m.estado === "sem_info").map((m) => m.chave);
+  if (!meses.length) return null;
+  const comAno = meses.some((m) => m.slice(0, 4) !== hoje.slice(0, 4));
+  const nomes = meses.map((m) => monthLabel(m, comAno));
+  const seguidos = meses.every((m, i) => i === 0 || m === addMonthsKey(meses[i - 1], 1));
+  const lista = nomes.length === 1 ? nomes[0]
+    : seguidos ? `${nomes[0]} a ${nomes.at(-1)}`
+    : `${nomes.slice(0, -1).join(", ")} e ${nomes.at(-1)}`;
+  return `${meses.length} ${meses.length === 1 ? "mês" : "meses"} por saber: ${lista}`;
+}
 
 function contexto(snap: Snapshot) {
   const atual = toMonthKey(snap.hoje);
@@ -41,7 +67,7 @@ function contexto(snap: Snapshot) {
     faixas: new Map(snap.correntes.flatMap((a) => a.activeContract
       ? [[a.activeContract.id, new Map(a.faixa.map((m) => [m.month, m]))] as const] : [])),
     fontes: new Map(snap.fontes.map((f) => [f.landlord.id, f])),
-    paradas: new Set(fontesParadas(snap).map((f) => f.landlord.id)),
+    semInformacao: semInformacaoNoMes(snap),
   };
 }
 
@@ -66,11 +92,7 @@ function estadoDoContrato(a: Ativo, mes: string, snap: Snapshot, ctx: Contexto):
     pagoDepois: porEsclarecer(mes, a.arrears?.lastPaidMonth),
   });
   if (estado === "pago" || estado === "fora") return estado;
-  const fonteId = snap.fonteDoContrato[a.activeContract!.id];
-  const fonte = ctx.fontes.get(fonteId);
-  if (a.arrears?.stale || !snap.historicoCarregado
-    || (ctx.paradas.has(fonteId) && fonte && mes > fonte.horizonte)) return "sem_info";
-  return estado;
+  return ctx.semInformacao(a.activeContract!.id, mes) ? "sem_info" : estado;
 }
 
 function piorEstado(ativos: Ativo[], mes: string, snap: Snapshot, ctx: Contexto): EstadoMes {
@@ -96,6 +118,7 @@ function linhaDoInquilino(
   return {
     chave, nome: nomeProprio(ordenados[0].activeContract!.tenant_name),
     fracoes: [...new Set(ordenados.map((a) => nomeDaFracao(a.property)))], estado,
+    fracoesCurtas: [...new Set(ordenados.map((a) => snap.nomesCurtos[a.property.id] ?? nomeDaFracao(a.property)))],
     valorEmAtraso: devedor?.divida ?? 0,
     mesesEmAtraso: devedor ? Math.max(...devedor.contratos.map((c) => c.meses)) : 0,
     desde: devedor?.desde ?? null, mesesEmFalta: devedor?.mesesEmFalta ?? [],

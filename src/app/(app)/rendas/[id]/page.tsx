@@ -15,7 +15,7 @@ import { getSession } from "@/lib/data";
 import { getOperationHistory } from "@/lib/portfolio/gestao-load";
 import { nomeDaFracao } from "@/lib/portfolio/predios";
 import { fmtDate, monthLabel, nomeProprio, todayISO } from "@/lib/format";
-import { monthStatement } from "@/lib/gestao";
+import { monthStatement, saldoDoMes } from "@/lib/gestao";
 import { BUCKET } from "@/lib/documentos";
 export const dynamic = "force-dynamic";
 export default async function MonthPage({
@@ -42,6 +42,7 @@ export default async function MonthPage({
     today: data.snap.hoje,
     horizon: data.horizons.get(id) ?? null,
     ultimoPago: data.snap.arrears.rows.find((r) => r.contractId === id)?.lastPaidMonth,
+    semInformacao: data.semInformacao(id, mes + "-01"),
     updates: data.raw.rentUpdates,
     receipts: data.receipts,
     ...data.management,
@@ -53,7 +54,8 @@ export default async function MonthPage({
   const receipts = data.receipts.filter((r) => r.contract_id === id);
   const history = await getOperationHistory("period_confirmations", `${id}/${s.month}`);
   const back =
-    q.voltar && /^\/(rendas|imoveis|carteira|fracoes)(\/|\?|$)/.test(q.voltar) ? q.voltar : "/rendas";
+    q.voltar && /^\/(rendas|imoveis|fracoes)(\/|\?|$)/.test(q.voltar) ? q.voltar : "/rendas";
+  const saldo = saldoDoMes(s);
   return (
     <div className="space-y-6">
       <Link href={back} className={buttonClass({ variant: "ghost" })}>
@@ -69,15 +71,13 @@ export default async function MonthPage({
           ["Renda do mês (líquida)", s.expected],
           ["Recibos (líquido)", s.documented],
           ["Registado à mão", s.confirmed],
-          [
-            s.confirmedBalance !== null ? "Em atraso (conferido)" : "Em atraso",
-            s.confirmedBalance ?? s.pending,
-          ],
-        ].map(([label, value]) => (
+          [saldo.rotulo, saldo.valor],
+        ].map(([label, value], i) => (
           <div key={String(label)}>
             <dt className="text-sm text-tinta-2">{label}</dt>
             <dd className="mt-2">
-              <Money value={Number(value)} escala="xl" decimals={2} />
+              <Money value={Number(value)} escala="xl" decimals={2}
+                tom={i === 3 && saldo.emAtraso && saldo.valor > 0 ? "perda" : "tinta"} />
             </dd>
           </div>
         ))}

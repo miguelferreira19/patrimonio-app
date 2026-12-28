@@ -1,6 +1,6 @@
 import { contractActiveInMonth } from "./calc";
 import { endOfMonthISO } from "./format";
-import { estadoDoMes, mesVencido, porEsclarecer, type EstadoMes } from "./monthcell";
+import { ESTADO_MES_LABEL, estadoDoMes, mesVencido, porEsclarecer, type EstadoMes } from "./monthcell";
 import { parseAmount } from "./parse";
 import { eData, exigir, eNumero } from "./validar";
 import type { Contract, Expense, Landlord, PaymentMethod, PropertyOwner, Receipt, RentUpdate } from "./types";
@@ -203,6 +203,8 @@ export function monthStatement(input: {
   horizon: string | null;
   /** O mês pago mais recente (`ArrearsRow.lastPaidMonth`): sem recibo antes dele é "por esclarecer". */
   ultimoPago?: string | null;
+  /** Fonte parada ou contrato sem recibos há muito (`semInformacaoNoMes`): só o pago e o fora ficam. */
+  semInformacao?: boolean;
   updates: RentUpdate[];
   receipts: Receipt[];
   movements: PaymentMovement[];
@@ -235,7 +237,7 @@ export function monthStatement(input: {
   const balance = confirmation && due <= today ? Math.max(0, cents(expected) - cents(confirmed)) / 100 : null;
   // O mesmo estado de todas as páginas (monthcell.ts): recibo emitido = pago, o mês em
   // curso é "por receber", e sem recibos da fonte não se sabe.
-  const status = estadoDoMes({
+  const estado = estadoDoMes({
     paid: recorded,
     expected,
     activeInMonth: active || confirmation !== null,
@@ -243,6 +245,7 @@ export function monthStatement(input: {
     conhecido: docs.length > 0 || parts.length > 0 || (horizon !== null && month <= horizon),
     pagoDepois: porEsclarecer(month, input.ultimoPago),
   });
+  const status = input.semInformacao && estado !== "pago" && estado !== "fora" ? "sem_info" : estado;
   return {
     month,
     contracted: rent.rent,
@@ -264,6 +267,17 @@ export function monthStatement(input: {
     ),
     confirmation,
   };
+}
+/** O quarto número da página do mês. "Em atraso" só com atraso; um mês pago mostra zero. */
+export function saldoDoMes(s: Pick<MonthStatement, "status" | "pending" | "confirmedBalance">): {
+  rotulo: string; valor: number; emAtraso: boolean;
+} {
+  if (s.status === "atraso")
+    return s.confirmedBalance !== null
+      ? { rotulo: `${ESTADO_MES_LABEL.atraso} (conferido)`, valor: s.confirmedBalance, emAtraso: true }
+      : { rotulo: ESTADO_MES_LABEL.atraso, valor: s.pending, emAtraso: true };
+  if (s.status === "pago") return { rotulo: ESTADO_MES_LABEL.atraso, valor: 0, emAtraso: false };
+  return { rotulo: ESTADO_MES_LABEL[s.status], valor: s.pending, emAtraso: false };
 }
 /** Pagamento registado à mão, somado por contrato-mês. Chave `${contract_id}|${ref_month}`. */
 export type PagamentoManual = { contract_id: string; ref_month: string; amount: number };

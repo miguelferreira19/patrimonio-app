@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { linhasDeRendas, resumoDoMes } from "./rendas";
+import { linhasDeRendas, mesesPorSaber, resumoDoMes, semInformacaoNoMes } from "./rendas";
+import { monthStatement } from "../gestao";
 import { buildSnapshot, type Snapshot } from "./snapshot";
 import { chaveDoInquilino } from "./inquilinos";
 import { emAtrasoDaCarteira } from "./insights";
@@ -154,6 +155,52 @@ function linha(snap: Snapshot, c: Contract) {
   const vendido = snapshot([contratos[0]]);
   vendido.correntes = [];
   assert.deepEqual(linhasDeRendas(vendido), [], "só imóveis correntes");
+}
+
+// O mesmo estado do mês corrente nas Rendas e no extrato, com a fonte parada e com um contrato stale.
+function noExtrato(snap: Snapshot, c: Contract, month: string) {
+  return monthStatement({
+    contract: c, month, today: snap.hoje, horizon: "2026-11-01", updates: [], receipts: [], movements: [],
+    allocations: [], confirmations: [], semInformacao: semInformacaoNoMes(snap)(c.id, month),
+  }).status;
+}
+{
+  const c = contrato("parada");
+  const snap = snapshot([c], pagamentos(c).filter((p) => p.ref_month <= "2026-07-01"), {
+    landlords: [{ id: "senhorio", name: "Fonte", nif: null, notes: null }],
+    receiptsRecentes: [{ contract_id: c.id, ref_month: "2026-07-01", amount: 500,
+      landlord_id: "senhorio", issue_date: "2026-07-05" }],
+  });
+  assert.equal(noExtrato(snap, c, MES), linha(snap, c).tira.at(-1)?.estado);
+  assert.equal(noExtrato(snap, c, MES), "sem_info", "o mês corrente de uma fonte parada não é por receber");
+  assert.equal(semInformacaoNoMes(snap)(c.id, "2026-07-01"), false, "até ao horizonte da fonte sabe-se");
+
+  const antigo = contrato("antigo"), atual = contrato("atual");
+  const comStale = snapshot([antigo, atual],
+    [{ ...pagamentos(antigo)[0], ref_month: "2024-01-01" }, ...pagamentos(atual)]);
+  assert.equal(noExtrato(comStale, antigo, "2026-09-01"), "sem_info", "stale não é atraso");
+  assert.equal(noExtrato(comStale, antigo, MES), linha(comStale, antigo).tira.at(-1)?.estado);
+  assert.equal(noExtrato(comStale, atual, "2026-09-01"), "atraso", "fonte viva sem recibo continua atraso");
+}
+
+// Meses por saber, a partir da tira.
+{
+  const tira = (...meses: string[]) => [{ chave: "2025-01-01", estado: "pago" as const },
+    ...meses.map((chave) => ({ chave, estado: "sem_info" as const }))];
+  assert.equal(mesesPorSaber(tira("2026-08-01", "2026-09-01", "2026-10-01", "2026-11-01"), HOJE),
+    "4 meses por saber: ago a nov");
+  assert.equal(mesesPorSaber(tira("2026-11-01"), HOJE), "1 mês por saber: nov");
+  assert.equal(mesesPorSaber(tira("2026-08-01", "2026-10-01", "2026-11-01"), HOJE), "3 meses por saber: ago, out e nov");
+  assert.equal(mesesPorSaber(tira("2026-11-01", "2026-12-01", "2027-01-01", "2027-02-01"), "2027-02-10"),
+    "4 meses por saber: nov 2026 a fev 2027");
+  assert.equal(mesesPorSaber(tira(), HOJE), null);
+}
+
+{
+  const c = contrato("curta", { property_id: "p1" });
+  const snap = snapshot([c]);
+  snap.nomesCurtos = { p1: "Ensaio 1" };
+  assert.deepEqual(linha(snap, c).fracoesCurtas, ["Ensaio 1"]);
 }
 
 console.log("rendas.check.ts: OK (resumo, atraso único, agrupamento, fontes, meses em falta e tira)");
