@@ -1,73 +1,59 @@
-// ARQUIVO (V4, REDESENHO.md §4.5). Todos os documentos numa lista com pesquisa e filtro
-// por tipo; deixa de ser preciso escolher a fração num menu de 53 para ver um ficheiro.
-// Com `?fracao=` mostra a vista de UMA fração (minutas e documentos), que é a página de
-// Documentos de sempre.
+// DOCUMENTOS: uma lista por casa. Com `?fracao=` mostra uma casa (ou, com `geral`, o que
+// não tem casa, só admin).
+import { notFound } from "next/navigation";
+import { ArquivoLista } from "@/components/documentos/arquivo-lista";
 import { Carregar } from "@/components/documentos/carregar";
-import { ArquivoLista, type ItemArquivo } from "@/components/documentos/arquivo-lista";
+import { ERRO_DO_ARQUIVO, VistaDaCasa, VistaGeral } from "@/components/documentos/casa";
 import { lerArquivo } from "@/components/documentos/lista";
+import { agruparPorCasa, casasDoSnapshot } from "@/components/documentos/modelo";
+import { Lede } from "@/components/kit";
 import { getSession } from "@/lib/data";
-import { escopoSeguro, tipoDoDocumento } from "@/lib/documentos";
-import { getSnapshotLeve } from "@/lib/portfolio";
-import { nomeDaFracao } from "@/lib/portfolio/predios";
-import DocumentosPage from "../documentos/page";
+import { GERAL, escopoSeguro } from "@/lib/documentos";
+import { getSnapshot, getSnapshotLeve } from "@/lib/portfolio";
 
 export const dynamic = "force-dynamic";
 
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
 export default async function Arquivo({ searchParams }: { searchParams: Promise<{ fracao?: string }> }) {
-  const sp = await searchParams;
-  if (sp.fracao) return <DocumentosPage searchParams={Promise.resolve({ fracao: sp.fracao })} />;
+  const [{ fracao }, { supabase, isAdmin }] = await Promise.all([searchParams, getSession()]);
+  if (fracao === GERAL && !isAdmin) notFound();
+  // Uma casa precisa do histórico para saber que cartas se aplicam; a lista não.
+  const [snap, arquivo] = await Promise.all([fracao ? getSnapshot() : getSnapshotLeve(), lerArquivo(supabase)]);
+  const casas = casasDoSnapshot(snap);
+  const fracoes = casas.map((c) => ({ matriz: c.matriz, label: c.completo }));
 
-  const { supabase, isAdmin } = await getSession();
-  const [snap, arquivo] = await Promise.all([getSnapshotLeve(), lerArquivo(supabase)]);
+  if (fracao === GERAL) {
+    const comCasa = new Set(casas.map((c) => escopoSeguro(c.matriz)));
+    return <VistaGeral fracoes={fracoes} erro={arquivo.erro}
+      gerais={arquivo.docs.filter((d) => d.escopo === GERAL)}
+      orfaos={arquivo.docs.filter((d) => d.escopo !== GERAL && !comCasa.has(d.escopo))} />;
+  }
+  if (fracao) {
+    const ativo = snap.ativos.find((a) => a.property.id === fracao);
+    if (!ativo) notFound();
+    const matriz = ativo.property.matriz_article?.trim();
+    return <VistaDaCasa ativo={ativo} hoje={snap.hoje} isAdmin={isAdmin} erro={arquivo.erro}
+      docs={matriz ? arquivo.docs.filter((d) => d.escopo === escopoSeguro(matriz)) : []} />;
+  }
 
-  const fracaoPorEscopo = new Map(
-    snap.ativos
-      .filter((a) => a.property.matriz_article)
-      .map((a) => [escopoSeguro(a.property.matriz_article), a.property] as const),
-  );
-  const itens: ItemArquivo[] = arquivo.docs
-    .filter((d) => isAdmin || d.escopo !== "geral")
-    .map((d) => {
-      const p = fracaoPorEscopo.get(d.escopo);
-      return {
-        path: d.path,
-        nome: d.nome,
-        onde: p ? nomeDaFracao(p) : d.escopo === "geral" ? "Geral" : `Artigo ${d.escopo}`,
-        ondeHref: p ? `/fracoes/${p.id}?tab=documentos` : null,
-        url: d.url,
-        tipo: tipoDoDocumento(d.nome),
-        atualizado: d.atualizado,
-      };
-    })
-    .sort((a, b) => (b.atualizado ?? "").localeCompare(a.atualizado ?? ""));
-
-  const fracoesParaUpload = snap.ativos
-    .filter((a) => a.property.matriz_article)
-    .map((a) => ({ matriz: a.property.matriz_article!, label: nomeDaFracao(a.property) }));
-
+  const grupos = agruparPorCasa(arquivo.docs, casas, isAdmin);
+  const n = grupos.reduce((s, g) => s + g.docs.length, 0);
+  const emCasas = grupos.filter((g) => casas.some((c) => c.id === g.chave)).length;
   return (
-    <div className="space-y-6">
-      <header>
-        <p className="text-xs font-medium uppercase tracking-[0.06em] text-tinta-3">Arquivo</p>
-        <h1 className="mt-1.5 text-2xl font-semibold tracking-[-0.02em] md:text-[30px]">{arquivo.erro ? "Documentos indisponíveis" : `${itens.length} documentos`}</h1>
-        <p className="mt-1.5 text-sm text-tinta-2">
-          Cadernetas, contratos, cartas e declarações. As cartas novas geram-se na ficha de cada fração, no separador Contrato.
-        </p>
-      </header>
-      {arquivo.erro ? (
-        <p className="vazio">
-          Não foi possível carregar o arquivo. Atualiza a página para tentar novamente.{isAdmin && " Se o problema persistir, confirma o acesso ao arquivo na administração do Supabase."}
-        </p>
-      ) : (
-        <>
-          {isAdmin && (
-            <div className="rounded-2xl border border-dashed border-regua-forte bg-carta p-4">
-              <Carregar fracoes={fracoesParaUpload} />
-            </div>
-          )}
-          <ArquivoLista itens={itens} />
-        </>
-      )}
+    <div className="mx-auto w-full max-w-2xl space-y-6">
+      <Lede title="Documentos">
+        {!arquivo.erro && n > 0 && `${plural(n, "documento", "documentos")} em ${plural(emCasas, "casa", "casas")}`}
+      </Lede>
+      {arquivo.erro ? <p className="vazio">{ERRO_DO_ARQUIVO}</p> : <>
+        {n === 0 ? <p className="vazio">Ainda não há documentos.</p> : <ArquivoLista grupos={grupos} />}
+        {isAdmin && (
+          <details className="rounded-[20px] bg-carta px-4">
+            <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Guardar documentos</summary>
+            <div className="pb-4"><Carregar fracoes={fracoes} /></div>
+          </details>
+        )}
+      </>}
     </div>
   );
 }

@@ -86,7 +86,7 @@ for (const typology of ["Garagem", "Arrecadação", "Arrecadacao"]) {
 }
 assert.equal(doTipo(vaga("2025-01-31", { typology: "Loja" }), "vaga")[0].gravidade, 2);
 assert.equal(doTipo(vaga("2025-01-31", { typology: null }), "vaga")[0].gravidade, 2);
-for (const over of [{ status: "terreno" }, { status: "vendido" }, { matriz_article: "123456-R-10" }] as const) {
+for (const over of [{ status: "terreno" }, { status: "vendido" }, { matriz_article: "123456-R-10" }, { status: "arrendado" }, { status: "outro" }] as const) {
   assert.deepEqual(doTipo(vaga("2025-01-31", over), "vaga"), []);
 }
 assert.deepEqual(doTipo(entrada(), "vaga"), []);

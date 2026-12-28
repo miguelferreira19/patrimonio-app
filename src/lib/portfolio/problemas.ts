@@ -4,6 +4,7 @@ import { quotasDeclarantes, scopedExpense } from "../gestao";
 import { classifyUso } from "../irs";
 import { EXPENSE_CATEGORY_LABEL } from "../types";
 import type { Expense } from "../types";
+import { estaVaga } from "./imoveis";
 import { emAtrasoDaCarteira } from "./insights";
 import type { Ativo, Snapshot } from "./snapshot";
 
@@ -45,7 +46,7 @@ export function duracao(meses: number): string {
 }
 
 function problemaDaVaga(a: Ativo, hoje: string): Problema[] {
-  if (!a.corrente || a.activeContract) return [];
+  if (!estaVaga(a)) return [];
   const desde = a.vazios.find((g) => g.gapEnd === null)?.gapStart;
   const meses = desde ? mesesCompletos(desde, hoje) : null;
   const tipologia = (a.property.typology ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");

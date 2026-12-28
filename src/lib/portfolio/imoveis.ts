@@ -139,10 +139,13 @@ export function resumirPredios(snap: Entrada): ResumoPredio[] {
   });
 }
 
-export type FiltroImoveis = "todos" | "atraso" | "parados" | "vagas" | "atualizavel";
+export type FiltroImoveis = "todos" | "atraso" | "parados" | "vagas" | "atualizavel" | "baratas";
 export type OrdemImoveis = "valor" | "renda" | "rendimento" | "estado" | "nome";
 
-const PESO: Record<EstadoPredio, number> = { atraso: 0, parado: 1, vaga: 2, sem_contrato: 3, em_dia: 4, terreno: 5, vendido: 6 };
+const PESO: Record<EstadoPredio, number> = { atraso: 0, vaga: 1, sem_contrato: 2, parado: 3, em_dia: 4, terreno: 5, vendido: 6 };
+
+/** Quem precisa de atenção primeiro. Um prédio com a fonte parada e uma casa vaga conta como vaga. */
+const peso = (p: ResumoPredio) => p.divida > 0 ? PESO.atraso : p.vagas > 0 ? PESO.vaga : PESO[p.estado];
 
 export function filtrarPredios(
   lista: ResumoPredio[],
@@ -154,6 +157,7 @@ export function filtrarPredios(
     if (filtro === "parados") return p.recibosParados;
     if (filtro === "vagas") return p.vagas > 0;
     if (filtro === "atualizavel") return p.atualizaveis > 0;
+    if (filtro === "baratas") return p.baratas > 0;
     return true;
   });
   const porNome = (a: ResumoPredio, b: ResumoPredio) => a.nome.localeCompare(b.nome, "pt", { numeric: true });
@@ -163,7 +167,7 @@ export function filtrarPredios(
   if (ordem === "rendimento") {
     return out.sort((a, b) => (b.valor.rendimento ?? -1) - (a.valor.rendimento ?? -1) || porNome(a, b));
   }
-  return out.sort((a, b) => PESO[a.estado] - PESO[b.estado] || b.divida - a.divida || porNome(a, b));
+  return out.sort((a, b) => peso(a) - peso(b) || b.divida - a.divida || b.valor.valor - a.valor.valor || porNome(a, b));
 }
 
 export interface CasaVazia {
@@ -172,26 +176,32 @@ export interface CasaVazia {
   desde: string | null;
   /** Renda por mês: a do contrato anterior ou a mediana do INE para a área. */
   podiaRender: number | null;
+  /** De onde vem `podiaRender`. */
+  fonteDaRenda: "contrato" | "mercado" | null;
+}
+
+/** Desde quando está vazia uma fração, e quanto podia render. */
+export function vagaDaFracao(a: Ativo): CasaVazia {
+  const area = a.property.area_m2, mediana = a.mercado.benchmarkRentM2;
+  const anterior = a.contracts[0]?.rent || null, mercado = area && mediana ? area * mediana : null;
+  return {
+    ativo: a,
+    desde: a.vazios.filter((v) => v.gapEnd === null).map((v) => v.gapStart).sort().at(-1) ?? null,
+    podiaRender: anterior ?? mercado,
+    fonteDaRenda: anterior ? "contrato" : mercado ? "mercado" : null,
+  };
 }
 
 /** As frações vazias, separadas: casas, garagens e arrumos (`anexos`), e o resto (lojas).
  *  `ocupadas` são casas sem contrato na app que o Portal dá como arrendadas: não são vagas. */
 export function casasVazias(ativos: Ativo[]): { casas: CasaVazia[]; ocupadas: CasaVazia[]; anexos: number; outras: number } {
-  const linha = (a: Ativo): CasaVazia => {
-    const area = a.property.area_m2, mediana = a.mercado.benchmarkRentM2;
-    return {
-      ativo: a,
-      desde: a.vazios.find((v) => v.gapEnd === null)?.gapStart ?? null,
-      podiaRender: a.contracts[0]?.rent || (area && mediana ? area * mediana : null),
-    };
-  };
   const ehCasa = (a: Ativo) => comparavelComHabitacao(a.property.typology);
   const vagas = ativos.filter(estaVaga);
   const semCasas = vagas.filter((a) => !ehCasa(a));
   const anexos = semCasas.filter((a) => /garag|arrum|arrecad/i.test(a.property.typology ?? "")).length;
   return {
-    casas: vagas.filter(ehCasa).map(linha),
-    ocupadas: ativos.filter((a) => ocupadaSemContrato(a) && ehCasa(a)).map(linha),
+    casas: vagas.filter(ehCasa).map(vagaDaFracao),
+    ocupadas: ativos.filter((a) => ocupadaSemContrato(a) && ehCasa(a)).map(vagaDaFracao),
     anexos, outras: semCasas.length - anexos,
   };
 }

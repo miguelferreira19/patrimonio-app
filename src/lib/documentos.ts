@@ -111,6 +111,25 @@ export const TIPO_DOCUMENTO_LABEL: Record<TipoDocumento, string> = {
   outro: "Outro",
 };
 
+const semExtensao = (nome: string) => nome.replace(/\.[A-Za-z0-9]{1,5}$/, "");
+/** Um nome que É um artigo: "182341-U-5077-A", a 2.ª cópia "…-A-2" e "…-1_PES" (o º vira _). */
+const ARTIGO = /^\d{6}-[ur]-\d+(?:-[a-z0-9]+)?(?:[-_][a-z0-9]{1,3})?$/i;
+
+/** O título de um documento para listas e pesquisa: "Caderneta", "Contrato 2019", "Contrato 2".
+ *  O que não é caderneta nem contrato fica com o nome do ficheiro, limpo. */
+export function tituloDoDocumento(nome: string): string {
+  const tipo = tipoDoDocumento(nome), base = semExtensao(nome);
+  const semArtigo = base.replace(/^\d{6}-[ur]-\d+(?:-[a-z0-9]{1,3}(?![a-z0-9]))?/i, "");
+  if (tipo === "caderneta" || tipo === "contrato") {
+    const ano = semArtigo.match(/(?<!\d)(?:19|20)\d{2}(?!\d)/)?.[0];
+    // "-2" é a segunda cópia; o "-12" de "2025-12" e o "-01" de "2021-05-01" são datas.
+    const copia = base.match(ARTIGO.test(base) ? /^\d{6}-[ur]-\d+-[a-z0-9]+-(\d{1,2})$/i : /-(\d|(?<!\d-)\d{2})$/)?.[1];
+    return [TIPO_DOCUMENTO_LABEL[tipo], ano, copia].filter(Boolean).join(" ");
+  }
+  const limpo = semArtigo.replace(/[_\s]+/g, " ").replace(/^[\s-]+|[\s-]+$/g, "");
+  return limpo ? limpo.charAt(0).toUpperCase() + limpo.slice(1) : TIPO_DOCUMENTO_LABEL[tipo];
+}
+
 /** O tipo de um documento, a julgar pelo nome (V4 F7, filtros do Arquivo). Sem tabela a
  *  indexar o bucket, o nome é a única pista; o que não se reconhece é "outro". Uma
  *  caderneta chama-se pelo próprio artigo (`182341-U-5077-A.pdf`), por isso um nome que É
@@ -120,7 +139,7 @@ export function tipoDoDocumento(nome: string): TipoDocumento {
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase();
-  if (/caderneta/.test(n) || /^\d{6}-[ur]-\d+(-[a-z0-9]+)?\.[a-z]+$/.test(n)) return "caderneta";
+  if (/caderneta/.test(n) || ARTIGO.test(semExtensao(n))) return "caderneta";
   if (/contrato|arrendamento/.test(n)) return "contrato";
   // Fronteira à mão e não `\b`: o `_` de "IRS_PAI.pdf" conta como letra para o `\b`.
   if (/(^|[^a-z])irs([^a-z]|$)|modelo.?3|anexo.?f|declaracao/.test(n)) return "irs";
