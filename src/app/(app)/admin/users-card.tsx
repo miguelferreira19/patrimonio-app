@@ -1,7 +1,7 @@
 "use client";
 
 import { useAction } from "@/components/forms";
-import { Card, Select, Table, Td, Th } from "@/components/ui";
+import { Select } from "@/components/ui";
 import { setProfileRole } from "@/lib/actions/crud";
 import { ROTULO_PAPEL } from "@/lib/papeis";
 import type { Profile, Role } from "@/lib/types";
@@ -9,12 +9,12 @@ import type { Profile, Role } from "@/lib/types";
 function ProfileRoleSelect({ profile, isMe }: { profile: Profile; isMe: boolean }) {
   const { pending, error, run } = useAction();
   return (
-    <div>
+    <div className="w-full sm:w-48">
       <Select
+        aria-label={`Papel de ${profile.email ?? profile.display_name ?? "utilizador"}`}
         value={profile.role}
         disabled={isMe || pending}
         onChange={(e) => run(setProfileRole({ id: profile.id, role: e.target.value as Role }))}
-        className="w-36"
       >
         {(["admin", "gestor", "viewer"] as const).map((r) => (
           <option key={r} value={r}>
@@ -22,40 +22,31 @@ function ProfileRoleSelect({ profile, isMe }: { profile: Profile; isMe: boolean 
           </option>
         ))}
       </Select>
-      {error && <p className="mt-1 text-xs text-perda">{error}</p>}
+      {error && <p role="alert" className="mt-1 text-xs text-perda">{error}</p>}
     </div>
   );
 }
 
 export function UsersCard({ profiles, meId }: { profiles: Profile[]; meId: string }) {
   return (
-    <Card title="Utilizadores">
-      <Table>
-        <thead>
-          <tr>
-            <Th>Email</Th>
-            <Th>Nome</Th>
-            <Th>Papel</Th>
-          </tr>
-        </thead>
-        <tbody>
-          {profiles.map((p) => (
-            <tr key={p.id} className="hover:bg-vellum">
-              <Td>{p.email ?? "n/d"}</Td>
-              <Td>{p.display_name ?? "n/d"}</Td>
-              <Td>
-                <div className="flex items-center gap-2">
-                  <ProfileRoleSelect profile={p} isMe={p.id === meId} />
-                  {p.id === meId && <span className="text-xs text-tinta-3">és tu</span>}
-                </div>
-              </Td>
-            </tr>
-          ))}
-        </tbody>
-      </Table>
-      <p className="mt-3 text-xs text-tinta-3">
-        Para criar novos acessos: Supabase → Authentication → Add user.
+    <>
+      <ul className="divide-y divide-regua">
+        {profiles.map((p) => (
+          <li key={p.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0 [overflow-wrap:anywhere]">
+              <p className="text-base font-semibold text-tinta">{p.display_name ?? p.email ?? "Sem nome"}</p>
+              <p className="text-[13px] text-tinta-2">
+                {p.display_name ? p.email : null}
+                {p.id === meId && " (és tu)"}
+              </p>
+            </div>
+            <ProfileRoleSelect profile={p} isMe={p.id === meId} />
+          </li>
+        ))}
+      </ul>
+      <p className="text-[13px] text-tinta-2">
+        Um acesso novo cria-se no Supabase, em Authentication, Add user. Entra só com leitura e o papel muda-se aqui.
       </p>
-    </Card>
+    </>
   );
 }

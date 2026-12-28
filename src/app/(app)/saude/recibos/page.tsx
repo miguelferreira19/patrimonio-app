@@ -5,20 +5,20 @@ import { getOrphanReceipts } from "@/lib/portfolio/gestao-load";
 import { getSnapshotComRaw } from "@/lib/portfolio";
 import { Lede } from "@/components/kit/lede";
 import { ReceiptCorrection } from "@/components/gestao/recibos";
-import { buttonClass } from "@/components/ui";
+
 export const dynamic = "force-dynamic";
+
 export default async function Page() {
   const { isAdmin } = await getSession();
   if (!isAdmin) redirect("/");
   const [receipts, { raw }] = await Promise.all([getOrphanReceipts(), getSnapshotComRaw()]);
   return (
-    <div className="space-y-6">
-      <Link href="/saude" className={buttonClass({ variant: "ghost" })}>
-        Voltar às verificações
-      </Link>
-      <Lede title="Associar recibos sem contrato">
-        Revê a fonte, o período e o inquilino. A associação individual ou em lote só é aplicada depois de uma
-        pré-visualização explícita.
+    <div className="mx-auto w-full max-w-2xl space-y-6 tabular-nums">
+      <Lede
+        title="Recibos sem contrato"
+        eyebrow={<Link href="/saude" className="inline-flex min-h-11 items-center underline underline-offset-2">Saúde dos dados</Link>}
+      >
+        Escolhe o contrato, revê e só depois confirma.
       </Lede>
       {receipts.length ? (
         <ReceiptCorrection
@@ -28,7 +28,7 @@ export default async function Page() {
           landlords={raw.landlords}
         />
       ) : (
-        <p className="py-8 text-sm text-tinta-2">Todos os recibos têm contrato associado.</p>
+        <p className="vazio rounded-[20px] bg-carta p-5 text-sm text-tinta-2">Todos os recibos têm contrato.</p>
       )}
     </div>
   );
