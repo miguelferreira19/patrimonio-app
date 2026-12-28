@@ -64,6 +64,26 @@ export async function marcarFeitos(chaves: string[], feito: boolean): Promise<Ac
   }
 }
 
+/** Dá por vistos ou justificados vários sinais do Controlo de uma vez. Guarda o id de cada
+ *  sinal, nunca o do grupo: um sinal novo do mesmo tipo volta a aparecer. */
+export async function marcarSinais(ids: string[], nota: "Visto" | "Justificado"): Promise<ActionResult> {
+  try {
+    const { supabase } = await requireAdmin();
+    const validas = Array.isArray(ids) && ids.length > 0 && ids.length <= MAX_MARCAS
+      && ids.every((c) => typeof c === "string" && c.length > 0 && c.length <= 200)
+      && (nota === "Visto" || nota === "Justificado");
+    if (!validas) throw new Error("Não foi possível identificar os sinais.");
+    const agora = new Date().toISOString();
+    const { error } = await supabase.from("insight_state").upsert([...new Set(ids)].map((subject) => ({ kind: "controlo",
+      subject, snoozed_until: null, dismissed_at: agora, note: nota, updated_at: agora })), { onConflict: "kind,subject" });
+    if (error) throw new Error(error.message);
+    refresh();
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
 /** Anula um adiar/dispensar. É o que torna as duas ações acima reversíveis, e é por isso
  *  que elas podem ser um clique só, sem confirmação. */
 export async function restoreInsight(input: {
