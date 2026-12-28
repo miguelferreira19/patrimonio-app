@@ -15,8 +15,8 @@ const TOM: Record<TomDaArea, { fundo: string; anel: string }> = {
 };
 // Larguras de referência (px) só para decidir se o texto cabe: a menor de cada intervalo.
 const FORMATOS = [
-  { classe: "aspect-[4/3] sm:hidden", largura: 343, altura: 257 },
-  { classe: "hidden aspect-[2/1] sm:block", largura: 560, altura: 280 },
+  { classe: "aspect-[4/3] sm:hidden", emColuna: "lg:block", largura: 343, altura: 257 },
+  { classe: "hidden aspect-[2/1] sm:block", emColuna: "lg:hidden", largura: 560, altura: 280 },
 ];
 const OUTROS = "__outros";
 const soma = (areas: Area[]) => areas.reduce((t, a) => t + a.valor, 0);
@@ -69,15 +69,15 @@ function Texto({ nome, parte, w, h }: { nome: string; parte: string; w: number; 
   );
 }
 
-function Mapa({ areas, pesos, formato, escolhida, escolher, sufixo }: {
+function Mapa({ areas, pesos, formato, escolhida, escolher, sufixo, emColuna }: {
   areas: Area[]; pesos: number[]; formato: (typeof FORMATOS)[number]; escolhida: string;
-  escolher: (id: string) => void; sufixo?: string;
+  escolher: (id: string) => void; sufixo?: string; emColuna?: boolean;
 }) {
   const { largura, altura } = formato;
   const caixas = mapaDeAreas(pesos, largura, altura);
   const total = soma(areas);
   return (
-    <div className={cn("relative w-full", formato.classe)}>
+    <div className={cn("relative w-full", formato.classe, emColuna && formato.emColuna)}>
       {areas.map((a, i) => {
         const c = caixas[i];
         const [w, h] = [(c.w / 100) * largura, (c.h / 100) * altura];
@@ -131,13 +131,15 @@ function Painel({ area, total, sufixo, seSair }: { area: Area; total: number; su
   );
 }
 
-export function MapaDeAreas({ vistas, sufixo, legenda, seSair }: {
+export function MapaDeAreas({ vistas, sufixo, legenda, seSair, emColuna }: {
   vistas: VistaDeAreas[];
   /** Unidade a seguir ao valor, por exemplo "por mês". */
   sufixo?: string;
   legenda?: Array<{ tom: "tinta" | "futuro" | "perda" | "neutro"; texto: string }>;
   /** Painel com "Se perderes esta renda" em vez de só o valor. */
   seSair?: boolean;
+  /** O mapa ocupa meia página no computador: usa aí o formato do telemóvel. */
+  emColuna?: boolean;
 }) {
   const [vistaId, setVistaId] = useState<string | null>(null);
   const [areaId, setAreaId] = useState<string | null>(null);
@@ -165,7 +167,7 @@ export function MapaDeAreas({ vistas, sufixo, legenda, seSair }: {
       <Painel area={escolhida} total={soma(areas)} sufixo={sufixo} seSair={!!seSair} />
       <div key={vista.id}>
         {FORMATOS.map((f) => (
-          <Mapa key={f.largura} areas={areas} pesos={pesos} formato={f} escolhida={escolhida.id} escolher={setAreaId} sufixo={sufixo} />
+          <Mapa key={f.largura} areas={areas} pesos={pesos} formato={f} escolhida={escolhida.id} escolher={setAreaId} sufixo={sufixo} emColuna={emColuna} />
         ))}
       </div>
       {legenda && (
