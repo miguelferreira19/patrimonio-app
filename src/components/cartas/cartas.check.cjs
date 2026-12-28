@@ -22,7 +22,14 @@ const { rendasBaratas } = require("../../lib/portfolio/baratas.ts");
 const { chaveDaCartaDeCobranca } = require("../../lib/portfolio/feito.ts");
 const { devedores, rotaDoInquilino } = require("../../lib/portfolio/inquilinos.ts");
 const { cartaDeSubida, conjuntoDeSubidas } = require("./dados.ts");
-const { marcarCartas, obterWord } = require("./acoes.tsx");
+const acoes = require("./acoes.tsx");
+const { marcarCartas, obterWord } = acoes;
+// O que cada botão pede e marca não se vê no HTML: apanha-se nas props.
+const props = {};
+for (const nome of ["GerarSubidas", "AcoesDaCarta"]) {
+  const original = acoes[nome];
+  acoes[nome] = (p) => { props[nome] = p; return original(p); };
+}
 
 const ID = (n) => `00000000-0000-4000-8000-00000000000${n}`;
 const texto = (el) => renderToStaticMarkup(el).replaceAll("<!-- -->", "").replace(/[\u00a0\u202f]/g, " ");
@@ -75,6 +82,10 @@ async function verificarLista() {
   assert.match(subidas, /de 500 €/);
   assert.match(subidas, /510,?[\s\S]*\/mês/);
   assert.match(subidas, /Gerar as 3 cartas/);
+  const pedidas = props.GerarSubidas.href.split("?c=")[1].split(",");
+  assert.deepEqual([...pedidas].sort(), [ID(2), ID(3), ID(4)], "só as que entram no ficheiro");
+  assert.equal(props.GerarSubidas.chaves.length, 3);
+  pedidas.forEach((id, i) => assert.ok(props.GerarSubidas.chaves[i].includes(id), "marca exatamente as que pede"));
   assert.match(subidas, /Ficam de fora 2: 2 com rendas em atraso\./);
 
   const fim = entre(html, ">Fim do contrato<");
@@ -119,6 +130,8 @@ async function verificarPaginas() {
   assert.ok(html.indexOf("Falta a morada") < html.indexOf("<article"), "falta da morada no topo");
   assert.match(html, /<article[^>]*print:p-0 print:rounded-none/);
   assert.match(html, /Descarregar Word[\s\S]*Imprimir/);
+  assert.equal(props.AcoesDaCarta.href, `/api/minuta/renda/${ID(1)}`);
+  assert.ok(props.AcoesDaCarta.chaves.length === 1 && props.AcoesDaCarta.chaves[0].includes(ID(1)));
   assert.match(html, />Descarregar Word<[\s\S]*Imprimir/);
   assert.doesNotMatch(html, /bg-white|zinc-|Gerada a/);
 

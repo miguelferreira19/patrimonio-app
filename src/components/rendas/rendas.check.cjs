@@ -69,6 +69,7 @@ async function verificarFonteParada() {
   assert.doesNotMatch(html, /text-perda|bg-perda/, "sem informação não é dívida");
   assert.doesNotMatch(texto(html), /já deviam|já devia/);
   pararFonte(true);
+  assert.match(texto(await rendas()), /Sem recibos novos das Finanças: 1\. Já deviam antes\./, "a nota não se perde sem o grupo");
   E.contexto.raw.contracts.push({ ...E.contexto.raw.contracts[0], id: "c3", property_id: "p3", tenant_name: "Carla" });
   E.contexto.raw.properties.push({ id: "p3", name: "Rua do Ensaio", status: "arrendado", typology: "T1" });
   E.contexto.raw.receiptsRecentes.push({ contract_id: "c3", landlord_id: "avo", issue_date: "2026-07-02",

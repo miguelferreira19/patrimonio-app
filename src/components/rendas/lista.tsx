@@ -56,6 +56,8 @@ export function ListaDeRendas({ seccoes, devedoresSemRecibos, hoje }: {
           <p><ValorDaSeccao s={s} escala="lg" /></p>
         </div>
         {s.id === "sem-informacao" && <NotaSemInformacao devedores={devedoresSemRecibos} />}
+        {s.id === "em-atraso" && devedoresSemRecibos > 0 && !seccoes.some((x) => x.id === "sem-informacao")
+          && <p className="mb-1 text-[13px] text-tinta-2">Sem recibos novos das Finanças: {devedoresSemRecibos}. Já deviam antes.</p>}
         <ul className="stagger divide-y divide-regua">
           {s.linhas.map((l) => <li key={l.chave}><LinhaDaRenda linha={l} hoje={hoje} /></li>)}
         </ul>
