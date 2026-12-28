@@ -21,7 +21,7 @@ Os testes de um módulo são de quem tem o módulo. Um ficheiro novo fica na pas
 | Rendas | `.worktrees/rendas` · 3002 | `rendas/`, `inquilinos/`, `contratos`, `carta/`, `cartas/`, `carteira`; `src/app/api/minuta` | `rendas/`, `inquilino/`, `cartas/`, `faixa/`, `gestao/forms`, `gestao/operacional`, `registar-pagamento`, `papel-impresso`, `print-button` | `rendas`, `cartas`, `carta-sugerida`, `cobrar`, `inquilinos`, `operacional`, `atualizacao-load`, `gestao-load`; `src/lib/minutas*`, `docx`, `gestao` |
 | Imóveis | `.worktrees/imoveis` · 3003 | `imoveis/`, `fracoes/`, `arquivo`, `documentos` | `imoveis/`, `fracao/`, `documentos/`, `graficos/mapa-areas` | `imoveis`, `valor`, `mapa`, `problemas*`; `src/lib/documentos` |
 | Finanças | `.worktrees/financas` · 3004 | `financas/`, `impostos`, `dinheiro`, `relatorios`; `src/app/api/irs` | `financas/`, `impostos/`, `ano/`, `rentabilidade/`, `charts`, `graficos/halteres` | `baratas`, `dependencia`, `poupanca`, `rentabilidade`, `financas-load`, `ano`, `conselhos`, `futuro`, `renda`, `ambito`; `src/lib/irs` |
-| Mais | `.worktrees/mais` · 3005 | `mais`, `senhorios`, `saude/`, `admin/` (menos `catalogo`), `controlo/`; `src/app/api/pesquisa` | `ajuda`, `pesquisa`, `controlo/`, `gestao/recibos`, `importar/` | `pesquisa`; `src/lib/controlo*`, `health` |
+| Mais | `.worktrees/mais` · 3005 | `mais`, `senhorios`, `saude/`, `admin/` (menos `catalogo`), `controlo/`; `src/app/api/pesquisa` | `ajuda`, `pesquisa`, `controlo/`, `gestao/recibos`, `importar/`, `mais/`, `senhorios/`, `saude/` | `pesquisa`; `src/lib/controlo*`, `health` |
 
 **Só a coordenação muda:** `components/kit/`, `ui.tsx`, `forms.tsx`, `folha.tsx`, `modal.tsx`, `esqueleto.tsx`, `shell.tsx`, `destinos.ts`, `botao-feito.tsx`, `ensaio.cjs`, `carregar.cjs`, `graficos/ensaio.cjs`, `admin/catalogo`, `globals.css`, `next.config.ts`, `package*.json`, `tsconfig*`, `scripts/`, `supabase/`, `CLAUDE.md`, `docs/equipas.md`, `lib/actions/`, `lib/supabase/`, e em `lib`: `monthcell`, `arrears`, `rent`, `calc`, `format`, `types`, `papeis`, `validar`; em `lib/portfolio`: `snapshot`, `load`, `index`, `feito`, `contagens`, `nomes`, `insights`, `predios`, `risk`, `graficos`, `ativo-ensaio`.
 
@@ -40,6 +40,7 @@ Uma função que outra equipa já usa não muda de nome nem de tipo sem avisar: 
 - Resposta primeiro, explicação em `<details>` "Detalhes". O que está vazio ou a zero não aparece.
 - Laranja (`perda`) só para dívida; azul (`futuro`) para o que há de vir; tracejado para o que não se sabe.
 - 375 px sem scroll horizontal, toque de 44 px, claro e escuro, teclado e leitor de ecrã.
+- Ecrã de duas colunas: pôr `data-largo` no elemento de fora (página e `loading`) e a moldura alarga no computador. Os outros ecrãs não mudam.
 - `Money`, `Figure`, `monthLabel` e as primitivas de `kit/`. Nenhuma primitiva paralela.
 - Nomes curtos só em listas. Cartas, recibos e impostos levam sempre o nome completo.
 - Os papéis contam: viewer só lê, gestor não administra. O botão esconde-se e a ação recusa.
