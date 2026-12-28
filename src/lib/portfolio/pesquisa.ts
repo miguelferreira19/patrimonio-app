@@ -6,7 +6,7 @@
 // à BD por cada tecla. Os números (dívida, estado) vêm de Rendas e Imóveis, nunca daqui.
 
 import { toMonthKey } from "../arrears";
-import { escopoSeguro, TIPO_DOCUMENTO_LABEL, tipoDoDocumento } from "../documentos";
+import { escopoSeguro, GERAL, tituloDoDocumento } from "../documentos";
 import { addMonthsKey, monthLabel } from "../format";
 import { isRustico } from "../irs";
 import { ESTADO_MES_LABEL } from "../monthcell";
@@ -177,12 +177,6 @@ export function construirIndice(snap: Snapshot): ItemPesquisa[] {
   return [...casas, ...[...inq.ativos].map(([chave, ativos]) => itemDoInquilino(chave, ativos, snap, inq))];
 }
 
-// Na junção passa a `tituloDoDocumento` de lib/documentos.
-function tituloDoResultado(nome: string): string {
-  const tipo = tipoDoDocumento(nome);
-  return tipo === "outro" ? nome.replace(/\.[a-z0-9]+$/i, "").replace(/_+/g, " ") : TIPO_DOCUMENTO_LABEL[tipo];
-}
-
 export function indiceDeDocumentos(
   snap: Pick<Snapshot, "ativos" | "nomesCurtos">,
   docs: Array<{ path: string; escopo: string; nome: string }>,
@@ -191,14 +185,14 @@ export function indiceDeDocumentos(
     a.property.matriz_article ? [[escopoSeguro(a.property.matriz_article), a] as const] : []));
   return docs.map((d) => {
     const casa = casas.get(d.escopo);
-    const onde = casa ? snap.nomesCurtos[casa.property.id] : d.escopo === "geral" ? "Geral" : `Artigo ${d.escopo}`;
-    const titulo = tituloDoResultado(d.nome);
+    const onde = casa ? snap.nomesCurtos[casa.property.id] : d.escopo === GERAL ? "Geral" : `Artigo ${d.escopo}`;
+    const titulo = tituloDoDocumento(d.nome);
     return {
       id: d.path,
       tipo: "documento",
       titulo,
       sub: onde,
-      href: casa ? `/arquivo?fracao=${casa.property.id}` : "/arquivo",
+      href: casa ? `/arquivo?fracao=${casa.property.id}` : `/arquivo?fracao=${GERAL}`,
       // Também o nome como é: `normalizar` tira o "." e colava a extensão à última palavra.
       chave: normalizar(`${titulo} ${d.nome} ${d.nome.replace(/[_.]/g, " ")} ${casa ? nomesDaCasa(casa, onde) : onde}`),
     };

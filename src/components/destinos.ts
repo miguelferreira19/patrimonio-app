@@ -12,7 +12,7 @@ export const DESTINOS = [
     href: "/imoveis",
     label: "Imóveis",
     icon: Building2,
-    dono: ["/fracoes", "/carteira"],
+    dono: ["/fracoes"],
   },
   {
     href: "/financas",

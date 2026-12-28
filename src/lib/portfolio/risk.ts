@@ -234,22 +234,3 @@ export function resumirRisco(contratos: PerdaContrato[], prior: PriorCarteira, c
     porEstagio,
   };
 }
-
-/**
- * A frase de calibração — a app a descontar-se a si própria em voz alta (PLANO.md §6.3).
- *
- * Só se diz quando há diferença material entre as duas estimativas: repetir "1.940 €; a
- * ingénua diria 1.940 €" seria ruído.
- */
-export function fraseDeCalibracao(
-  r: RiscoCarteira,
-  fmt: (v: number) => string,
-): string | null {
-  if (r.ingenua <= 0 || r.esperada <= 0) return null;
-  if (r.ingenua - r.esperada < 1) return null;
-  const cura1 = cura(r.curva, 1);
-  const base =
-    `${fmt(r.esperada)} de perda esperada; a estimativa ingénua diria ${fmt(r.ingenua)}.`;
-  if (!(cura1 > 0)) return base;
-  return `${base} ${Math.round(cura1 * 100)}% do que está em falta há um mês costuma resolver-se sozinho no import seguinte.`;
-}

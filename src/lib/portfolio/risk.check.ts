@@ -12,15 +12,12 @@ import {
   cura,
   curvaDeCura,
   estagioDe,
-  fraseDeCalibracao,
   pPagar,
   pesoDosDados,
   perdaDoContrato,
   priorDaCarteira,
   resumirRisco,
 } from "./risk";
-
-const eur = (v: number) => `${v.toFixed(0)} EUR`;
 
 // A — prior ajustado por momentos a uma carteira realista: taxas altas e pouco dispersas.
 {
@@ -237,14 +234,6 @@ const eur = (v: number) => `${v.toFixed(0)} EUR`;
     "os estagios somam a perda esperada",
   );
   assert.equal(r.porEstagio[1], 0, "nenhum contrato em estagio 1 nesta amostra");
-
-  const frase = fraseDeCalibracao(r, eur);
-  assert.ok(frase && frase.includes("ingenua") === false, "a frase e PT-PT");
-  assert.ok(frase!.includes("perda esperada"), "diz o numero honesto primeiro");
-
-  // Sem diferença material, cala-se.
-  const semDiferenca = resumirRisco([], prior, curva);
-  assert.equal(fraseDeCalibracao(semDiferenca, eur), null, "carteira sa nao gera frase");
 }
 
 console.log("risk.check.ts: OK (A, B, C, D, E, F, G, H, I, J)");

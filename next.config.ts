@@ -48,6 +48,7 @@ const nextConfig: NextConfig = {
       { source: "/impostos", destination: "/financas?tab=impostos", permanent: false },
       { source: "/pagamentos", destination: "/rendas", permanent: false },
       { source: "/atrasos", destination: "/rendas", permanent: false },
+      { source: "/carteira", destination: "/rendas", permanent: false },
       { source: "/fracoes", destination: "/imoveis", permanent: false },
       { source: "/irs", destination: "/impostos", permanent: false },
       { source: "/gestao", destination: "/tarefas", permanent: false },

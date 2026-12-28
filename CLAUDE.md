@@ -125,10 +125,11 @@ Vocabulário `ESTADO_MES_LABEL` (`monthcell.ts`): **Pago**, **Em atraso**, **Por
 Cinco destinos no computador e no telemóvel (`components/shell.tsx`):
 - **Início** (`/`): quem deve (nome, fração, meses, valor), "Este mês: X de Y pagaram", quanto entra
   por mês (`BarrasMes`), quanto vale, "A vigiar" (`antecipar.ts`), últimos 7 dias e "A fazer".
-- **Rendas** (`/rendas`): pesquisa e Em atraso / Em dia / Sem informação com totais;
+- **Rendas** (`/rendas`): Em atraso / Em dia / Sem informação com totais, sem pesquisa própria (é a do topo);
   `/rendas/extrato` só admin.
 - **Imóveis** (`/imoveis`): valor total, mapa de áreas (valor ou renda), casas vazias, cartões por
-  ordem (`?ordem=`), terrenos à parte. Fichas em `/imoveis/[chave]` e `/fracoes/[id]`.
+  ordem (`?ordem=`) e filtro (`?f=`), terrenos à parte. Duas colunas no computador, como o Início.
+  Fichas em `/imoveis/[chave]` e `/fracoes/[id]`. Documentos numa só página, `/arquivo`; os sem casa só para admin.
 - **Finanças** (`/financas`): Resultado, Rendas baratas, Concentração, Impostos, Calendário e Poupança.
   Despesas e Projeção só admin. Calendário com valores estimados e estados feitos; IMI pelo ano
   mais recente com despesas do titular, até três anos atrás; feed `.ics` mantido.

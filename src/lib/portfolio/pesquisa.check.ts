@@ -125,13 +125,13 @@ const docs = indiceDeDocumentos(snap, [
   { path: "999__planta_da_cave.pdf", escopo: "999", nome: "planta_da_cave.pdf" },
 ]);
 assert.equal(indice.filter((i) => i.tipo === "documento").length, 0);
-assert.deepEqual(docs.map((d) => d.titulo), ["Contrato", "Contrato", "IRS", "planta da cave"]);
+assert.deepEqual(docs.map((d) => d.titulo), ["Contrato", "Contrato", "IRS 2025", "Planta da cave"]);
 assert.equal(docs[0].href, "/arquivo?fracao=a");
 assert.equal(docs[0].sub, curto("a"));
 assert.equal(new Set(docs.map((d) => d.id)).size, docs.length);
-assert.deepEqual(docs.slice(2).map((d) => [d.href, d.sub]), [["/arquivo", "Geral"], ["/arquivo", "Artigo 999"]]);
+assert.deepEqual(docs.slice(2).map((d) => [d.href, d.sub]), [["/arquivo?fracao=geral", "Geral"], ["/arquivo?fracao=geral", "Artigo 999"]]);
 assert.equal(procurar(docs, "ana")[0].id, docs[0].id);
-assert.equal(procurar(docs, "2025")[0].titulo, "IRS");
+assert.equal(procurar(docs, "2025")[0].titulo, "IRS 2025");
 // Na mesma relevância, pessoas e casas antes de documentos.
 assert.equal(procurar([...docs, ...indice], "camelias").at(-1)!.tipo, "documento");
 
