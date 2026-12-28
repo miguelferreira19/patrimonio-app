@@ -419,12 +419,13 @@ main { scroll-margin-top: 80px; }
   animation: modal-in var(--t-base) var(--e-out);
 }
 
+/* `backwards` e não `both`: um transform preso no fim prende os `fixed` de dentro (modais). */
 .animate-rise {
-  animation: rise var(--t-slow) var(--e-out) both;
+  animation: rise var(--t-slow) var(--e-out) backwards;
 }
 
 .animate-sheet-in {
-  animation: sheet-in var(--t-sheet) var(--e-out) both;
+  animation: sheet-in var(--t-sheet) var(--e-out) backwards;
 }
 
 .animate-menu {
@@ -448,7 +449,7 @@ main { scroll-margin-top: 80px; }
    raiz dentro do <main>) entram um a seguir ao outro. `.stagger` faz o mesmo numa lista.
    O índice sai do nth-child, por isso funciona em server components sem props. */
 :where(.pagina > * > *, .stagger > *) {
-  animation: rise var(--t-slow) var(--e-out) both;
+  animation: rise var(--t-slow) var(--e-out) backwards;
 }
 :where(.pagina > * > *, .stagger > *):nth-child(2) { animation-delay: 35ms; }
 :where(.pagina > * > *, .stagger > *):nth-child(3) { animation-delay: 70ms; }

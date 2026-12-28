@@ -38,7 +38,7 @@ import {
   type MarketView,
   type VacancyGap,
 } from "../calc";
-import { addMonthsKey, lastMonthsKeys, monthKeyFromDate } from "../format";
+import { addMonthsKey, endOfMonthISO, lastMonthsKeys, monthKeyFromDate } from "../format";
 import { nomeDaFonte } from "./insights";
 import { nomesCurtosDasFracoes } from "./nomes";
 import { monthCellStatus, type MonthCellData } from "../monthcell";
@@ -198,6 +198,7 @@ export function buildSnapshot(raw: RawData, today: Date, options: SnapshotOption
 
   const hoje = isoDate(today);
   const thisMonth = monthKeyFromDate(today);
+  const fimDoMes = endOfMonthISO(thisMonth);
   const meses = lastMonthsKeys(fluxoMeses, thisMonth);
 
   const propertiesById = new Map(raw.properties.map((p) => [p.id, p]));
@@ -365,7 +366,11 @@ export function buildSnapshot(raw: RawData, today: Date, options: SnapshotOption
     const contracts = (contractsByProperty.get(property.id) ?? [])
       .slice()
       .sort((a, b) => (b.start_date ?? "").localeCompare(a.start_date ?? ""));
-    const activeContract = contracts.find((c) => c.status === "ativo") ?? null;
+    // O mais recente que já começou (ou começa este mês). Um contrato assinado para o futuro só
+    // vale se não houver outro: até lá, quem lá vive é o inquilino atual.
+    const ativosDaFracao = contracts.filter((c) => c.status === "ativo");
+    const activeContract =
+      ativosDaFracao.find((c) => !c.start_date || c.start_date <= fimDoMes) ?? ativosDaFracao[0] ?? null;
     const arrears = activeContract ? arrearsByContract.get(activeContract.id) ?? null : null;
 
     return {
@@ -480,6 +485,7 @@ export function buildSnapshot(raw: RawData, today: Date, options: SnapshotOption
   }
   const recibosPorEmitir = activeContracts
     .filter((c) => {
+      if (c.start_date && c.start_date > fimDoMes) return false; // ainda não entrou
       if (issued.has(c.id) || (c.pf_contract_no && issued.has(c.pf_contract_no))) return false;
       // Fonte parada: quem emitia já não emite (o avô). Não é um recibo a emitir este mês,
       // é a fonte toda por resolver — e isso é UM aviso, não vinte linhas na checklist.

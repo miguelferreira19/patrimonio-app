@@ -89,16 +89,20 @@ const GERADORES: Gerador[] = [
     if (s.recibosPorEmitir.length === 0) return [];
     const total = s.recibosPorEmitir.reduce((a, r) => a + r.contract.rent, 0);
     const n = s.recibosPorEmitir.length;
+    // O recibo passa-se pelo valor do contrato; o que entra na conta já vem sem a retenção na
+    // fonte, e é isso que o Início soma. Quando os dois diferem, o título diz qual é.
+    const entra = s.recibosPorEmitir.reduce((a, r) => a + (s.expectedByContract[r.contract.id] ?? r.contract.rent), 0);
+    const difere = Math.abs(total - entra) >= 1;
     return [
       {
         kind: "recibo_por_emitir",
         grupo: "fazer",
-        titulo: `Emitir ${n} ${n === 1 ? "recibo" : "recibos"} de ${mesPorExtenso(s.meses[s.meses.length - 1])}`,
+        titulo: `Emitir ${n} ${n === 1 ? "recibo" : "recibos"} de ${mesPorExtenso(s.meses[s.meses.length - 1])}${difere ? ", pelo valor do contrato" : ""}`,
         porque: `${n} ${n === 1 ? "contrato ativo" : "contratos ativos"} ainda sem recibo do mês.`,
         euros: total,
         unidade: "este_mes",
         confianca: "medido",
-        conta: `Soma das rendas: ${fmtEur(total)}`,
+        conta: `Soma das rendas dos contratos: ${fmtEur(total)}.${difere ? ` Costumam entrar ${fmtEur(entra)}, já sem a retenção na fonte.` : ""}`,
         // Sem "Marcar pagamentos": o registo manual acabou em 2026-07-31, o dinheiro entra
         // todo pelo import do Portal.
         acoes: [{ label: "Abrir Portal das Finanças", href: PORTAL_RECIBOS, externo: true }],
@@ -389,7 +393,9 @@ const GERADORES: Gerador[] = [
         unidade: "por_ano",
         confianca: "medido",
         conta: `Renda anual em jogo: ${fmtEur(total)}. Prazos legais de denúncia não são calculados: confirmar caso a caso.`,
-        acoes: [{ label: "Ver imóveis", href: "/imoveis?f=atualizavel" }],
+        acoes: [n === 1 && s.contratosATerminar[0].property
+          ? { label: "Ver contrato", href: `/fracoes/${s.contratosATerminar[0].property.id}` }
+          : { label: "Ver contratos", href: "/contratos" }],
       },
     ];
   },

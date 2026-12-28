@@ -154,6 +154,9 @@ const fila = construirFila(snap);
   assert.equal(recibos.euros, 400 + 250 + 300, "soma das rendas dos contratos ativos");
   assert.equal(recibos.grupo, "fazer");
   assert.ok(recibos.acoes.some((a) => a.externo), "leva ao Portal");
+  assert.doesNotMatch(recibos.titulo, /valor do contrato/, "sem retenção, é o mesmo valor do Início");
+  const retido = buildSnapshot({ ...raw, contracts: raw.contracts.map((c) => ({ ...c, rent: c.rent * 2 })) }, TODAY);
+  assert.match(construirFila(retido).itens.find((i) => i.kind === "recibo_por_emitir")!.titulo, /, pelo valor do contrato$/);
 }
 
 // E — os atrasos vêm AGREGADOS num só item (risco C1 do PLANO.md: com os dados reais,

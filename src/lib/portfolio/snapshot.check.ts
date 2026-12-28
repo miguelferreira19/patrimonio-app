@@ -319,4 +319,20 @@ const oldBelow = oldMarketRows
   assert.equal(snap.totais.vptTotal, 50_000 * 4, "as 4 frações correntes, sem terreno nem vendida");
 }
 
-console.log("snapshot.check.ts: OK (paridade A-D, invariantes E-L)");
+// M — contrato assinado para o futuro: o inquilino atual continua a ser o da fração.
+{
+  const com = (...contracts: Contract[]) => buildSnapshot({ ...raw, contracts, receiptsThisMonth: [],
+    payments: pagamentos("atual", "2024-01-01", "2026-06-01", 400) }, TODAY);
+  const atual = contract({ id: "atual", property_id: "p1" });
+  const futuro = contract({ id: "futuro", property_id: "p1", start_date: "2026-08-01" });
+  const ativo = (s: ReturnType<typeof com>) => s.ativos.find((a) => a.property.id === "p1")!.activeContract?.id;
+  const recibos = (s: ReturnType<typeof com>) => s.recibosPorEmitir.map((r) => r.contract.id);
+  const dois = com(atual, futuro);
+  assert.equal(ativo(dois), "atual");
+  assert.deepEqual(recibos(dois), ["atual"], "não se pede recibo de quem ainda não entrou");
+  assert.equal(ativo(com(futuro)), "futuro", "sem outro, é o futuro");
+  assert.deepEqual(recibos(com(futuro)), []);
+  assert.equal(ativo(com(atual, { ...futuro, start_date: "2026-07-31" })), "futuro", "o que começa este mês já conta");
+}
+
+console.log("snapshot.check.ts: OK (paridade A-D, invariantes E-M)");
