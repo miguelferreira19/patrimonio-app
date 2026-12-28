@@ -24,7 +24,7 @@ function dados(despesas = anteriores) {
   const porId = new Map(propriedades.map((p) => [p.id, p]));
   const porSenhorio = [["a", "Pessoa A"], ["b", "Pessoa B"], ["c", "Pessoa Vazia"]].map(([id, name]) => {
     const elegiveisArt72 = id === "a" ? [{ contract: contratos[0], propertyName: "p1", rate: 0.05, savings: 2208, anos: 20 }] : [];
-    return { landlord: { id, name }, elegiveisArt72,
+    return { landlord: { id, name }, elegiveisArt72, rendasSemData: 0,
       fy: irs.computeLandlordFiscalYear(id, 2026, owners, recibos, despesas),
       despesasAnoAnterior: irs.computeLandlordFiscalYear(id, 2025, owners, [], despesas).deductibleExpenses,
       anexoF: irs.anexoFRows(id, 2026, owners, contratos, porId, recibos, despesas, "2026-12-28"),
@@ -32,7 +32,7 @@ function dados(despesas = anteriores) {
   });
   return { ano: 2026, anos: [2026, 2025], senhorios: porSenhorio.map((s) => s.landlord), propriedades,
     owners,
-    despesasDosDoisAnos: despesas, porSenhorio };
+    despesasDosDoisAnos: despesas, porSenhorio, porAtribuir: { semTitular: 0, parteDeOutros: 0 } };
 }
 
 async function ecra(senhorio, d = dados()) {
@@ -87,13 +87,33 @@ async function umSenhorio() {
   assert.doesNotMatch(texto(html), /por esclarecer/);
 }
 
+async function porAtribuir() {
+  const d = { ...dados(), porAtribuir: { semTitular: 700, parteDeOutros: 250 } };
+  const t = texto(await ecra(undefined, d));
+  assert.match(t, /700.*Rendas sem senhorio, fora destas contas|Rendas sem senhorio, fora destas contas.*700/);
+  assert.match(t, /nenhum senhorio da app, fora desta conta: 250/);
+  assert.doesNotMatch(texto(await ecra("a", d)), /Rendas sem senhorio|nenhum senhorio da app/);
+  assert.doesNotMatch(texto(await ecra()), /Rendas sem senhorio|nenhum senhorio da app/);
+}
+
+async function semDataDeEmissao() {
+  const d = dados();
+  d.porSenhorio = d.porSenhorio.map((s, i) => ({ ...s, rendasSemData: [900, 100, 0][i] }));
+  const t = texto(await ecra(undefined, d)).replace(/\s/g, "");
+  assert.match(t, /1000€Rendasde2026foradestascontas|Rendasde2026foradestascontas1000€/);
+  assert.match(t, /Aindafaltamdespesaserendas/);
+  assert.doesNotMatch(t, /Vaidescer/);
+  assert.match(texto(await ecra("a", d)), /900.*fora destas contas|fora destas contas.*900/);
+  assert.doesNotMatch(texto(await ecra("c", d)), /fora destas contas/);
+}
+
 async function semNada() {
   const igual = [despesa({ property_id: "p2", expense_date: "2025-05-01", amount: 300 }),
     despesa({ property_id: "p2", expense_date: "2026-05-01", amount: 300 })];
   const html = await ecra("b", dados(igual));
   assert.doesNotMatch(texto(html), /por conhecer|Vai descer|art\. 72\.º/);
   const vazia = texto(await ecra("c"));
-  assert.match(vazia, /Sem recibos de 2026/);
+  assert.match(vazia, /Sem rendas em nome deste senhorio em 2026/);
   assert.doesNotMatch(vazia, /Depois do imposto|(^|\D)0 €/);
 }
 
@@ -104,9 +124,12 @@ async function leitura() {
   const tabelas = { landlords: [{ id: "a", name: "Pessoa A" }], property_owners: owners,
     properties: propriedades, contracts: contratos, receipts: [], expenses: despesas };
   const from = (tabela) => {
+    let linhas = tabelas[tabela];
     const q = { select: () => q, order: () => q, range: () => q, lte: () => q,
+      is: () => { linhas = [{ property_id: "p1", contract_id: "p1", amount: 800, withholding: 0, issue_date: `${ano}-04-01` }]; return q; },
+      eq: (coluna, valor) => { assert.deepEqual([tabela, coluna, valor], ["receipts", "cancelled", false]); return q; },
       gte: (coluna, valor) => { filtros.push([tabela, valor]); return q; },
-      then: (ok, falha) => Promise.resolve({ data: tabelas[tabela], error: null }).then(ok, falha) };
+      then: (ok, falha) => Promise.resolve({ data: linhas, error: null }).then(ok, falha) };
     return q;
   };
   const { carregarAno } = carregar("src/lib/portfolio/ano.ts", {
@@ -116,9 +139,10 @@ async function leitura() {
   despesas[0].expense_date = `${ano}-03-01`;
   despesas[1].expense_date = `${ano - 1}-03-01`;
   const d = await carregarAno(ano);
-  assert.deepEqual(filtros.sort(), [["expenses", `${ano - 1}-01-01`], ["receipts", `${ano}-01-01`]]);
+  assert.deepEqual(filtros.sort(), [["expenses", `${ano - 1}-01-01`], ["receipts", `${ano}-01-01`], ["receipts", `${ano}-01-01`]]);
   assert.equal(d.porSenhorio[0].fy.deductibleExpenses, 10);
   assert.equal(d.porSenhorio[0].despesasAnoAnterior, 20);
+  assert.deepEqual([d.porSenhorio[0].rendasSemData, d.porSenhorio[0].fy.grossRent], [800, 0]);
 }
 
 async function limites() {
@@ -145,6 +169,8 @@ async function limites() {
   await leitura();
   await familia();
   await umSenhorio();
+  await porAtribuir();
+  await semDataDeEmissao();
   await semNada();
   console.log("OK: Impostos, família e senhorio (dados sintéticos).");
 })().catch((erro) => { console.error(erro); process.exitCode = 1; });

@@ -5,7 +5,7 @@ import type { AnoDoSenhorio } from "./ano";
 import { contratosSemPrazo } from "./contagens";
 import {
   art72DaFamilia, contratosPorEsclarecer, despesasEmFalta, despesasPorConhecer, despesasPorLancar,
-  poupancaDoEnglobamento, totalDaFamilia,
+  poupancaDoEnglobamento, rendasPorAtribuir, totalDaFamilia,
 } from "./poupanca";
 
 const contrato = (id: string, o: Partial<Contract> = {}): Contract => ({
@@ -35,7 +35,7 @@ function anoSintetico(contratos: Contract[], id = "s1", quota = 100, typology = 
     landlord: { id, name: id }, fy: computeLandlordFiscalYear(id, 2026, owners, recibos, []),
     anexoF: anexoFRows(id, 2026, owners, contratos, props, recibos, [], hoje),
     aimi: aimiExposure(id, owners, props), elegiveisArt72,
-    despesasAnoAnterior: 0,
+    despesasAnoAnterior: 0, rendasSemData: 0,
   };
 }
 
@@ -74,11 +74,11 @@ const despesa = (o: Partial<Expense> = {}): Expense => ({
   });
   const base = anoSintetico([contrato("c1")]);
   const anos: AnoDoSenhorio[] = [
-    { ...base, despesasAnoAnterior: 0.1, fy: fy({ grossRent: 100, deductibleExpenses: 300, netIncome: 0, withholding: 0.1 }) },
-    { ...base, despesasAnoAnterior: 0.2, fy: fy({ grossRent: 1000, netIncome: 1000, bestTax: 125, withholding: 0.2, toConfirmExpenses: 7 }) },
+    { ...base, rendasSemData: 40, despesasAnoAnterior: 0.1, fy: fy({ grossRent: 100, deductibleExpenses: 300, netIncome: 0, withholding: 0.1 }) },
+    { ...base, rendasSemData: 2, despesasAnoAnterior: 0.2, fy: fy({ grossRent: 1000, netIncome: 1000, bestTax: 125, withholding: 0.2, toConfirmExpenses: 7 }) },
   ];
   assert.deepEqual(totalDaFamilia(anos), {
-    rendas: 1100, dedutiveis: 300, liquido: 1000, imposto: 125, retencao: 0.3, aDocumentar: 7, despesasAnoAnterior: 0.3,
+    rendas: 1100, dedutiveis: 300, liquido: 1000, imposto: 125, retencao: 0.3, aDocumentar: 7, despesasAnoAnterior: 0.3, semData: 42,
   });
   assert.equal(poupancaDoEnglobamento(fy({ autonomousTax: 0, englobedTax: 0, bestRegime: "englobamento" })), 0);
   assert.equal(poupancaDoEnglobamento(fy({ autonomousTax: 280, englobedTax: 125, bestRegime: "englobamento" })), 155);
@@ -127,4 +127,12 @@ assert.equal(despesasPorConhecer(0, 0, 2026, 2026), false);
   assert.equal(lista.filter((l) => (l.anos ?? 0) >= 5).length, conta.longos);
 }
 
-console.log("poupanca.check.ts: OK (C a H)");
+{
+  // I. Rendas que não entram na declaração de ninguém.
+  const r = (property_id: string | null, amount: number) => ({ property_id, amount });
+  const owners = [{ property_id: "meia", quota: 50 }, { property_id: "toda", quota: 60 }, { property_id: "toda", quota: 40 }];
+  assert.deepEqual(rendasPorAtribuir([r("meia", 100), r("toda", 100), r("ninguem", 30), r(null, 5)], owners),
+    { semTitular: 35, parteDeOutros: 50 });
+}
+
+console.log("poupanca.check.ts: OK (C a I)");

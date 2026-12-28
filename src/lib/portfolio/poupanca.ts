@@ -49,7 +49,26 @@ export function totalDaFamilia(anos: AnoDoSenhorio[]) {
     retencao: soma((a) => a.fy.withholding),
     aDocumentar: soma((a) => a.fy.toConfirmExpenses),
     despesasAnoAnterior: soma((a) => a.despesasAnoAnterior),
+    semData: soma((a) => a.rendasSemData),
   };
+}
+
+/** Rendas do ano que não entram na declaração de ninguém: sem titular registado, ou a parte
+ *  da fração que não é de nenhum senhorio da app. */
+export function rendasPorAtribuir(
+  recibos: Array<{ property_id: string | null; amount: number }>,
+  owners: Array<{ property_id: string; quota: number | null }>,
+): { semTitular: number; parteDeOutros: number } {
+  const quotas = new Map<string, number>();
+  for (const o of owners) quotas.set(o.property_id, (quotas.get(o.property_id) ?? 0) + (o.quota ?? 100));
+  let semTitular = 0;
+  let parteDeOutros = 0;
+  for (const r of recibos) {
+    const quota = r.property_id ? quotas.get(r.property_id) : undefined;
+    if (quota === undefined) semTitular += r.amount;
+    else parteDeOutros += r.amount * Math.max(0, 1 - quota / 100);
+  }
+  return { semTitular: round2(semTitular), parteDeOutros: round2(parteDeOutros) };
 }
 
 /** As despesas ainda não chegaram todas: há menos do que no ano anterior, no ano corrente ou a zero. */

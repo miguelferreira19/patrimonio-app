@@ -30,6 +30,7 @@ import type {
   PropertyOwner,
 } from "../types";
 import { linhas } from "../supabase/dados";
+import { rendasPorAtribuir } from "./poupanca";
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -55,6 +56,8 @@ export interface AnoDoSenhorio {
   elegiveisArt72: ContratoElegivel[];
   /** Despesas dedutíveis do ano anterior. Só para comparar: nunca entram na conta do ano. */
   despesasAnoAnterior: number;
+  /** Rendas de meses do ano cujos recibos não têm data de emissão: não entram na conta do ano. */
+  rendasSemData: number;
 }
 
 export interface DadosDoAno {
@@ -66,6 +69,8 @@ export interface DadosDoAno {
   /** Ano pedido e anterior, para saber o que ainda falta chegar. */
   despesasDosDoisAnos: Expense[];
   porSenhorio: AnoDoSenhorio[];
+  /** Rendas do ano fora das declarações: o total da família não as tem. */
+  porAtribuir: ReturnType<typeof rendasPorAtribuir>;
 }
 
 /** Anos oferecidos no seletor. 5 chega: antes disso não há dados importados nesta carteira. */
@@ -79,7 +84,7 @@ export async function carregarAno(anoPedido: number): Promise<DadosDoAno> {
   const inicio = `${ano}-01-01`;
   const fim = `${ano}-12-31`;
 
-  const [landlordsQ, ownersQ, propsQ, contractsQ, receiptsQ, despesasDosDoisAnos] = await Promise.all([
+  const [landlordsQ, ownersQ, propsQ, contractsQ, receiptsQ, recibosSemData, despesasDosDoisAnos] = await Promise.all([
     supabase.from("landlords").select("id,name").order("name"),
     supabase.from("property_owners").select("*"),
     supabase.from("properties").select("id,name,address,matriz_article,typology,vpt,status"),
@@ -94,11 +99,27 @@ export async function carregarAno(anoPedido: number): Promise<DadosDoAno> {
         .select("property_id,contract_id,amount,withholding,issue_date")
         .gte("issue_date", inicio)
         .lte("issue_date", fim)
+        .eq("cancelled", false)
         .order("id", { ascending: true })
         .range(from, to);
       if (error) throw error;
       return (data ?? []) as IrsReceiptInput[];
     }),
+    // Sem data de emissão não se sabe em que ano se declaram: contam-se à parte, pelo mês da renda.
+    paginateAll<IrsReceiptInput>(async (from, to) =>
+      linhas<IrsReceiptInput>(
+        await supabase
+          .from("receipts")
+          .select("property_id,contract_id,amount,withholding,issue_date:ref_month")
+          .is("issue_date", null)
+          .gte("ref_month", inicio)
+          .lte("ref_month", fim)
+          .eq("cancelled", false)
+          .order("id", { ascending: true })
+          .range(from, to),
+        "receipts",
+      ),
+    ),
     // PAGINADO, como os recibos: uma despesa que escape aumenta o imposto estimado.
     paginateAll<Expense>(async (from, to) =>
       linhas<Expense>(
@@ -159,10 +180,12 @@ export async function carregarAno(anoPedido: number): Promise<DadosDoAno> {
       anexoF: anexoFRows(landlord.id, ano, owners, contratos, porId, recibos, despesas, hoje),
       aimi: aimiExposure(landlord.id, owners, porId),
       elegiveisArt72: elegiveis,
+      rendasSemData: computeLandlordFiscalYear(landlord.id, ano, owners, recibosSemData, []).grossRent,
       despesasAnoAnterior:
         computeLandlordFiscalYear(landlord.id, ano - 1, owners, [], despesasDosDoisAnos).deductibleExpenses,
     };
   });
 
-  return { ano, anos, senhorios, propriedades, owners, despesasDosDoisAnos, porSenhorio };
+  return { ano, anos, senhorios, propriedades, owners, despesasDosDoisAnos, porSenhorio,
+    porAtribuir: rendasPorAtribuir(recibos, owners) };
 }

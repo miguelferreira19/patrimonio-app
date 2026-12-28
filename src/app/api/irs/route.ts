@@ -69,6 +69,7 @@ export async function GET(request: Request) {
           .select("property_id,contract_id,amount,withholding,issue_date")
           .gte("issue_date", yearStart)
           .lte("issue_date", yearEnd)
+          .eq("cancelled", false)
           .order("id", { ascending: true })
           .range(from, to);
         if (error) throw error;

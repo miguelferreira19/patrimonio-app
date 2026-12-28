@@ -38,7 +38,7 @@ export default async function AnoPage({ params, searchParams }: {
         ...dados.porSenhorio.map(({ landlord: s }) => ({ id: s.id, rotulo: nomeProprio(s.name), href: destino(dados.ano, s.id) })),
       ]} />
     </div>
-    <Resumo lista={lista} escolhido={escolhido} ano={dados.ano} anoCorrente={dados.anos[0]} faltam={faltam} nomes={nomes} />
+    <Resumo porAtribuir={escolhido ? undefined : dados.porAtribuir} lista={lista} escolhido={escolhido} ano={dados.ano} anoCorrente={dados.anos[0]} faltam={faltam} nomes={nomes} />
     {!escolhido && <Familia lista={lista} ano={dados.ano} />}
     <Poupanca lista={lista} ano={dados.ano} snap={escolhido ? null : snap} nomes={nomes} />
     <Aimi lista={lista} />
