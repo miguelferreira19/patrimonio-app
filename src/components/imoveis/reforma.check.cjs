@@ -89,6 +89,9 @@ async function verificarImoveis() {
   assert.match(vagas, /href="\/imoveis\?f=vagas&(?:amp;)?ordem=nome"/, "ordenar mantém o filtro");
   assert.match(vagas, /href="\/imoveis\?ordem=renda"[^>]*>Todos/, "filtrar mantém a ordem");
   assert.match(texto(await pagina("imoveis", com({ ordem: "renda" }))), /em dia 400 €\/mês 50 000 €/, "o número da ordem vem à cabeça");
+  const { medidaDoPredio } = require("./cartao-predio.tsx");
+  const vago = { renda: 0, valor: { valor: 200000, rendimento: null } };
+  assert.deepEqual(["renda", "rendimento", "valor", "estado"].map((o) => medidaDoPredio(vago, o)), [0, 0, 200000, 200000], "a barra não mistura renda e valor");
   assert.deepEqual(mapa.vistas.map((v) => v.rotulo), ["Valor"], "n.º 27: uma só fila de botões");
   assert.equal(area("123456-U-10").valor, 50000);
   assert.equal(area("123456-U-10").tom, "tinta");
@@ -126,6 +129,15 @@ async function verificarPredio() {
   assert.match(texto(lista), /Em atraso 1 Vagas 1/);
   assert.match(texto(lista), /Ensaio 5 1 em atraso · 1 vaga · sem contrato na app/, "n.º 46: nome curto");
   await assert.rejects(pagina("imoveis/[chave]", predioDe("inexistente")), /404/);
+}
+
+async function verificarContratosSobrepostos() {
+  preparar(false, false, { contracts: [{ ...contrato("antigo", "p"), start_date: "2026-01-01" }, { ...contrato("novo", "p"), start_date: "2026-06-01" }, contrato("cc", "a")],
+    payments: [pagamento("antigo", "2026-08-01"), pagamento("novo", "2026-10-01"), pagamento("cc", "2026-10-01")] });
+  const html = await pagina("imoveis/[chave]", predioDe("123456-U-10"));
+  assert.match(html, />Em atraso<\/h2>/, "a dívida do topo tem a sua fração");
+  assert.doesNotMatch(html, />Em dia<\/h2>/);
+  assert.match(html, />set</); assert.match(html, />out</);
 }
 
 async function verificarFimEFonteParada() {
@@ -177,7 +189,7 @@ function verificarNomesEEstados() {
 }
 
 async function main() {
-  verificarNomesEEstados(); await verificarImoveis(); await verificarPredio();
+  verificarNomesEEstados(); await verificarImoveis(); await verificarPredio(); await verificarContratosSobrepostos();
   await verificarFimEFonteParada(); await verificarValorEVazias();
   console.log("OK: Imóveis e prédio (filtros, ordem, nomes curtos, estados, valores) em SSR sintético.");
 }

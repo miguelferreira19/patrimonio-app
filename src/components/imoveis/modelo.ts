@@ -1,10 +1,11 @@
 import { arredondarValor } from "@/lib/portfolio/valor";
 import type { Area } from "@/lib/portfolio/graficos";
 import { estaVaga, ocupadaSemContrato, type ResumoPredio } from "@/lib/portfolio/imoveis";
-import { devedores } from "@/lib/portfolio/inquilinos";
+import { emAtrasoDaCarteira } from "@/lib/portfolio/insights";
 import { nomeCurtoDoPredio } from "@/lib/portfolio/nomes";
 import type { Ativo, Snapshot } from "@/lib/portfolio/snapshot";
 import { addMonthsKey, fmtEur, fmtPct } from "@/lib/format";
+import { DEBT_CAP_MONTHS } from "@/lib/arrears";
 
 export const destinoDoPredio = (p: ResumoPredio) => `/imoveis/${encodeURIComponent(p.chave)}`;
 
@@ -59,18 +60,26 @@ export const ESTADO_DA_FRACAO: Record<EstadoDaFracao, string> = {
   ocupada: "Arrendada, sem contrato na app", vaga: "Vaga", uso_proprio: "Uso próprio", terreno: "Terreno", vendida: "Vendida",
 };
 
-/** Os meses em atraso de cada contrato ativo ("YYYY-MM-01"), da mesma lista que o Início. */
-export function mesesEmFaltaPorContrato(snap: Snapshot): Map<string, string[]> {
-  return new Map(devedores(snap).flatMap((d) => d.contratos.map((c) => [
-    c.contract.id, Array.from({ length: c.meses }, (_, i) => addMonthsKey(c.desde, i)),
-  ] as const)));
+export type AtrasoDaFracao = { divida: number; meses: string[] };
+
+/** A dívida e os meses em falta ("YYYY-MM-01") por fração, da mesma lista que o Início. Soma todos os
+ *  contratos ativos da fração, como o total do prédio, mesmo quando há dois sobrepostos. */
+export function atrasoPorFracao(snap: Snapshot): Map<string, AtrasoDaFracao> {
+  const out = new Map<string, AtrasoDaFracao>();
+  for (const r of emAtrasoDaCarteira(snap)) {
+    const fim = r.months24[r.months24.length - 1].month, n = Math.min(r.streak, DEBT_CAP_MONTHS);
+    const antes = out.get(r.propertyId) ?? { divida: 0, meses: [] };
+    const meses = Array.from({ length: n }, (_, i) => addMonthsKey(fim, i - n + 1));
+    out.set(r.propertyId, { divida: antes.divida + r.debt, meses: [...new Set([...antes.meses, ...meses])].sort() });
+  }
+  return out;
 }
 
-export function estadoDaFracao(a: Ativo, snap: Snapshot, emFalta: Map<string, string[]>): EstadoDaFracao {
+export function estadoDaFracao(a: Ativo, snap: Snapshot, atrasos: Map<string, AtrasoDaFracao>): EstadoDaFracao {
   const c = a.activeContract;
   if (!c) return a.property.status === "vendido" ? "vendida" : ocupadaSemContrato(a) ? "ocupada"
     : estaVaga(a) ? "vaga" : a.property.status === "outro" ? "uso_proprio" : "terreno";
-  if (emFalta.has(c.id)) return "em_atraso";
+  if (atrasos.has(a.property.id)) return "em_atraso";
   const parada = snap.fontes.some((f) => f.parada && f.landlord.id === snap.fonteDoContrato[c.id]);
   return parada || a.arrears?.stale === true ? "sem_informacao" : "em_dia";
 }

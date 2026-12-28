@@ -39,7 +39,8 @@ export async function carregarFracao(id: string) {
       .sort((a, b) => b.expense_date.localeCompare(a.expense_date)).slice(0, 50),
     atualizacoes: raw.rentUpdates.filter((u) => ativo.contracts.some((c) => c.id === u.contract_id))
       .sort((a, b) => b.effective_date.localeCompare(a.effective_date)),
-    docs: property.matriz_article ? arquivo.docs.filter((d) => d.escopo === escopoSeguro(property.matriz_article!)) : [],
+    // Um artigo só com espaços daria o escopo "geral", que é só da administração.
+    docs: property.matriz_article?.trim() ? arquivo.docs.filter((d) => d.escopo === escopoSeguro(property.matriz_article!)) : [],
   };
 }
 

@@ -3,7 +3,7 @@ import { Pilulas, Seccao } from "@/components/kit";
 import { cn } from "@/lib/cn";
 import type { FiltroImoveis, OrdemImoveis, ResumoPredio } from "@/lib/portfolio/imoveis";
 import { filtrarPredios } from "@/lib/portfolio/imoveis";
-import { CartaoPredio, numerosDoPredio } from "./cartao-predio";
+import { CartaoPredio, medidaDoPredio } from "./cartao-predio";
 import { contar } from "./modelo";
 
 export const ORDENS: Array<{ id: OrdemImoveis; rotulo: string }> = [
@@ -48,7 +48,7 @@ export function ListaPredios({ predios, nomes, filtro: pedido, ordem }: {
 }) {
   const { itens, ativo } = filtrosDosPredios(predios, pedido);
   const lista = filtrarPredios(predios, { filtro: ativo, ordem });
-  const maximo = Math.max(0, ...lista.map((p) => numerosDoPredio(p, ordem)[0]?.n ?? 0));
+  const maximo = Math.max(0, ...lista.map((p) => medidaDoPredio(p, ordem)));
   return <div className="space-y-4">
     {itens.length > 1 && <Pilulas ativo={ativo} itens={itens.map((f) => ({ ...f, href: endereco(f.id, ordem) }))} />}
     <Seccao titulo={contar(lista.length, "prédio", "prédios")} valor={<Ordenar filtro={ativo} ordem={ordem} />}>

@@ -81,7 +81,8 @@ import { GERAL, caminho, comSufixo, escopoSugerido, nomeSeguro, partirCaminho, t
     ["Caderneta_predial_2025.pdf", "Caderneta 2025"],
     ["Contrato_de_arrendamento.pdf", "Contrato"], ["contrato-2.pdf", "Contrato 2"],
     ["contrato_2019-2.pdf", "Contrato 2019 2"], ["182341-U-5077-A_contrato_2021.pdf", "Contrato 2021"],
-    ["contrato_2025-12.pdf", "Contrato 2025"],
+    ["contrato_2025-12.pdf", "Contrato 2025"], ["contrato_2021-05-01.pdf", "Contrato 2021"],
+    ["contrato_ate_31-12.pdf", "Contrato"], ["contrato-12.pdf", "Contrato 12"],
     ["IRS_2025.pdf", "IRS 2025"], ["planta_do_1_andar.jpg", "Planta do 1 andar"], ["documento", "Documento"],
     ["182341-U-5077-A_foto.jpg", "Foto"],
   ];

@@ -32,7 +32,7 @@ export function ContratosAnteriores({ dados: d }: { dados: DadosFracao }) {
 }
 
 export function Documentos({ dados: d }: { dados: DadosFracao }) {
-  const matriz = d.property.matriz_article;
+  const matriz = d.property.matriz_article?.trim() ? d.property.matriz_article : null;
   const destino = d.isAdmin && matriz ? { matriz, label: d.rotulo } : null;
   if (!destino && d.docs.length === 0) return null;
   return <Seccao titulo="Documentos">

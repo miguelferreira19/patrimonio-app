@@ -122,8 +122,8 @@ export function tituloDoDocumento(nome: string): string {
   const semArtigo = base.replace(/^\d{6}-[ur]-\d+(?:-[a-z0-9]{1,3}(?![a-z0-9]))?/i, "");
   if (tipo === "caderneta" || tipo === "contrato") {
     const ano = semArtigo.match(/(?<!\d)(?:19|20)\d{2}(?!\d)/)?.[0];
-    // "-2" é a segunda cópia; "2025-12" é um mês.
-    const copia = base.match(ARTIGO.test(base) ? /^\d{6}-[ur]-\d+-[a-z0-9]+-(\d{1,2})$/i : /-(\d|(?<!\d{4}-)\d{2})$/)?.[1];
+    // "-2" é a segunda cópia; o "-12" de "2025-12" e o "-01" de "2021-05-01" são datas.
+    const copia = base.match(ARTIGO.test(base) ? /^\d{6}-[ur]-\d+-[a-z0-9]+-(\d{1,2})$/i : /-(\d|(?<!\d-)\d{2})$/)?.[1];
     return [TIPO_DOCUMENTO_LABEL[tipo], ano, copia].filter(Boolean).join(" ");
   }
   const limpo = semArtigo.replace(/[_\s]+/g, " ").replace(/^[\s-]+|[\s-]+$/g, "");

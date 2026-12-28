@@ -100,7 +100,7 @@ assert.equal(vazias.anexos, 1);
 assert.equal(vazias.outras, 1, "uma loja vazia não desaparece");
 assert.equal(vazias.casas[0].podiaRender, 400, "sem contrato anterior: mediana × área");
 assert.equal(vazias.casas[0].fonteDaRenda, "mercado");
-const anterior = vagaDaFracao({ ...vazias.casas[0].ativo, contracts: [{ rent: 250 }], vazios: [{ gapStart: "2026-03-01", gapEnd: null }] } as unknown as Snapshot["ativos"][number]);
+const anterior = vagaDaFracao({ ...vazias.casas[0].ativo, contracts: [{ rent: 250 }], vazios: [{ gapStart: "2019-06-01", gapEnd: null }, { gapStart: "2026-03-01", gapEnd: null }] } as unknown as Snapshot["ativos"][number]);
 assert.deepEqual([anterior.podiaRender, anterior.fonteDaRenda, anterior.desde], [250, "contrato", "2026-03-01"]);
 
 console.log("imoveis.check.ts: OK (A a E)");

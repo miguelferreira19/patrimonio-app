@@ -186,7 +186,7 @@ export function vagaDaFracao(a: Ativo): CasaVazia {
   const anterior = a.contracts[0]?.rent || null, mercado = area && mediana ? area * mediana : null;
   return {
     ativo: a,
-    desde: a.vazios.find((v) => v.gapEnd === null)?.gapStart ?? null,
+    desde: a.vazios.filter((v) => v.gapEnd === null).map((v) => v.gapStart).sort().at(-1) ?? null,
     podiaRender: anterior ?? mercado,
     fonteDaRenda: anterior ? "contrato" : mercado ? "mercado" : null,
   };

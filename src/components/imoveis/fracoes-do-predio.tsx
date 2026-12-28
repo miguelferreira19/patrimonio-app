@@ -3,13 +3,13 @@ import { Badge } from "@/components/ui";
 import { fmtEur, fmtPct, monthLabel } from "@/lib/format";
 import { ehBarata } from "@/lib/portfolio/baratas";
 import { vagaDaFracao, type ResumoPredio } from "@/lib/portfolio/imoveis";
-import { chaveDoInquilino, devedores, rotaDoInquilino } from "@/lib/portfolio/inquilinos";
+import { chaveDoInquilino, rotaDoInquilino } from "@/lib/portfolio/inquilinos";
 import { fonteParadaDoContrato } from "@/lib/portfolio/insights";
 import { nomeCurtoDaPessoa } from "@/lib/portfolio/nomes";
 import { problemasDaFracao } from "@/lib/portfolio/problemas";
 import type { Snapshot } from "@/lib/portfolio/snapshot";
 import { arredondarValor, valorDaFracao } from "@/lib/portfolio/valor";
-import { estadoDaFracao, mesesEmFaltaPorContrato, type EstadoDaFracao } from "./modelo";
+import { atrasoPorFracao, estadoDaFracao, type EstadoDaFracao } from "./modelo";
 
 /** Quem deve primeiro; o estado diz-se uma vez, no título do grupo. */
 const GRUPOS: Array<[EstadoDaFracao, string]> = [
@@ -46,18 +46,17 @@ function recibosParadosDesde(fracoes: Fracao[], snap: Snapshot): string | undefi
 }
 
 export function FracoesDoPredio({ fracoes, snap }: { fracoes: Fracao[]; snap: Snapshot }) {
-  const emFalta = mesesEmFaltaPorContrato(snap);
-  const dividas = new Map(devedores(snap).flatMap((d) => d.contratos.map((c) => [c.contract.id, c.divida] as const)));
-  const divida = (f: Fracao) => dividas.get(f.activeContract?.id ?? "") ?? 0;
+  const atrasos = atrasoPorFracao(snap);
+  const divida = (f: Fracao) => atrasos.get(f.property.id)?.divida ?? 0;
   const comparadas = fracoes.some((f) => f.activeContract && ehBarata(f) && f.mercado.deviation !== null);
   return <>
     {GRUPOS.map(([estado, titulo]) => {
-      const grupo = fracoes.filter((f) => estadoDaFracao(f, snap, emFalta) === estado).sort((a, b) => divida(b) - divida(a));
+      const grupo = fracoes.filter((f) => estadoDaFracao(f, snap, atrasos) === estado).sort((a, b) => divida(b) - divida(a));
       if (grupo.length === 0) return null;
       return <Seccao key={estado} titulo={titulo} nota={estado === "sem_informacao" ? recibosParadosDesde(grupo, snap) : undefined}>
         <ul className="stagger divide-y divide-regua rounded-[20px] bg-carta px-4">
           {grupo.map((f) => <li key={f.property.id}>
-            <LinhaDaFracao f={f} snap={snap} divida={divida(f)} meses={emFalta.get(f.activeContract?.id ?? "") ?? []} />
+            <LinhaDaFracao f={f} snap={snap} divida={divida(f)} meses={atrasos.get(f.property.id)?.meses ?? []} />
           </li>)}
         </ul>
       </Seccao>;
