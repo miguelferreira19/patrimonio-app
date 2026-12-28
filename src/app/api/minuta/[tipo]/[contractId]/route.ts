@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { cartaDeSubida, construirCarta, contextoDasCartas, dadosDaCarta, tipoDeCarta } from "@/components/cartas/dados";
+import { cartaDeSubida, construirCarta, contextoDasCartas, dadosDaCarta } from "@/components/cartas/dados";
 import { respostaDocx } from "@/components/cartas/documento";
 import { getSession } from "@/lib/data";
 import { paragrafosDaFolha } from "@/lib/minutas-docx";
@@ -34,9 +34,9 @@ export async function GET(req: Request, { params }: {
   const query = new URL(req.url).searchParams;
   let minuta: Minuta;
   try {
-    minuta = tipoDeCarta(tipo) ? construirCarta(tipo, dados, {
+    minuta = construirCarta(tipo, dados, {
       prestacoes: query.get("prestacoes") ?? undefined, primeira: query.get("primeira") ?? undefined,
-    }) : MINUTAS[tipo].construir(dados);
+    });
   } catch (error) {
     return new Response(error instanceof Error ? error.message : "Plano inválido.", { status: 400 });
   }

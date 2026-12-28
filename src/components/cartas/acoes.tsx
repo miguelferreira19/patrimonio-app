@@ -2,11 +2,29 @@
 
 import { useState } from "react";
 import { BotaoFeito } from "@/components/botao-feito";
-import { Button, buttonClass } from "@/components/ui";
+import { Button } from "@/components/ui";
 import { marcarFeitos } from "@/lib/actions/insights";
 import { fmtDate } from "@/lib/format";
 
 const NAO_MARCOU = "A carta saiu, mas não ficou marcada.";
+const NAO_SAIU = "A carta não saiu. Atualiza a página e tenta outra vez.";
+const WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+/** O ficheiro só conta como saído se o servidor devolveu mesmo um Word: um contrato que entretanto
+ *  cessou dá erro ou volta à página da carta. */
+export async function obterWord(href: string, obter: typeof fetch = fetch): Promise<{ blob: Blob; nome: string } | null> {
+  try {
+    const r = await obter(href);
+    if (!r.ok || r.headers.get("content-type") !== WORD) return null;
+    return { blob: await r.blob(), nome: /filename="([^"]+)"/.exec(r.headers.get("content-disposition") ?? "")?.[1] ?? "carta.docx" };
+  } catch { return null; }
+}
+
+function guardar({ blob, nome }: { blob: Blob; nome: string }) {
+  const url = URL.createObjectURL(blob);
+  Object.assign(document.createElement("a"), { href: url, download: nome }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
 
 /** Marca as cartas que acabaram de sair. Só admin; devolve a mensagem de erro ou "". */
 export async function marcarCartas(chaves: string[], isAdmin: boolean, marcar = marcarFeitos): Promise<string> {
@@ -15,22 +33,31 @@ export async function marcarCartas(chaves: string[], isAdmin: boolean, marcar = 
   catch { return NAO_MARCOU; }
 }
 
-/** Não bloqueia a carta: a marca segue em paralelo com a descarga ou a impressão. */
-function useMarca(chaves: string[], isAdmin: boolean) {
-  const [erro, setErro] = useState("");
-  const marcar = () => { setErro(""); void marcarCartas(chaves, isAdmin).then(setErro); };
-  return { marcar, aviso: erro && <p role="alert" className="text-sm text-perda">{erro}</p> };
+/** Descarrega ou imprime, e só depois marca: a marca nunca atrasa nem impede a carta. */
+function useCarta(href: string, chaves: string[], isAdmin: boolean) {
+  const [erro, setErro] = useState(""), [aGerar, setAGerar] = useState(false);
+  const marcar = async () => setErro(await marcarCartas(chaves, isAdmin));
+  async function descarregar() {
+    setErro(""); setAGerar(true);
+    const ficheiro = await obterWord(href);
+    setAGerar(false);
+    if (!ficheiro) return setErro(NAO_SAIU);
+    guardar(ficheiro);
+    await marcar();
+  }
+  const imprimir = () => { setErro(""); window.print(); void marcar(); };
+  return { descarregar, imprimir, aGerar, aviso: erro && <p role="alert" className="text-sm text-perda">{erro}</p> };
 }
 
 export function AcoesDaCarta({ href, chaves, feitaEm, isAdmin }: {
   href: string; chaves: string[]; feitaEm: string | null; isAdmin: boolean;
 }) {
-  const { marcar, aviso } = useMarca(chaves, isAdmin);
+  const { descarregar, imprimir, aGerar, aviso } = useCarta(href, chaves, isAdmin);
   return <div className="space-y-2">
     <div className="flex flex-wrap gap-2">
-      <a href={href} download onClick={marcar} className={buttonClass({ className: "min-h-11" })}>Descarregar Word</a>
-      <Button type="button" variant="outline" className="min-h-11"
-        onClick={() => { marcar(); window.print(); }}>Imprimir</Button>
+      <Button type="button" className="min-h-11" disabled={aGerar} onClick={descarregar}>
+        {aGerar ? "A descarregar" : "Descarregar Word"}</Button>
+      <Button type="button" variant="outline" className="min-h-11" onClick={imprimir}>Imprimir</Button>
     </div>
     {feitaEm && <div className="flex flex-wrap items-center gap-3 text-sm text-tinta-2">
       <span>Gerada a {fmtDate(feitaEm)}</span>
@@ -41,11 +68,10 @@ export function AcoesDaCarta({ href, chaves, feitaEm, isAdmin }: {
 }
 
 export function GerarSubidas({ href, chaves, isAdmin }: { href: string; chaves: string[]; isAdmin: boolean }) {
-  const { marcar, aviso } = useMarca(chaves, isAdmin);
+  const { descarregar, aGerar, aviso } = useCarta(href, chaves, isAdmin);
   return <div className="space-y-2">
-    <a href={href} download onClick={marcar} className={buttonClass({ className: "min-h-11" })}>
-      Gerar as {chaves.length} cartas
-    </a>
+    <Button type="button" className="min-h-11" disabled={aGerar} onClick={descarregar}>
+      {aGerar ? "A gerar" : `Gerar as ${chaves.length} cartas`}</Button>
     {aviso}
   </div>;
 }

@@ -2,9 +2,9 @@ import Link from "next/link";
 import { ContractFormButton, EndContractButton, RentUpdateButton } from "@/components/forms";
 import { TermsForm } from "@/components/gestao/forms";
 import { Money, Seccao } from "@/components/kit";
-import { buttonClass } from "@/components/ui";
 import { fmtDate } from "@/lib/format";
 import { declaredContractDates } from "@/lib/gestao";
+import { MINUTAS } from "@/lib/minutas";
 import type { ContratoDoInquilino } from "@/lib/portfolio/inquilinos";
 import { nomeDaFracao } from "@/lib/portfolio/predios";
 import type { Contract, RentUpdate } from "@/lib/types";
@@ -35,8 +35,15 @@ function Historico({ updates }: { updates: RentUpdate[] }) {
   </div>;
 }
 
+/** As cartas do fim do contrato vivem aqui; as de cobrança e de renda têm sítio próprio na ficha. */
+function ligacoes(c: Contract): Array<[string, string]> {
+  return [[`/rendas/${c.id}`, "Consultar pagamentos"], ...(c.status === "ativo"
+    ? (["oposicao", "revogacao", "cessao"] as const).map((t): [string, string] => [`/cartas/${t}/${c.id}`, MINUTAS[t].label])
+    : [[`/arquivo?fracao=${c.property_id}`, "Ver documentos"] as [string, string]])];
+}
+
 function Gerir({ c }: { c: Contract }) {
-  return <div className="space-y-3 [&_button]:min-h-11 [&_input]:min-h-11 [&_select]:min-h-11 [&_summary]:min-h-11">
+  return <div className="space-y-3 rounded-2xl bg-papel p-3 [&_button]:min-h-11 [&_input]:min-h-11 [&_select]:min-h-11 [&_summary]:min-h-11">
     <div className="flex flex-wrap gap-2">
       <ContractFormButton propertyId={c.property_id} contract={c} label="Editar contrato" />
       <RentUpdateButton contract={c} />
@@ -51,7 +58,7 @@ export function ContratosDoInquilino({ contratos, updates, isAdmin }: {
   contratos: ContratoDoInquilino[]; updates: RentUpdate[]; isAdmin: boolean;
 }) {
   return <Seccao titulo="Contratos">
-    <AbrirNaAncora />
+    <AbrirNaAncora contrato={isAdmin ? contratos[0]?.contract.id : undefined} />
     <div className="space-y-2">{contratos.map(({ contract: c, property }) => <details key={c.id} id={`contrato-${c.id}`}
       className="scroll-mt-24 rounded-[20px] bg-carta px-4 py-2 text-sm text-tinta-2">
       <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-2 font-semibold text-tinta">
@@ -61,7 +68,8 @@ export function ContratosDoInquilino({ contratos, updates, isAdmin }: {
       <div className="space-y-3 pb-3">
         <div><Datas c={c} /></div>
         <Historico updates={updates.filter((u) => u.contract_id === c.id)} />
-        <Link href={`/rendas/${c.id}`} className={buttonClass({ variant: "outline", className: "min-h-11" })}>Consultar pagamentos</Link>
+        <div className="flex flex-wrap gap-x-4">{ligacoes(c).map(([href, rotulo]) => <Link key={href} href={href}
+          className="inline-flex min-h-11 items-center font-semibold text-tinta underline underline-offset-2">{rotulo}</Link>)}</div>
         {isAdmin && <Gerir c={c} />}
       </div>
     </details>)}</div>

@@ -51,7 +51,12 @@ export const mesesPorEsclarecer = (tira: Tira) => tira.filter((m) => m.estado ==
 type LinhaDoResumo = Pick<LinhaDeRenda,
   "nome" | "fracoes" | "estado" | "valorEmAtraso" | "mesesEmFalta" | "ultimoMesPago" | "rendaMensal" | "tira">;
 
+/** Ex-inquilino: nenhum mês da tira tem contrato e não há renda a correr. */
+export const semContratoAtivo = (l: Pick<LinhaDeRenda, "tira" | "rendaMensal">) =>
+  l.rendaMensal === 0 && l.tira.length > 0 && l.tira.every((m) => m.estado === "fora");
+
 function estadoPorExtenso(l: LinhaDoResumo): string {
+  if (semContratoAtivo(l)) return "Contrato cessado";
   if (l.estado === "em_atraso") {
     const n = l.mesesEmFalta.length;
     return `Em atraso: ${fmtEur(l.valorEmAtraso)}, ${n} ${n === 1 ? "mês" : "meses"} (${listaDeMeses(l.mesesEmFalta)})`;

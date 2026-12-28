@@ -12,7 +12,7 @@ import { nomeDaFracao } from "@/lib/portfolio/predios";
 import type { Property } from "@/lib/types";
 import { linhas } from "@/lib/supabase/dados";
 
-export const TIPOS_DE_CARTA = ["lembrete", "interpelacao", "resolucao", "acordo", "oposicao"] as const;
+export const TIPOS_DE_CARTA = ["lembrete", "interpelacao", "resolucao", "acordo", "oposicao", "revogacao", "cessao"] as const;
 export type TipoDeCarta = typeof TIPOS_DE_CARTA[number];
 export type QueryCarta = { prestacoes?: string; primeira?: string };
 

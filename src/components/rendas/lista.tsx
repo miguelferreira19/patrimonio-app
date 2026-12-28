@@ -38,8 +38,8 @@ function BarraDasSeccoes({ seccoes }: { seccoes: Seccao[] }) {
 function NotaSemInformacao({ devedores }: { devedores: number }) {
   return <p className="mb-1 text-[13px] text-tinta-2">
     As Finanças ainda não nos deram os recibos destes contratos. Não quer dizer que não pagaram.
-    {devedores === 1 && " Mais 1 inquilino sem recibos está em Em atraso, porque já devia antes."}
-    {devedores > 1 && ` Mais ${devedores} inquilinos sem recibos estão em Em atraso, porque já deviam antes.`}
+    {devedores === 1 && " Mais 1 inquilino sem recibos está no grupo Em atraso, porque já devia antes."}
+    {devedores > 1 && ` Mais ${devedores} inquilinos sem recibos estão no grupo Em atraso, porque já deviam antes.`}
   </p>;
 }
 

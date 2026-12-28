@@ -22,7 +22,7 @@ const { rendasBaratas } = require("../../lib/portfolio/baratas.ts");
 const { chaveDaCartaDeCobranca } = require("../../lib/portfolio/feito.ts");
 const { devedores, rotaDoInquilino } = require("../../lib/portfolio/inquilinos.ts");
 const { cartaDeSubida, conjuntoDeSubidas } = require("./dados.ts");
-const { marcarCartas } = require("./acoes.tsx");
+const { marcarCartas, obterWord } = require("./acoes.tsx");
 
 const ID = (n) => `00000000-0000-4000-8000-00000000000${n}`;
 const texto = (el) => renderToStaticMarkup(el).replaceAll("<!-- -->", "").replace(/[\u00a0\u202f]/g, " ");
@@ -76,8 +76,6 @@ async function verificarLista() {
   assert.match(subidas, /510,?[\s\S]*\/mês/);
   assert.match(subidas, /Gerar as 3 cartas/);
   assert.match(subidas, /Ficam de fora 2: 2 com rendas em atraso\./);
-  const pedidas = subidas.match(/\/api\/minuta\/subidas\?c=([^"]+)/)[1].split(",").sort();
-  assert.deepEqual(pedidas, [ID(2), ID(3), ID(4)], "só as que entram no ficheiro");
 
   const fim = entre(html, ">Fim do contrato<");
   assert.match(fim, /30\/06\/2027/);
@@ -120,7 +118,7 @@ async function verificarPaginas() {
   assert.ok(html.includes(rotaDoInquilino("nome:joao silva")));
   assert.ok(html.indexOf("Falta a morada") < html.indexOf("<article"), "falta da morada no topo");
   assert.match(html, /<article[^>]*print:p-0 print:rounded-none/);
-  assert.ok(html.includes(`href="/api/minuta/renda/${ID(1)}"`));
+  assert.match(html, /Descarregar Word[\s\S]*Imprimir/);
   assert.match(html, />Descarregar Word<[\s\S]*Imprimir/);
   assert.doesNotMatch(html, /bg-white|zinc-|Gerada a/);
 
@@ -144,6 +142,7 @@ async function verificarPaginas() {
   html = await carta("interpelacao", ID(1));
   assert.ok(html.includes(`/cartas/resolucao/${ID(1)}`), "resolução a um toque");
   assert.doesNotMatch(await carta("oposicao", ID(2)), /Outras cartas/);
+  for (const tipo of ["revogacao", "cessao"]) assert.doesNotMatch(await carta(tipo, ID(1)), /Gerada a|Outras cartas/);
 
   cenario();
   const raw = E.contexto.raw;
@@ -181,6 +180,13 @@ async function verificarRotas() {
     assert.equal((await pedir(mau)).status, 400, mau.slice(0, 40));
   }
   assert.equal((await pedir(`${ID(1)},${ID(9)}`)).status, 409);
+  // Só conta como saída (e só então se marca) se vier mesmo um Word.
+  const word = await obterWord("x", () => pedir(ID(1)));
+  assert.match(word.nome, /\.docx$/);
+  assert.ok(word.blob.size > 1000);
+  assert.equal(await obterWord("x", () => pedir(ID(9))), null, "409 não é carta");
+  assert.equal(await obterWord("x", async () => new Response("<html>", { headers: { "content-type": "text/html" } })), null);
+  assert.equal(await obterWord("x", async () => { throw new Error("rede"); }), null);
   E.contexto.semSessao = true;
   assert.equal((await pedir(ID(1))).status, 403);
   E.contexto.semSessao = false;

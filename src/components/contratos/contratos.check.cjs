@@ -67,8 +67,9 @@ async function lista() {
 
 async function ficha() {
   const pagina = require("../../app/(app)/inquilinos/[chave]/page.tsx").default;
-  const ver = async (chave) => limpo(renderToStaticMarkup(await pagina({
-    params: Promise.resolve({ chave: rotaDoInquilino(chave).split("/").pop() }) })));
+  const ver = async (chave, contrato) => limpo(renderToStaticMarkup(await pagina({
+    params: Promise.resolve({ chave: rotaDoInquilino(chave).split("/").pop() }),
+    searchParams: Promise.resolve({ contrato }) })));
   cenario(false);
   docs = [{ escopo: "1-U-1-A", nome: "contrato_555.pdf", url: "https://ensaio/assinado" }];
   const viewer = await ver("nif:123456789");
@@ -94,6 +95,12 @@ async function ficha() {
   assert.doesNotMatch(cessado, /Terminar contrato|Abrir contrato|Últimos 12 meses/);
 
   assert.match(cessado, /Bruno Ensaio/);
+  assert.match(cessado, /Contrato cessado/);
+  assert.doesNotMatch(cessado, /Sem informação, |cartas\/oposicao/);
+  assert.match(cessado, /arquivo\?fracao=/, "os documentos de quem já saiu");
+  // Corrigir o nome ou o NIF muda a chave: o contrato que ficou no endereço acha a ficha.
+  assert.match(await ver("nif:999999990", "c1"), /<details id="contrato-c1"[\s\S]*cartas\/oposicao\/c1/);
+  await assert.rejects(ver("nome:ninguem", "nao-existe"));
   assert.doesNotMatch(cessado.replace(/<details[\s\S]*/, ""), /BRUNO/, "o nome partilhado é o do cabeçalho");
 
   // Cessado há pouco: fica o total, sem doze quadrados vazios.

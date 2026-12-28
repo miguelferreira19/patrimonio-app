@@ -4,8 +4,9 @@ import { getSession } from "@/lib/data";
 import { escopoSeguro } from "@/lib/documentos";
 import { lastMonthsKeys, nomeProprio } from "@/lib/format";
 import { getSnapshotComRaw } from "@/lib/portfolio";
+import { cobrancas } from "@/lib/portfolio/cobrar";
 import { resumirPredios } from "@/lib/portfolio/imoveis";
-import { chaveDoUrl, devedores, fichaDoInquilino, type FichaInquilino } from "@/lib/portfolio/inquilinos";
+import { chaveDoInquilino, chaveDoUrl, devedores, fichaDoInquilino, type FichaInquilino } from "@/lib/portfolio/inquilinos";
 import { chaveDoPredio, nomeDaFracao } from "@/lib/portfolio/predios";
 import { linhasDeRendas, type LinhaDeRenda } from "@/lib/portfolio/rendas";
 import type { Snapshot } from "@/lib/portfolio/snapshot";
@@ -51,9 +52,12 @@ function predioDaFicha(snap: Snapshot, ficha: FichaInquilino) {
   return nome ? { chave, nome } : null;
 }
 
-export async function carregarFicha(segmento: string) {
+/** `contrato` acha a ficha quando a chave do endereço já mudou (nome ou NIF corrigidos). */
+export async function carregarFicha(segmento: string, contrato?: string) {
   const [{ isAdmin }, { snap, raw }, docs] = await Promise.all([getSession(), getSnapshotComRaw(), lerDocs()]);
-  const chave = chaveDoUrl(snap, segmento);
+  const doContrato = raw.contracts.find((c) => c.id === contrato);
+  const pelaChave = chaveDoUrl(snap, segmento);
+  const chave = pelaChave && fichaDoInquilino(snap, pelaChave) ? pelaChave : doContrato && chaveDoInquilino(doContrato);
   const ficha = chave ? fichaDoInquilino(snap, chave) : undefined;
   if (!ficha || !chave) notFound();
   const ids = ficha.contratos.map((c) => c.contract.id);
@@ -67,8 +71,9 @@ export async function carregarFicha(segmento: string) {
       ?? `${snap.hoje.slice(0, 7)}-01`, expected: snap.expectedByContract[contract.id] ?? contract.rent,
   }));
   const ativos = snap.ativos.filter((a) => contratos.some((c) => c.contract.id === a.activeContract?.id));
-  return { snap, ficha, linha, devedor, atualizacao, updates, contratos, ativos, isAdmin,
-    recebido: recebidoNaTira(snap.pagamentosRecentes, ids, linha.tira),
+  const cartas = cobrancas(snap).find((d) => d.chave === chave)?.cartas ?? [];
+  return { snap, ficha, linha, cartas, devedor, atualizacao, updates, contratos, ativos, isAdmin,
+    recebido: recebidoNaTira(snap.pagamentosRecentes, contratos.length ? contratos.map((c) => c.contract.id) : ids, linha.tira),
     arquivo: contratosNoArquivo(snap, ficha, docs),
     predio: predioDaFicha(snap, ficha), dia: diaHabitual(datas, snap.hoje) };
 }

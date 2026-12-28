@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Bloco, MesesEmFalta, Money } from "@/components/kit";
 import { monthLabel, nomeProprio } from "@/lib/format";
 import type { LinhaDeRenda } from "@/lib/portfolio/rendas";
+import { semContratoAtivo } from "./dados";
 
 const TONS = { em_atraso: "perda", paga: "tinta", por_receber: "tinta", sem_informacao: "neutro" } as const;
 
@@ -12,6 +13,7 @@ export function EstadoDoInquilino({ linha, hoje }: { linha: LinhaDeRenda; hoje: 
     <p className="font-display text-2xl font-bold">Em atraso</p>
     <MesesEmFalta meses={linha.mesesEmFalta} hoje={hoje} />
   </>;
+  if (semContratoAtivo(linha)) return <p className="font-display text-2xl font-bold">Contrato cessado</p>;
   if (linha.estado === "sem_informacao") return <p className="font-display text-2xl font-bold">Sem informação · {ultimo}</p>;
   return <p className="font-display text-2xl font-bold">Em dia · {ultimo}</p>;
 }

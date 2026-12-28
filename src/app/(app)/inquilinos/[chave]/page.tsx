@@ -10,14 +10,16 @@ import { RegistarPagamento } from "@/components/registar-pagamento";
 
 export const dynamic = "force-dynamic";
 
-export default async function InquilinoPage({ params }: { params: Promise<{ chave: string }> }) {
-  const { chave } = await params;
+export default async function InquilinoPage({ params, searchParams }: {
+  params: Promise<{ chave: string }>; searchParams: Promise<{ contrato?: string }>;
+}) {
+  const [{ chave }, { contrato }] = await Promise.all([params, searchParams]);
   // O URL leva o id opaco (`idPublico`); o formato antigo `nif:`/`nome:` continua a abrir.
-  const f = await carregarFicha(chave);
+  const f = await carregarFicha(chave, contrato);
   return <div className="mx-auto w-full max-w-2xl space-y-5 tabular-nums">
     <CabecalhoInquilino linha={f.linha} predio={f.predio} hoje={f.snap.hoje} />
     <Partilhar titulo={f.linha.nome} texto={resumoParaPartilhar(f.linha, f.snap.hoje)} />
-    <CartasInquilino atrasos={f.devedor?.contratos ?? []} />
+    <CartasInquilino atrasos={f.devedor?.contratos ?? []} cartas={f.cartas} />
     <UltimosMeses tira={f.linha.tira} recebido={f.recebido} />
     <FactosInquilino ficha={f.ficha} atualizacao={f.atualizacao} diaHabitual={f.dia}
       ativos={f.ativos} isAdmin={f.isAdmin} arquivo={f.arquivo} />

@@ -76,7 +76,7 @@ async function verificarFonteParada() {
   E.contexto.raw.payments.push(...E.contexto.raw.payments.filter((p) => p.contract_id === "c2")
     .map((p) => ({ ...p, id: `c3${p.id}`, contract_id: "c3" })).filter((p) => p.ref_month <= "2026-07-01"));
   E.contexto.snap = buildSnapshot(E.contexto.raw, new Date("2026-11-13T12:00:00Z"));
-  assert.match(texto(await rendas()), /Mais 1 inquilino sem recibos está em Em atraso, porque já devia antes\./);
+  assert.match(texto(await rendas()), /Mais 1 inquilino sem recibos está no grupo Em atraso, porque já devia antes\./);
 }
 
 verificarSeccoes();

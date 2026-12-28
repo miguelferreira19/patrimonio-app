@@ -45,8 +45,8 @@ export default async function CartaPage({ params, searchParams }: {
   }
   const pesquisa = tipo === "acordo" ? `?${new URLSearchParams(Object.entries(planoDoAcordo(query, dados.hoje))
     .map(([k, v]) => [k, String(v)]))}` : "";
-  // A oposição não tem estado "feito"; sem atraso não há chave.
-  const chave = tipo !== "oposicao" && atraso ? chaveDaCartaDeCobranca(tipo, atraso) : null;
+  // Só a cobrança tem estado "feito"; sem atraso não há chave.
+  const chave = tipo !== "oposicao" && tipo !== "revogacao" && tipo !== "cessao" && atraso ? chaveDaCartaDeCobranca(tipo, atraso) : null;
   return <PaginaDaCarta titulo={spec.label}
     avisos={<FaltaNoRemetente falta={faltaNoRemetente(minuta, dados)} isAdmin={isAdmin} />}
     folha={<LeituraCarta minuta={minuta} dados={dados} />}>

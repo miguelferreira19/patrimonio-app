@@ -50,6 +50,8 @@ function cartas() {
   assert.match(curta, /\/cartas\/acordo\/c1/);
   assert.match(html(CartasInquilino, { atrasos: [atraso(3)] }), /\/cartas\/interpelacao\/c1/);
   assert.equal(html(CartasInquilino, { atrasos: [] }), "");
+  const feita = html(CartasInquilino, { atrasos: [atraso(3)], cartas: [{ contratoId: "c1", tipoFeito: "resolucao", feitaEm: "2026-11-12" }] });
+  assert.match(feita, /Gerada a 12\/11\/2026[\s\S]*\/cartas\/resolucao\/c1[\s\S]*aviso de resolução/);
 }
 
 function factos() {

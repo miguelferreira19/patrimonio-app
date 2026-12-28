@@ -20,8 +20,8 @@ const TOM_DO_ESTADO: Record<EstadoMes, BadgeTone> = {
   pago: "confirmado",
   atraso: "atencao",
   por_esclarecer: "neutro",
-  por_receber: "neutro",
-  sem_info: "futuro",
+  por_receber: "futuro",
+  sem_info: "neutro",
   fora: "neutro",
 };
 

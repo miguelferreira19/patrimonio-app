@@ -45,7 +45,7 @@ function linhaDeSubida(snap: Snapshot, s: SubidaPossivel, gerada: string | undef
   const id = snap.correntes.find((a) => a.activeContract?.id === s.contratoId)!.property.id;
   return <Linha key={s.contratoId} href={`/carta/${s.contratoId}`} titulo={nomeCurtoDaPessoa(s.inquilino)}
     sub={`${snap.nomesCurtos[id]} · de ${fmtEur(s.renda, Number.isInteger(s.renda) ? 0 : 2)}`}
-    valor={<><Money value={s.nova} decimals={2} />/mês</>}
+    valor={<><Money value={s.nova} decimals={2} /><span className="text-[13px] font-medium text-tinta-2"> /mês</span></>}
     etiqueta={gerada ? `Gerada a ${fmtDate(gerada)}` : s.enviarAte ? `Enviar até ${fmtDate(s.enviarAte)}` : "Já pode sair"}>
     {!gerada && s.emAtraso && <p className="text-[13px] font-semibold text-perda">Tem rendas em atraso</p>}
     {!gerada && s.semRecibosDesde && <p className="text-[13px] text-tinta-2">
