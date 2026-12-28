@@ -89,8 +89,8 @@ const GERADORES: Gerador[] = [
     if (s.recibosPorEmitir.length === 0) return [];
     const total = s.recibosPorEmitir.reduce((a, r) => a + r.contract.rent, 0);
     const n = s.recibosPorEmitir.length;
-    // O recibo passa-se pelo valor do contrato; o que entra na conta já vem sem a retenção na
-    // fonte, e é isso que o Início soma. Quando os dois diferem, o título diz qual é.
+    // O recibo passa-se pelo valor do contrato. O Início soma a renda habitual, que já vem sem a
+    // retenção na fonte e demora uns meses a apanhar uma subida: quando diferem, o título di-lo.
     const entra = s.recibosPorEmitir.reduce((a, r) => a + (s.expectedByContract[r.contract.id] ?? r.contract.rent), 0);
     const difere = Math.abs(total - entra) >= 1;
     return [
@@ -102,7 +102,7 @@ const GERADORES: Gerador[] = [
         euros: total,
         unidade: "este_mes",
         confianca: "medido",
-        conta: `Soma das rendas dos contratos: ${fmtEur(total)}.${difere ? ` Costumam entrar ${fmtEur(entra)}, já sem a retenção na fonte.` : ""}`,
+        conta: `Soma das rendas dos contratos: ${fmtEur(total)}.${difere ? ` O Início conta ${fmtEur(entra)}, a renda habitual dos últimos meses, sem a retenção na fonte.` : ""}`,
         // Sem "Marcar pagamentos": o registo manual acabou em 2026-07-31, o dinheiro entra
         // todo pelo import do Portal.
         acoes: [{ label: "Abrir Portal das Finanças", href: PORTAL_RECIBOS, externo: true }],

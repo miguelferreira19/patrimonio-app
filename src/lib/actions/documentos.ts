@@ -16,7 +16,7 @@ export async function apagarDocumento(path: string): Promise<ActionResult> {
     const { supabase } = await requireAdmin();
     const { error } = await supabase.storage.from(BUCKET).remove([path]);
     if (error) throw new Error(error.message);
-    revalidatePath("/documentos");
+    revalidatePath("/arquivo");
     return { ok: true };
   } catch (e) {
     return fail(e);
