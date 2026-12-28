@@ -9,6 +9,7 @@
 // "por receber"; o atraso a sério é o dos meses anteriores, que o arrears.ts mede.
 
 import { isMonthSettled, toMonthKey } from "../arrears";
+import { endOfMonthISO } from "../format";
 import { emAtrasoDaCarteira } from "./insights";
 import type { Snapshot } from "./snapshot";
 
@@ -174,7 +175,10 @@ export function resumoDoSnapshot(snap: Snapshot): ResumoDoMes {
     if (toMonthKey(p.ref_month) !== mes) continue;
     pagoPorContrato.set(p.contract_id, (pagoPorContrato.get(p.contract_id) ?? 0) + p.amount);
   }
-  const contratos: ContratoDoMes[] = snap.correntes.flatMap((a) => {
+  // Um contrato que só começa depois do mês corrente ainda não conta neste mês.
+  const fimDoMes = endOfMonthISO(mes);
+  const emVigor = snap.correntes.filter((a) => !(a.activeContract?.start_date && a.activeContract.start_date > fimDoMes));
+  const contratos: ContratoDoMes[] = emVigor.flatMap((a) => {
     const c = a.activeContract;
     // Sem recibos há mais de 12 meses (arrears `stale`): quase sempre cessou sem baixa. Já
     // não conta como dívida, e tem a sua tarefa ("Confirmar se o contrato cessou"); somá-lo
@@ -193,7 +197,7 @@ export function resumoDoSnapshot(snap: Snapshot): ResumoDoMes {
   const emAtraso = emAtrasoDaCarteira(snap);
   // A renda dos MESMOS contratos que compõem a cascata, mas ilíquida (`contracts.rent`).
   // Serve de conferência: a diferença para o total da cascata é a retenção na fonte.
-  const ativos = snap.correntes.filter((a) => a.activeContract && !a.arrears?.stale);
+  const ativos = emVigor.filter((a) => a.activeContract && !a.arrears?.stale);
   return resumoDoMes({
     hoje: snap.hoje,
     contratos,

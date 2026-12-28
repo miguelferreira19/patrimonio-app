@@ -1,6 +1,7 @@
 // Self-check de mes.ts. Corre com `npm run check`.
 import assert from "node:assert/strict";
-import { resumoDoMes } from "./mes";
+import { resumoDoMes, resumoDoSnapshot } from "./mes";
+import type { Snapshot } from "./snapshot";
 
 const semAtraso = { valor: 0, contratos: 0 };
 
@@ -83,4 +84,20 @@ const semAtraso = { valor: 0, contratos: 0 };
   assert.equal(total, 500, "o contrato vale 500 na cascata, não 700");
 }
 
-console.log("mes.check.ts: OK (A, B, C, D, E)");
+// F. Um contrato ativo que só começa depois do mês corrente ainda não conta.
+{
+  const ativo = (id: string, start_date: string | null, end_date: string | null = null) => ({
+    activeContract: { id, rent: 500, start_date, end_date }, arrears: null,
+  });
+  const r = resumoDoSnapshot({
+    hoje: "2026-10-20", fontes: [], pagamentosRecentes: [], fonteDoContrato: {}, expectedByContract: {},
+    arrears: { rows: [] },
+    correntes: [ativo("a", "2020-01-01"), ativo("fim", "2026-10-31"), ativo("depois", "2026-11-01"),
+      ativo("passado", "2020-01-01", "2026-01-31"), ativo("sem", null)],
+  } as unknown as Snapshot);
+  assert.equal(r.total, 4);
+  assert.equal(r.porReceber, 2000);
+  assert.deepEqual(r.cascata.contratado, { iliquido: 2000, contratos: 4 });
+}
+
+console.log("mes.check.ts: OK (A, B, C, D, E, F)");
