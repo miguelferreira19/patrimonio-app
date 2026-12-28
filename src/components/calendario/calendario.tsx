@@ -91,7 +91,7 @@ function Prazo({ prazo: p, isAdmin }: { prazo: PrazoDoAno; isAdmin: boolean }) {
   return <div className="flex items-start gap-3 py-2">
     <Dia dia={p.dia} />
     <div className="min-w-0 flex-1">
-      <Linha titulo={p.titulo} sub={p.senhorio ? nomeProprio(p.senhorio)
+      <Linha titulo={p.titulo} sub={p.senhorio && !p.titulo.includes(nomeProprio(p.senhorio)) ? nomeProprio(p.senhorio)
         : p.tipo === "renda" && p.valor ? `Mais ${fmtEur(p.valor)} por ano` : undefined}
         valor={p.pagamento ? <Valor valor={p.valor} porSaber={p.valor === null ? 1 : 0} /> : undefined}
         etiqueta={estimado || p.feito ? <span className="flex flex-wrap gap-2">
