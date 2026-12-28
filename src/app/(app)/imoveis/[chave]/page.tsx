@@ -29,11 +29,12 @@ export default async function Predio({ params }: { params: Promise<{ chave: stri
   const [{ chave }, snap] = await Promise.all([params, getSnapshot(), getSession()]);
   const p = resumirPredios(snap).find((x) => x.chave === decodeURIComponent(chave));
   if (!p) notFound();
+  const morada = p.morada ?? normalizarMorada(p.fracoes[0]?.property.address);
   const titulares = Array.from(new Set(p.fracoes.flatMap((f) => f.titulares.map((t) => nomeCurtoDaPessoa(t.landlord.name)))));
   return <div className="mx-auto w-full max-w-2xl space-y-6 tabular-nums">
     <nav aria-label="Localização"><Link href="/imoveis" className="inline-flex min-h-11 items-center text-sm font-semibold text-tinta-2">‹ Imóveis</Link></nav>
     <Lede title={p.nome}>
-      {p.morada ?? normalizarMorada(p.fracoes[0]?.property.address)}
+      {morada !== p.nome && morada}
       {titulares.length > 0 && <span className="block text-sm">{titulares.join(" · ")}</span>}
     </Lede>
     <Numeros p={p} />

@@ -6,8 +6,6 @@ import Link from "next/link";
 import { Search } from "lucide-react";
 import { cn } from "@/components/ui";
 import { TIPO_DOCUMENTO_LABEL, type TipoDocumento } from "@/lib/documentos";
-import { fmtDate } from "@/lib/format";
-import { LinhaDocumento } from "./linha";
 import { procurar, type Grupo, type Item } from "./modelo";
 
 type Filtro = TipoDocumento | "todos";
@@ -28,22 +26,27 @@ function Tipos({ docs, ativo, escolher }: { docs: Item[]; ativo: Filtro; escolhe
   );
 }
 
+const LIGACAO = "inline-flex min-h-11 items-center [overflow-wrap:anywhere]";
+
+/** Quase todas as casas têm um só documento: uma linha chega. As datas estão na vista da casa. */
 function CasaComDocumentos({ grupo }: { grupo: Grupo }) {
   return (
-    <section>
-      <h2 className="font-display text-lg font-bold text-tinta [overflow-wrap:anywhere]">
-        {grupo.href
-          ? <Link href={grupo.href} className="inline-flex min-h-11 items-center hover:underline">{grupo.nome} ›</Link>
-          : <span className="inline-flex min-h-11 items-center">{grupo.nome}</span>}
+    <li className={cn("flex items-center justify-between gap-x-4 py-1.5", grupo.docs.length > 1 && "flex-wrap")}>
+      <h2 className="min-w-0 text-base font-semibold text-tinta">
+        {grupo.href ? <Link href={grupo.href} className={cn(LIGACAO, "hover:underline")}>{grupo.nome}</Link>
+          : <span className={LIGACAO}>{grupo.nome}</span>}
       </h2>
-      <ul className="divide-y divide-regua rounded-[20px] bg-carta px-4">
-        {grupo.docs.map((d) => (
-          <LinhaDocumento key={d.path} nome={d.nome} titulo={d.titulo} url={d.url} repetido={d.repetido}
-            detalhe={[d.artigo && `Artigo ${d.artigo}`, d.atualizado && fmtDate(d.atualizado.slice(0, 10))]
-              .filter(Boolean).join(" · ")} />
-        ))}
+      <ul className={cn("flex flex-wrap gap-x-4", grupo.docs.length > 1 ? "min-w-0" : "max-w-[60%] shrink-0")}>
+        {grupo.docs.map((d) => {
+          const detalhe = [d.repetido && d.nome, d.artigo && `Artigo ${d.artigo}`].filter(Boolean).join(" · ");
+          return <li key={d.path} className="min-w-0 text-[15px] text-tinta-2">
+            {d.url ? <a href={d.url} title={d.nome} target="_blank" rel="noopener noreferrer" className={cn(LIGACAO, "underline underline-offset-4")}>{d.titulo}</a>
+              : <span title={d.nome} className={LIGACAO}>{d.titulo} (não abriu)</span>}
+            {detalhe && <p className="pb-1.5 text-xs [overflow-wrap:anywhere]">{detalhe}</p>}
+          </li>;
+        })}
       </ul>
-    </section>
+    </li>
   );
 }
 
@@ -65,7 +68,9 @@ export function ArquivoLista({ grupos }: { grupos: Grupo[] }) {
       <p role="status" className="sr-only">{n} de {docs.length} documentos</p>
       {n === 0
         ? <p className="vazio">Nenhum documento corresponde à pesquisa.</p>
-        : visiveis.map((g) => <CasaComDocumentos key={g.chave} grupo={g} />)}
+        : <ul className="divide-y divide-regua rounded-[20px] bg-carta px-4">
+          {visiveis.map((g) => <CasaComDocumentos key={g.chave} grupo={g} />)}
+        </ul>}
     </div>
   );
 }

@@ -31,7 +31,7 @@ function LinhaDaFracao({ f, snap, meses, divida }: { f: Fracao; snap: Snapshot; 
   const fim = problemasDaFracao(f.property.id, { snap, despesas: [], hoje: snap.hoje }).find((p) => p.tipo === "contrato_a_terminar");
   return <Linha href={rotaDoInquilino(chaveDoInquilino(c))} titulo={f.rotulo} tom={divida > 0 ? "perda" : "tinta"}
     sub={<>{nomeCurtoDaPessoa(c.tenant_name)}{divida > 0 && ` · renda ${fmtEur(c.rent)}/mês`}</>}
-    valor={divida > 0 ? <Money value={divida} className="text-inherit" /> : `${fmtEur(c.rent)}/mês`}>
+    valor={divida > 0 ? <Money value={divida} escala="lg" className="text-inherit" /> : `${fmtEur(c.rent)}/mês`}>
     {meses.length > 0 && <MesesEmFalta meses={meses} hoje={snap.hoje} />}
     {fim && <p className="text-[13px] text-tinta-2">{fim.texto}</p>}
     {ehBarata(f) && <div><Badge tone="futuro">

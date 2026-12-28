@@ -97,14 +97,13 @@ async function main() {
   preparar(false);
   let html = await arquivo();
   assert.match(html, /5 documentos em 2 casas/);
-  assert.ok(html.indexOf(">Ensaio 2 ›") > 0 && html.indexOf(">Ensaio 2 ›") < html.indexOf(">Ensaio 10 ›"));
+  assert.ok(html.indexOf(">Ensaio 2") > 0 && html.indexOf(">Ensaio 2") < html.indexOf(">Ensaio 10"));
   assert.match(html, /href="\/arquivo\?fracao=p10"/);
   assert.match(html, /title="recibo_obra.pdf"[^>]*>Recibo obra</);
   assert.doesNotMatch(html, />recibo_obra.pdf</, "nome do ficheiro só quando o título repete");
   assert.match(html, />contrato.pdf</);
   assert.match(html, />arrendamento.pdf</);
   assert.doesNotMatch(html, /Geral|Sem casa|IRS|999999|data-carregar|separador|>IRS/);
-  assert.match(html, /05\/03\/2026/);
   preparar(true);
   html = await arquivo();
   assert.match(html, /7 documentos em 2 casas/);
@@ -119,6 +118,7 @@ async function main() {
   html = await arquivo({ fracao: "p10" });
   assert.match(html, /‹ Documentos/);
   assert.match(html, /Casa Dez/);
+  assert.match(html, /05\/03\/2026/, "a data vê-se na casa");
   assert.match(html, /href="\/fracoes\/p10"/);
   assert.match(html, />Caderneta</);
   assert.doesNotMatch(html, /contrato_2019|Apagar|data-carregar/);
