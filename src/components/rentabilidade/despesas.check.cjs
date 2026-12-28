@@ -9,7 +9,7 @@ const texto = (html) => html.replace(/<span class="money-minor[^>]*>/g, "").repl
 function periodo() {
   const { periodoDasDespesas: p } = carregar("src/components/rentabilidade/periodo.ts");
   assert.deepEqual(p({ imovel: "a" }, "2026-12-28"), { imovel: "a", de: "2026-01", ate: "2026-12" });
-  assert.deepEqual(p({}, "2027-01-03"), { de: "2027-01", ate: "2027-01" });
+  assert.deepEqual(p({}, "2027-01-03"), { de: "2027-01", ate: "2027-12" });
   assert.deepEqual(p({ de: "2025-03" }, "2026-12-28"), { de: "2025-03" });
   assert.deepEqual(p({ ate: "2025-03" }, "2026-12-28"), { ate: "2025-03" });
 }
@@ -56,7 +56,7 @@ const despesa = (id, expense_date, amount, resto = {}) => ({ id, expense_date, a
   // Só chegou o Imposto do Selo: o total é pequeno e o ecrã diz que falta o resto.
   raw.expenses.push(despesa("s", "2026-05-01", 5, { category: "selo", origem: "portal" }));
   const parte = await pagina({});
-  assert.match(parte.t, /Total, jan 2026 a dez 2026.*Ainda não chegaram todas.*Em 2025 foram 200,00 €/);
+  assert.match(parte.t, /Total de 2026.*Ainda não chegaram todas.*Em 2025 foram 200,00 €/);
   assert.doesNotMatch((await pagina({ de: "2025-01", ate: "2025-12" })).t, /Ainda não chegaram/);
 
   // Ano anterior com despesas: etiquetas, ordem por data, 10 à vista e o resto fechado.

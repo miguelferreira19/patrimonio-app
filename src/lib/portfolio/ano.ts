@@ -13,7 +13,7 @@ import {
   anexoFRows,
   computeLandlordFiscalYear,
   reducedRateEligibility,
-  taxasAutonomasPorFracao,
+  taxasAutonomas,
   type AimiExposure,
   type AnexoFRow,
   type IrsReceiptInput,
@@ -53,8 +53,6 @@ export interface AnoDoSenhorio {
   anexoF: AnexoFRow[];
   aimi: AimiExposure;
   elegiveisArt72: ContratoElegivel[];
-  /** Poupança anual total se todos os contratos elegíveis forem comunicados à AT. */
-  poupancaArt72: number;
   /** Despesas dedutíveis do ano anterior. Só para comparar: nunca entram na conta do ano. */
   despesasAnoAnterior: number;
 }
@@ -64,8 +62,6 @@ export interface DadosDoAno {
   anos: number[];
   senhorios: Array<Pick<Landlord, "id" | "name">>;
   propriedades: PropriedadeDoAno[];
-  /** Despesas do ano, linhas completas: o bloco #despesas edita-as. */
-  despesas: Expense[];
   owners: PropertyOwner[];
   /** Ano pedido e anterior, para saber o que ainda falta chegar. */
   despesasDosDoisAnos: Expense[];
@@ -127,7 +123,7 @@ export async function carregarAno(anoPedido: number): Promise<DadosDoAno> {
   const despesas = despesasDosDoisAnos.filter((d) => d.expense_date >= inicio);
   const porId = new Map(propriedades.map((p) => [p.id, p]));
   const hoje = todayISO();
-  const taxas = taxasAutonomasPorFracao(contratos, porId);
+  const taxas = taxasAutonomas(contratos, porId);
 
   const porSenhorio = senhorios.map((landlord) => {
     const quotas = new Map<string, number>();
@@ -163,11 +159,10 @@ export async function carregarAno(anoPedido: number): Promise<DadosDoAno> {
       anexoF: anexoFRows(landlord.id, ano, owners, contratos, porId, recibos, despesas, hoje),
       aimi: aimiExposure(landlord.id, owners, porId),
       elegiveisArt72: elegiveis,
-      poupancaArt72: elegiveis.reduce((a, e) => a + e.savings, 0),
       despesasAnoAnterior:
         computeLandlordFiscalYear(landlord.id, ano - 1, owners, [], despesasDosDoisAnos).deductibleExpenses,
     };
   });
 
-  return { ano, anos, senhorios, propriedades, despesas, owners, despesasDosDoisAnos, porSenhorio };
+  return { ano, anos, senhorios, propriedades, owners, despesasDosDoisAnos, porSenhorio };
 }

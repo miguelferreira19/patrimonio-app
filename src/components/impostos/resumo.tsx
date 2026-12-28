@@ -25,6 +25,9 @@ export default function Resumo({ lista, escolhido, ano, anoCorrente, faltam, nom
     { label: "Imposto", valor: t.imposto, tipo: "saida" },
     { label: "Sobra depois de imposto", valor: sobra, tipo: "saldo" },
   ];
+  const aviso = porConhecer && <PorConhecer ano={ano} conhecidas={t.dedutiveis} anteriores={t.despesasAnoAnterior}
+    faltam={faltam} nomes={nomes} />;
+  if (t.rendas === 0) return <div className="space-y-3"><p className="vazio">Sem recibos de {ano}.</p>{aviso}</div>;
   return <div className="space-y-3">
     <Bloco tom="tinta" tamanho="heroi" rotulo="Depois do imposto"
       valor={<Money value={sobra} escala="hero" className="text-inherit text-[length:inherit] md:text-[length:inherit]" />} />
@@ -33,8 +36,7 @@ export default function Resumo({ lista, escolhido, ano, anoCorrente, faltam, nom
       <Bloco tom="futuro" rotulo="Imposto estimado" valor={<Money value={t.imposto} escala="xl" className="text-inherit" />}
         legenda={porConhecer && t.imposto > 0 ? `${regime}. Vai descer quando as despesas chegarem.` : regime} />
     </div>
-    {porConhecer && <PorConhecer ano={ano} conhecidas={t.dedutiveis} anteriores={t.despesasAnoAnterior}
-      faltam={faltam} nomes={nomes} />}
+    {aviso}
     <Seccao titulo="Como o dinheiro do ano se decompõe"><Cascata degraus={degraus} /></Seccao>
     <Contas lista={lista} escolhido={escolhido} />
   </div>;
@@ -43,7 +45,7 @@ export default function Resumo({ lista, escolhido, ano, anoCorrente, faltam, nom
 function PorConhecer({ ano, conhecidas, anteriores, faltam, nomes }: {
   ano: number; conhecidas: number; anteriores: number; faltam: DespesaEmFalta[]; nomes: Map<string, string>;
 }) {
-  return <Bloco tom="futuro" rotulo={`Despesas de ${ano} ainda por conhecer`}
+  return <Bloco tom="futuro" rotulo={`Despesas dedutíveis de ${ano} ainda por conhecer`}
     legenda={<>
       {conhecidas > 0 && <>Já se conhecem <Money value={conhecidas} className="text-inherit" />. </>}
       Em {ano - 1} foram <Money value={anteriores} className="text-inherit" />.

@@ -84,9 +84,10 @@ export function taxaAutonoma(
   return recente && usoDoContrato(c, typology) === "habitacao" ? HABITACIONAL_RATE : AUTONOMOUS_RATE;
 }
 
-/** A taxa autónoma de cada fração, pelo contrato mais recente dela. */
-export function taxasAutonomasPorFracao(
-  contracts: Array<Pick<Contract, "property_id" | "start_date" | "purpose" | "purpose_label">>,
+/** A taxa autónoma por id de contrato e, para os recibos sem contrato, por id de fração (a do
+ *  contrato mais recente dela). A mesma fração pode ter tido contratos de usos diferentes no ano. */
+export function taxasAutonomas(
+  contracts: Array<Pick<Contract, "id" | "property_id" | "start_date" | "purpose" | "purpose_label">>,
   propertiesById: Map<string, Pick<Property, "typology">>,
 ): Map<string, number> {
   const recente = new Map<string, (typeof contracts)[number]>();
@@ -94,9 +95,11 @@ export function taxasAutonomasPorFracao(
     const atual = recente.get(c.property_id);
     if (!atual || (c.start_date ?? "") > (atual.start_date ?? "")) recente.set(c.property_id, c);
   }
-  return new Map(
-    Array.from(recente, ([id, c]) => [id, taxaAutonoma(c, propertiesById.get(id)?.typology ?? null)]),
-  );
+  const taxa = (c: (typeof contracts)[number]) => taxaAutonoma(c, propertiesById.get(c.property_id)?.typology ?? null);
+  return new Map([
+    ...Array.from(recente, ([id, c]): [string, number] => [id, taxa(c)]),
+    ...contracts.map((c): [string, number] => [c.id, taxa(c)]),
+  ]);
 }
 
 const round2 = (v: number): number => Math.round(v * 100) / 100;
@@ -333,7 +336,7 @@ export function computeLandlordFiscalYear(
   owners: PropertyOwner[],
   receipts: IrsReceiptInput[],
   expenses: IrsExpenseInput[],
-  /** Taxa autónoma por fração (`taxasAutonomasPorFracao`). Sem ela, 28% para tudo. */
+  /** Taxa autónoma por contrato ou fração (`taxasAutonomas`). Sem ela, 28% para tudo. */
   taxas?: Map<string, number>,
 ): LandlordFiscalYear {
   const receiptTotals = receiptTotalsByProperty(receipts, year);
@@ -346,7 +349,7 @@ export function computeLandlordFiscalYear(
   let withholding = 0;
   let deductibleExpenses = 0;
   let toConfirmExpenses = 0;
-  let rendaPelaTaxa = 0; // Σ renda × taxa da fração, para a taxa média
+  let rendaPelaTaxa = 0; // Σ renda × taxa do contrato, para a taxa média
 
   for (const o of owners) {
     if (o.landlord_id !== landlordId) continue;
@@ -355,13 +358,19 @@ export function computeLandlordFiscalYear(
     if (rt) {
       grossRent += rt.grossRent * quota;
       withholding += rt.withholding * quota;
-      rendaPelaTaxa += rt.grossRent * quota * (taxas?.get(o.property_id) ?? AUTONOMOUS_RATE);
     }
     const et = expenseTotals.get(o.property_id);
     if (et) {
       deductibleExpenses += et.deductible;
       toConfirmExpenses += et.toConfirm;
     }
+  }
+
+  for (const r of receipts) {
+    const quota = r.property_id ? quotas.get(r.property_id) : undefined;
+    if (!r.property_id || quota === undefined || yearOf(r.issue_date) !== year) continue;
+    const taxa = taxas?.get(r.contract_id ?? "") ?? taxas?.get(r.property_id) ?? AUTONOMOUS_RATE;
+    rendaPelaTaxa += r.amount * (quota / 100) * taxa;
   }
 
   grossRent = round2(grossRent);

@@ -35,7 +35,7 @@ function anoSintetico(contratos: Contract[], id = "s1", quota = 100, typology = 
     landlord: { id, name: id }, fy: computeLandlordFiscalYear(id, 2026, owners, recibos, []),
     anexoF: anexoFRows(id, 2026, owners, contratos, props, recibos, [], hoje),
     aimi: aimiExposure(id, owners, props), elegiveisArt72,
-    poupancaArt72: elegiveisArt72.reduce((s, e) => s + e.savings, 0), despesasAnoAnterior: 0,
+    despesasAnoAnterior: 0,
   };
 }
 
@@ -99,7 +99,7 @@ assert.equal(despesasPorConhecer(0, 0, 2026, 2026), false);
   const bia = anoSintetico([c], "Bia", 75);
   const linhas = art72DaFamilia([ana, bia]);
   assert.equal(linhas.length, 1);
-  assert.equal(linhas[0].savings, Math.round((ana.poupancaArt72 + bia.poupancaArt72) * 100) / 100);
+  assert.equal(linhas[0].savings, Math.round([ana, bia].flatMap((a) => a.elegiveisArt72).reduce((s, e) => s + e.savings, 0) * 100) / 100);
 }
 
 // G. Despesas por lançar na parte de cada senhorio; só registadas.

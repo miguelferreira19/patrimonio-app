@@ -97,7 +97,7 @@ function custos() {
   assert.deepEqual(linhas.map((l) => l.categoria).sort(), ["conservacao", "imi", "obras"]);
   assert.deepEqual(m.custosPorCategoria({ ...entrada, despesas: [] }, 0), []);
   assert.deepEqual(m.custosPorRegistar(despesas, ["2025-08-01", "2026-07-01"]),
-    ["Ainda não há IMI nem condomínio de 2026 registados."]);
+    ["Ainda não há IMI nem condomínio de 2026."]);
 }
 
 const React = require("react");

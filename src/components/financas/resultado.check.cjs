@@ -40,7 +40,7 @@ async function pagina({ correntes, recibos, despesas, paradas = [], horizon = "2
   // Custos por tipo à vista, logo abaixo da cascata.
   assert.doesNotMatch(t, /De que são os custos/);
   assert.match(t, /Para onde vai a renda .*Custos por tipo IMI 850 € Ainda não há condomínio de 2025/);
-  assert.match(t, /Ainda não há IMI nem condomínio de 2026 registados/);
+  assert.match(t, /Ainda não há IMI nem condomínio de 2026/);
   // Por prédio: ordem, barra e sinal pelo resultado; zeros escondidos.
   const predios = html.split(">Por prédio<")[1].split("Todas as frações")[0];
   assert(predios.indexOf("Casa boa") < predios.indexOf("Casa cara"));

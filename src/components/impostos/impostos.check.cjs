@@ -24,14 +24,14 @@ function dados(despesas = anteriores) {
   const porId = new Map(propriedades.map((p) => [p.id, p]));
   const porSenhorio = [["a", "Pessoa A"], ["b", "Pessoa B"], ["c", "Pessoa Vazia"]].map(([id, name]) => {
     const elegiveisArt72 = id === "a" ? [{ contract: contratos[0], propertyName: "p1", rate: 0.05, savings: 2208, anos: 20 }] : [];
-    return { landlord: { id, name }, elegiveisArt72, poupancaArt72: elegiveisArt72.length ? 2208 : 0,
+    return { landlord: { id, name }, elegiveisArt72,
       fy: irs.computeLandlordFiscalYear(id, 2026, owners, recibos, despesas),
       despesasAnoAnterior: irs.computeLandlordFiscalYear(id, 2025, owners, [], despesas).deductibleExpenses,
       anexoF: irs.anexoFRows(id, 2026, owners, contratos, porId, recibos, despesas, "2026-12-28"),
       aimi: irs.aimiExposure(id, owners, porId) };
   });
   return { ano: 2026, anos: [2026, 2025], senhorios: porSenhorio.map((s) => s.landlord), propriedades,
-    owners, despesas: despesas.filter((d) => d.expense_date.startsWith("2026")),
+    owners,
     despesasDosDoisAnos: despesas, porSenhorio };
 }
 
@@ -63,7 +63,7 @@ async function familia() {
   assert.match(html, /href="\/financas\?tab=impostos&amp;ano=2026&amp;senhorio=a"/);
   assert.doesNotMatch(t, /Pessoa Vazia(Fica|Igual)/);
   assert.doesNotMatch(t, /Prazo por registar/);
-  assert.match(t, /Despesas de 2026 ainda por conhecer/);
+  assert.match(t, /Despesas dedutíveis de 2026 ainda por conhecer/);
   assert.match(t, /Em 2025 foram 300/);
   assert.match(t, /Vai descer quando as despesas chegarem/);
   assert.match(t, /1 contrato por esclarecer/);
@@ -92,6 +92,9 @@ async function semNada() {
     despesa({ property_id: "p2", expense_date: "2026-05-01", amount: 300 })];
   const html = await ecra("b", dados(igual));
   assert.doesNotMatch(texto(html), /por conhecer|Vai descer|art\. 72\.º/);
+  const vazia = texto(await ecra("c"));
+  assert.match(vazia, /Sem recibos de 2026/);
+  assert.doesNotMatch(vazia, /Depois do imposto|(^|\D)0 €/);
 }
 
 async function leitura() {
@@ -114,7 +117,6 @@ async function leitura() {
   despesas[1].expense_date = `${ano - 1}-03-01`;
   const d = await carregarAno(ano);
   assert.deepEqual(filtros.sort(), [["expenses", `${ano - 1}-01-01`], ["receipts", `${ano}-01-01`]]);
-  assert.deepEqual(d.despesas.map((x) => x.amount), [10]);
   assert.equal(d.porSenhorio[0].fy.deductibleExpenses, 10);
   assert.equal(d.porSenhorio[0].despesasAnoAnterior, 20);
 }
@@ -125,8 +127,8 @@ async function limites() {
   assert.match(texto(await ecra(undefined, dados(acima))), /mais despesas do que rendas conta como zero/);
   assert.doesNotMatch(texto(await ecra(undefined)), /conta como zero/);
   assert.match(texto(await ecra(undefined)), /Os seguros não descontam no IRS/);
-  // Empate (sem rendas): o mesmo dito na lista e no resumo.
-  const empate = texto(await ecra("c"));
+  // Empate (imposto zero nos dois regimes): o mesmo dito na lista e no resumo.
+  const empate = texto(await ecra("b", dados(acima)));
   assert.match(empate, /Igual nos dois regimes/);
   assert.doesNotMatch(empate, /Englobar custaria/);
   // O que um papel limitado pode receber: tabelas vazias pela base, sem erro.

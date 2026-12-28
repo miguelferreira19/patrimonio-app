@@ -30,7 +30,7 @@ export function custosPorRegistar(despesas: Entrada["despesas"], meses: string[]
     const falta = (["imi", "condominio"] as const)
       .filter((c) => !despesas.some((d) => d.category === c && d.expense_date.startsWith(ano)))
       .map((c) => (c === "imi" ? "IMI" : "condomínio"));
-    return falta.length ? [`Ainda não há ${falta.join(" nem ")} de ${ano} registados.`] : [];
+    return falta.length ? [`Ainda não há ${falta.join(" nem ")} de ${ano}.`] : [];
   });
 }
 

@@ -68,8 +68,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
   const period = operationalPeriod(q);
   const ano = Number(period.from.slice(0, 4));
   const fim = period.to.slice(0, 7);
-  const anoInteiro = period.from.slice(5, 7) === "01" &&
-    (fim === `${ano}-12` || (ano === anoCorrente && fim === hoje.slice(0, 7)));
+  const anoInteiro = period.from.slice(5, 7) === "01" && fim === `${ano}-12`;
   const despesas = selecionar(raw, q, scope);
   const anos = [0, 1, 2, 3].map((n) => anoCorrente - n);
   // No ano corrente, menos do que no anterior quer dizer que ainda não chegou tudo.
@@ -87,7 +86,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
       <ScopeFilters {...filtros} ambito={false} />
       {despesas.length > 0 ? (
         <>
-          <Total despesas={despesas} periodo={`${monthLabel(period.from)} a ${monthLabel(period.to)}`} scope={scope} />
+          <Total despesas={despesas} periodo={anoInteiro ? `de ${ano}` : `${monthLabel(period.from)} a ${monthLabel(period.to)}`} scope={scope} />
           {faltam && aviso}
           <PorTipo despesas={despesas} />
           <Lista despesas={despesas} raw={raw} />
@@ -111,7 +110,7 @@ function Total({ despesas, periodo, scope }: { despesas: Despesa[]; periodo: str
     <div className="space-y-2">
       <Bloco
         tom="neutro"
-        rotulo={`Total, ${periodo}`}
+        rotulo={`Total ${periodo}`}
         valor={conhecidas.length ? <Money value={soma(conhecidas)} decimals={2} escala="xl" className="text-inherit text-[length:inherit]" /> : "Por conhecer"}
         legenda={[
           despesas.length === 1 ? "1 despesa" : `${despesas.length} despesas`,

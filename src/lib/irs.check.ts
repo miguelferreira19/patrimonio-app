@@ -15,7 +15,7 @@ import {
   receiptTotalsByProperty,
   reducedRateEligibility,
   taxaAutonoma,
-  taxasAutonomasPorFracao,
+  taxasAutonomas,
   usoDoContrato,
   yearsBetween,
 } from "./irs";
@@ -488,7 +488,7 @@ function prop(id: string, vpt: number, extra: Partial<PropAimi> = {}): [string, 
     ["loja", { id: "loja", matriz_article: null, typology: "Loja" }],
     ["casa", { id: "casa", matriz_article: null, typology: "T2" }],
   ]);
-  const taxas = taxasAutonomasPorFracao(contratos, props);
+  const taxas = taxasAutonomas(contratos, props);
   assert.deepEqual([taxas.get("loja"), taxas.get("casa")], [0.25, 0.28]);
   const owners: PropertyOwner[] = ["loja", "casa"].map((property_id) => ({ property_id, landlord_id: "L1", quota: 100 }));
   const recibos = contratos.map((c) => ({ property_id: c.property_id, contract_id: c.id, amount: 1_000, withholding: 0, issue_date: "2025-01-01" }));
@@ -496,6 +496,18 @@ function prop(id: string, vpt: number, extra: Partial<PropAimi> = {}): [string, 
   assert.deepEqual(linhas.map((l) => [l.taxaAutonoma, l.reduced.uso, l.reduced.eligibleRate]), [
     [0.25, "habitacao", 0.15], [0.28, "comercial", null],
   ]);
+
+  // A mesma fração com dois usos no ano: cada renda paga a taxa do seu contrato, como no Anexo F.
+  const usos = [
+    { ...contratos[1], id: "nh", start_date: "2020-01-01" },
+    { ...contratos[1], id: "hab", start_date: "2025-12-01", purpose: "H_PERM" },
+  ];
+  const mistos = [["nh", 11_000], ["hab", 1_000], [null, 100]].map(([contract_id, amount]) => ({
+    property_id: "casa", contract_id: contract_id as string | null, amount: Number(amount), withholding: 0, issue_date: "2025-12-05" }));
+  const imposto = computeLandlordFiscalYear("L1", 2025, owners, mistos, [], taxasAutonomas(usos, props)).autonomousTax;
+  assert.equal(imposto, 3_355, "28% de 11.000, 25% de 1.000 e 25% do recibo sem contrato");
+  const doAnexo = anexoFRows("L1", 2025, owners, usos, props, mistos, [], "2026-01-01");
+  assert.equal(Math.round(doAnexo.reduce((s, l) => s + l.grossRent * l.taxaAutonoma, 0) * 100) / 100, imposto);
 }
 
 console.log("irs.check.ts: OK");
