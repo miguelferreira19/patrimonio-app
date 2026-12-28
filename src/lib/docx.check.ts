@@ -73,4 +73,12 @@ import { criarDocx, crc32, nomeDeFicheiro } from "./docx";
   assert.equal(nomeDeFicheiro([null, undefined, ""]), "documento.docx");
 }
 
-console.log("docx: casos OK (A, B, C, D, E)");
+// F) Quebra de página antes do parágrafo: a ordem dentro de <w:pPr> é a do esquema.
+{
+  const texto = criarDocx([{ texto: "x", manterComSeguinte: true, quebraAntes: true,
+    linhaAcima: { recuoDireito: 1 } }]).toString("utf8");
+  assert.ok(texto.includes("<w:keepNext/><w:keepLines/><w:pageBreakBefore/><w:pBdr>"));
+  assert.ok(!criarDocx([{ texto: "x" }]).toString("utf8").includes("pageBreakBefore"));
+}
+
+console.log("docx: casos OK (A, B, C, D, E, F)");

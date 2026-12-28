@@ -4,7 +4,7 @@ import type { Folha } from "@/lib/minutas-folha";
 // data, assunto, referência, saudação, corpo, fecho e assinatura. Sem "use client".
 export function FolhaDaCarta({ folha }: { folha: Folha }) {
   return <article aria-label="Texto da minuta"
-    className="space-y-5 break-words rounded-[20px] bg-carta p-5 font-serif text-base leading-relaxed">
+    className="space-y-5 break-words rounded-[20px] bg-carta p-5 font-serif text-base leading-relaxed print:p-0 print:rounded-none">
     {folha.titulo && <h2 className="text-center font-semibold">{folha.titulo}</h2>}
     {folha.remetente.length > 0 && <div className="whitespace-pre-line">{folha.remetente.join("\n")}</div>}
     {folha.mencao && <div className="font-semibold">{folha.mencao}</div>}

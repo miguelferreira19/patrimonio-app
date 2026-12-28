@@ -29,6 +29,8 @@ export interface DocxParagrafo {
   linhaAcima?: { recuoDireito: number };
   /** Não deixa a folha separar este parágrafo do seguinte (assinatura sozinha na página 2). */
   manterComSeguinte?: boolean;
+  /** Começa numa página nova: várias cartas num só ficheiro. */
+  quebraAntes?: boolean;
 }
 
 // ---------- CRC32 (o ZIP exige-o por entrada) ----------
@@ -146,7 +148,8 @@ function xmlDoParagrafo(p: DocxParagrafo): string {
     ? `<w:ind w:left="${p.recuoEsquerdo ?? 0}" w:right="${p.linhaAcima?.recuoDireito ?? 0}"/>`
     : "";
   // A ordem dos filhos de <w:pPr> é fixa no esquema; fora dela o Word recusa o ficheiro.
-  const pPr = `<w:pPr>${p.manterComSeguinte ? "<w:keepNext/><w:keepLines/>" : ""}${filete}` +
+  const pPr = `<w:pPr>${p.manterComSeguinte ? "<w:keepNext/><w:keepLines/>" : ""}` +
+    `${p.quebraAntes ? "<w:pageBreakBefore/>" : ""}${filete}` +
     `<w:spacing w:after="${p.espacoDepois ?? 160}"/>${recuo}<w:jc w:val="${p.alinhamento ?? "both"}"/></w:pPr>`;
   const rPr = p.negrito ? "<w:rPr><w:b/></w:rPr>" : "";
   // xml:space="preserve" é obrigatório: sem isto o Word come os espaços das linhas

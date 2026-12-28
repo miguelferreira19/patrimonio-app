@@ -21,4 +21,18 @@ assert.equal(cobrar(2, gerada).feito, true);
 assert.equal(cobrar(2, gerada).cartas[0].feitaEm, "2026-11-10");
 assert.equal(cobrar(3, gerada).feito, false, "aos 3 meses falta a interpelação");
 
+// Com 3+ meses, gerar a resolução também dá a interpelação por feita; a chave é a marcada.
+const tres = cobrar(3);
+assert.equal(tres.cartas[0].propertyId, "p");
+assert.equal(tres.cartas[0].tipoFeito, "interpelacao");
+const chaveDa = (tipo: string) => tres.cartas[0].chaveFeito.replace("carta-interpelacao-", `carta-${tipo}-`);
+const comResolucao = cobrar(3, [estado("prazo", chaveDa("resolucao"), "2026-11-11T09:00:00Z")]);
+assert.equal(comResolucao.feito, true);
+assert.equal(comResolucao.cartas[0].chaveFeito, chaveDa("resolucao"));
+assert.equal(comResolucao.cartas[0].tipoFeito, "resolucao");
+assert.equal(comResolucao.tipo, "interpelacao", "a sugerida não muda");
+assert.equal(cobrar(3, [estado("prazo", chaveDa("acordo"), "2026-11-11T09:00:00Z")]).feito, false, "o acordo não conta");
+assert.equal(cobrar(2, [estado("prazo", chaveDa("resolucao").replace("interpelacao", "lembrete"), "2026-11-11T09:00:00Z")]).feito, false,
+  "com menos de 3 meses a resolução não conta");
+
 console.log("cobrar.check.ts: OK (uma linha por devedor, carta seguinte)");

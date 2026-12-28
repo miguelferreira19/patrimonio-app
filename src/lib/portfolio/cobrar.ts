@@ -13,6 +13,10 @@ export interface CartaDeCobranca {
   divida: number;
   /** Primeiro mês em falta. */
   desde: string;
+  propertyId?: string;
+  /** A carta que está marcada (pode ser a resolução); sem marca, a sugerida. */
+  tipoFeito?: CartaSugerida | "resolucao";
+  /** A chave marcada, para "Desfazer"; sem marca, a da sugerida. */
   chaveFeito: string;
   /** Dia em que a carta foi gerada ou marcada, ou null. */
   feitaEm: string | null;
@@ -35,9 +39,12 @@ export function cobrancas(snap: Snapshot): DevedorACobrar[] {
   return devedores(snap).map((d) => {
     const cartas = d.contratos.map((c): CartaDeCobranca => {
       const tipo = cartaSugerida(c.meses);
-      const chaveFeito = chaveDaCartaDeCobranca(tipo, c);
-      return { contratoId: c.contract.id, tipo, meses: c.meses, divida: c.divida, desde: c.desde,
-        chaveFeito, feitaEm: feitos.get(chaveFeito) ?? null };
+      // Com 3 ou mais meses, quem já gerou a resolução não tem a interpelação por fazer.
+      const servem = tipo === "interpelacao" ? [tipo, "resolucao" as const] : [tipo];
+      const tipoFeito = servem.find((t) => feitos.has(chaveDaCartaDeCobranca(t, c))) ?? tipo;
+      const chaveFeito = chaveDaCartaDeCobranca(tipoFeito, c);
+      return { contratoId: c.contract.id, propertyId: c.property.id, tipo, tipoFeito, meses: c.meses,
+        divida: c.divida, desde: c.desde, chaveFeito, feitaEm: feitos.get(chaveFeito) ?? null };
     });
     const meses = Math.max(...cartas.map((c) => c.meses));
     return { chave: d.chave, nome: d.nome, tipo: cartaSugerida(meses), meses,

@@ -1,49 +1,60 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Lede } from "@/components/kit";
-import { buttonClass } from "@/components/ui";
-import { CopiarMensagem } from "@/components/cartas/acoes";
-import { carregarCarta, construirCarta, tipoDeCarta, type QueryCarta } from "@/components/cartas/dados";
+import { AcoesDaCarta, CopiarMensagem } from "@/components/cartas/acoes";
+import { construirCarta, contextoDasCartas, dadosDaCarta, tipoDeCarta, type QueryCarta, type TipoDeCarta } from "@/components/cartas/dados";
 import { LeituraCarta, PlanoAcordo } from "@/components/cartas/leitura";
+import { FaltaNoRemetente, NotaDaCarta, PaginaDaCarta } from "@/components/cartas/pagina";
 import { getSession } from "@/lib/data";
 import { MINUTAS, textoCurto } from "@/lib/minutas";
 import { faltaNoRemetente } from "@/lib/minutas-folha";
-import { planoDoAcordo } from "@/lib/portfolio/cartas";
+import { planoDoAcordo, sugestaoDeCarta } from "@/lib/portfolio/cartas";
+import { chaveDaCartaDeCobranca, feitosDaCarteira } from "@/lib/portfolio/feito";
 
 export const dynamic = "force-dynamic";
+
+/** As outras cartas que servem para a mesma dívida: a resolução fica a um toque. */
+function OutrasCartas({ tipo, contractId, meses }: { tipo: TipoDeCarta; contractId: string; meses: number }) {
+  const outras = [...sugestaoDeCarta(meses).opcoes, "acordo" as const].filter((t) => t !== tipo);
+  return <nav aria-label="Outras cartas">
+    <h2 className="font-display text-lg font-bold">Outras cartas</h2>
+    <ul>{outras.map((t) => <li key={t}><Link href={`/cartas/${t}/${contractId}`}
+      className="inline-flex min-h-11 items-center text-base font-semibold underline underline-offset-2">
+      {MINUTAS[t].label}</Link></li>)}</ul>
+  </nav>;
+}
 
 export default async function CartaPage({ params, searchParams }: {
   params: Promise<{ tipo: string; contractId: string }>; searchParams: Promise<QueryCarta>;
 }) {
-  const [{ tipo, contractId }, query] = await Promise.all([params, searchParams, getSession()]);
+  const [{ tipo, contractId }, query, { isAdmin }] = await Promise.all([params, searchParams, getSession()]);
   if (!tipoDeCarta(tipo)) notFound();
-  const contexto = await carregarCarta(contractId);
-  if (!contexto) notFound();
-  if (!contexto.dados) return <div className="vazio rounded-2xl bg-carta p-5 text-base">Sem senhorio associado</div>;
-  const dados = contexto.dados;
-  const spec = MINUTAS[tipo];
+  const ctx = await contextoDasCartas();
+  const base = dadosDaCarta(ctx, contractId);
+  if (!base) notFound();
+  const { dados, atraso } = base, spec = MINUTAS[tipo];
+  if (!dados) return <PaginaDaCarta titulo={spec.label}>
+    <p className="vazio rounded-2xl bg-carta p-5 text-base">Sem senhorio associado</p>
+  </PaginaDaCarta>;
   let minuta;
   try { minuta = construirCarta(tipo, dados, query); }
   catch (error) {
-    return <div className="mx-auto w-full max-w-2xl space-y-5">
-      <Lede title={spec.label} /><PlanoAcordo query={query} hoje={dados.hoje} />
+    return <PaginaDaCarta titulo={spec.label}>
+      <PlanoAcordo query={query} hoje={dados.hoje} />
       <div role="alert" className="vazio text-base text-perda">{error instanceof Error ? error.message : "Plano inválido"}</div>
-    </div>;
+    </PaginaDaCarta>;
   }
   const pesquisa = tipo === "acordo" ? `?${new URLSearchParams(Object.entries(planoDoAcordo(query, dados.hoje))
     .map(([k, v]) => [k, String(v)]))}` : "";
-  const falta = faltaNoRemetente(minuta, dados);
-  return <div className="mx-auto w-full max-w-2xl space-y-5 tabular-nums">
-    <Link href="/cartas" className="inline-flex min-h-11 items-center text-sm font-semibold">‹ Cartas</Link>
-    <Lede title={spec.label} />
-    <LeituraCarta minuta={minuta} dados={dados} />
-    {falta && <p className="text-sm text-tinta-3">{falta}: <Link href="/senhorios" className="font-semibold underline">preencher em Senhorios</Link></p>}
+  // A oposição não tem estado "feito"; sem atraso não há chave.
+  const chave = tipo !== "oposicao" && atraso ? chaveDaCartaDeCobranca(tipo, atraso) : null;
+  return <PaginaDaCarta titulo={spec.label}
+    avisos={<FaltaNoRemetente falta={faltaNoRemetente(minuta, dados)} isAdmin={isAdmin} />}
+    folha={<LeituraCarta minuta={minuta} dados={dados} />}>
     {tipo === "acordo" && <PlanoAcordo query={query} hoje={dados.hoje} />}
-    <div className="space-y-2 text-base text-tinta-2">
-      <p>{minuta.nota}</p>
-      <div>{spec.envio === "registada" ? "Enviar por carta registada com aviso de receção" : "Carta simples"}</div>
-    </div>
-    <a href={`/api/minuta/${tipo}/${contractId}${pesquisa}`} className={buttonClass()}>Descarregar .docx</a>
+    <NotaDaCarta nota={minuta.nota} registada={spec.envio === "registada"} />
+    <AcoesDaCarta href={`/api/minuta/${tipo}/${contractId}${pesquisa}`} chaves={chave ? [chave] : []}
+      feitaEm={(chave && feitosDaCarteira(ctx.snap.insightState).get(chave)) || null} isAdmin={isAdmin} />
     {tipo === "lembrete" && <CopiarMensagem texto={textoCurto("lembrete", dados, dados.divida!)} />}
-  </div>;
+    {chave && atraso && <OutrasCartas tipo={tipo} contractId={contractId} meses={atraso.meses} />}
+  </PaginaDaCarta>;
 }
