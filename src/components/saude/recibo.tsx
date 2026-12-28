@@ -44,7 +44,7 @@ export function LinhaRecibo({ r, contracts, properties, landlords, value, busy, 
             Recibo {r.receipt_number || "sem número"} · {monthLabel(r.ref_month)}
           </p>
           <p className="mt-1 text-[13px] text-tinta-2">
-            {senhorio ? nomeProprio(senhorio) : r.source} · emissão {fmtDate(r.issue_date)} · contrato no Portal{" "}
+            {senhorio ? nomeProprio(senhorio) : r.source}{r.issue_date && ` · emissão ${fmtDate(r.issue_date)}`} · contrato no Portal{" "}
             {r.pf_contract_no || "desconhecido"}
           </p>
           <p className="mt-1 text-[13px] text-tinta-2">
