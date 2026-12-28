@@ -6,11 +6,13 @@
 
 import Link from "next/link";
 import { Badge, Button, Field, Input, Select, type BadgeTone } from "@/components/ui";
+import { Linha } from "@/components/kit/linha";
 import { Money } from "@/components/kit/money";
 import { AMBITO_LABEL } from "@/lib/gestao";
 import { ESTADO_MES_LABEL, type EstadoMes } from "@/lib/monthcell";
 import { nomeDaFracao } from "@/lib/portfolio/predios";
 import { monthLabel, nomeProprio } from "@/lib/format";
+import { nomeCurtoDaPessoa } from "@/lib/portfolio/nomes";
 import type { OperationalQuery, operationalData } from "@/lib/portfolio/operacional";
 import type { Landlord } from "@/lib/types";
 
@@ -18,8 +20,8 @@ const TOM_DO_ESTADO: Record<EstadoMes, BadgeTone> = {
   pago: "confirmado",
   atraso: "atencao",
   por_esclarecer: "neutro",
-  por_receber: "neutro",
-  sem_info: "futuro",
+  por_receber: "futuro",
+  sem_info: "neutro",
   fora: "neutro",
 };
 
@@ -123,79 +125,143 @@ const RECIBO: Record<"emitido" | "por_emitir" | "por_importar", string> = {
   por_importar: "Recibos por importar",
 };
 
-export function OperationalTable({
-  data,
-  q,
-  back = "/rendas/extrato",
-}: {
-  data: Awaited<ReturnType<typeof operationalData>>;
-  q: OperationalQuery;
-  back?: string;
-}) {
+type Dados = Awaited<ReturnType<typeof operationalData>>;
+type LinhaDoExtrato = Dados["rows"][number];
+
+/** A parte que conta no âmbito escolhido; null com quota desconhecida. */
+const parte = (share: number | null, v: number) => (share === null ? null : v * share);
+
+const TOTAIS = [
+  { rotulo: "Recebido (líquido)", estado: null, sempre: true },
+  { rotulo: `${ESTADO_MES_LABEL.atraso} no período`, estado: "atraso", sempre: true },
+  { rotulo: ESTADO_MES_LABEL.por_receber, estado: "por_receber", sempre: false },
+  { rotulo: ESTADO_MES_LABEL.sem_info, estado: "sem_info", sempre: false },
+  { rotulo: ESTADO_MES_LABEL.por_esclarecer, estado: "por_esclarecer", sempre: false },
+] as const;
+
+export function TotaisDoExtrato({ rows }: { rows: LinhaDoExtrato[] }) {
+  const totais = TOTAIS.map((t) => ({ ...t, valor: rows.reduce((n, { share, statement: s }) =>
+    n + (t.estado === null ? s.recorded : s.status === t.estado ? s.pending : 0) * (share ?? 0), 0) }));
+  return (
+    <dl className="grid gap-4 border-y border-regua py-5 sm:grid-cols-3">
+      {totais.filter((t) => t.sempre || t.valor > 0).map((t) => (
+        <div key={t.rotulo}>
+          <dt className="text-sm text-tinta-2">{t.rotulo}</dt>
+          <dd className="mt-2">
+            <Money value={t.valor} escala="xl" decimals={2} tom={t.estado === "atraso" && t.valor > 0 ? "perda" : "tinta"} />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+type PropsDaLista = { data: Dados; mesHref: (contractId: string, month: string) => string };
+
+/** Telemóvel: uma linha por contrato-mês; o valor é o recebido se pago, senão o que falta. */
+function ListaDoExtrato({ data, mesHref }: PropsDaLista) {
+  return (
+    <ul className="divide-y divide-regua md:hidden">
+      {data.rows.map(({ contract, property, share, statement: s }) => {
+        const recebido = s.status === "pago" || s.status === "fora";
+        const notas = [contract.status === "cessado" && "contrato cessado", share === null && "Quota desconhecida"];
+        return (
+          <li key={`${contract.id}/${s.month}`}>
+            <Linha
+              href={mesHref(contract.id, s.month)}
+              titulo={`${data.snap.nomesCurtos[property.id] ?? nomeDaFracao(property)} · ${monthLabel(s.month)}`}
+              sub={[nomeCurtoDaPessoa(contract.tenant_name), ...notas].filter(Boolean).join(" · ")}
+              valor={<Money value={parte(share, recebido ? s.recorded : s.pending)} decimals={2} escala="lg"
+                tom={s.status === "atraso" ? "perda" : "tinta"} />}
+              etiqueta={<State state={s.status} />}
+            />
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function FilaDoExtrato({ row, mesHref }: { row: LinhaDoExtrato; mesHref: PropsDaLista["mesHref"] }) {
+  const { contract, property, share, statement: s } = row;
+  const atraso = s.status === "atraso";
+  return (
+    <tr className="align-top hover:bg-vellum/50">
+      <th scope="row" className="sticky left-0 z-10 bg-carta px-4 py-4 font-medium">
+        <Link href={mesHref(contract.id, s.month)} className="text-acao underline-offset-4 hover:underline">
+          {nomeDaFracao(property)}
+        </Link>
+        <p className="mt-1 text-xs font-normal text-tinta-2">
+          {monthLabel(s.month)}
+          {contract.status === "cessado" ? " · contrato cessado" : ""}
+        </p>
+      </th>
+      <td className="px-4 py-4">{nomeProprio(contract.tenant_name)}</td>
+      <td className="px-4 py-4"><Money value={parte(share, s.contracted)} decimals={2} /></td>
+      <td className="px-4 py-4">
+        <Money value={parte(share, s.recorded)} decimals={2} />
+        {s.confirmed > 0 && <p className="mt-1 text-xs text-tinta-2">registado à mão</p>}
+      </td>
+      <td className="px-4 py-4">
+        {atraso && <Money value={parte(share, s.pending)} decimals={2} tom="perda" />}
+      </td>
+      <td className="space-y-2 px-4 py-4">
+        <State state={s.status} />
+        {COM_VALOR_POR_PAGAR.includes(s.status) && s.pending > 0 && share !== null && (
+          <p className="text-xs text-tinta-2"><Money value={s.pending * share} decimals={2} tom="tinta-2" /> sem recibo</p>
+        )}
+        <p className="text-xs text-tinta-2">{RECIBO[s.receiptState]}</p>
+        {share === null && <p className="text-xs text-tinta-2">Quota desconhecida</p>}
+      </td>
+      <td className="px-4 py-4">
+        <Link href={mesHref(contract.id, s.month)} className="text-acao hover:underline">
+          Abrir o mês
+        </Link>
+      </td>
+    </tr>
+  );
+}
+
+const COM_VALOR_POR_PAGAR: EstadoMes[] = ["por_receber", "sem_info", "por_esclarecer"];
+
+const COLUNAS = ["Imóvel / mês", "Inquilino", "Renda (ilíquida)", "Recebido (líquido)", "Em atraso", "Estado", "Próxima ação"];
+
+function TabelaDoExtrato({ data, mesHref }: PropsDaLista) {
+  return (
+    <div className="hidden max-h-[70vh] overflow-auto rounded-2xl border border-regua bg-carta md:block">
+      <table className="w-full min-w-[960px] text-left text-sm">
+        <caption className="sr-only">Extrato por imóvel, contrato e mês. {AMBITO_LABEL[data.scope]}</caption>
+        <thead className="sticky top-0 z-10 bg-vellum text-xs text-tinta-2">
+          <tr>
+            {COLUNAS.map((c, i) => (
+              <th key={c} scope="col" className={i === 0 ? "sticky left-0 z-20 bg-vellum px-4 py-3 font-medium" : "px-4 py-3 font-medium"}>
+                {c}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-regua">
+          {data.rows.map((row) => (
+            <FilaDoExtrato key={`${row.contract.id}/${row.statement.month}`} row={row} mesHref={mesHref} />
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function OperationalTable({ data, q, back = "/rendas/extrato" }: { data: Dados; q: OperationalQuery; back?: string }) {
   const filtros = Object.entries(q).filter((e): e is [string, string] => typeof e[1] === "string");
   const contexto = `${back}?${new URLSearchParams(filtros)}`;
   const mesHref = (contractId: string, month: string) =>
     `/rendas/${contractId}?mes=${month.slice(0, 7)}&voltar=${encodeURIComponent(contexto)}`;
-  const colunas = ["Imóvel / mês", "Inquilino", "Renda (ilíquida)", "Recebido (líquido)", "Em atraso", "Estado", "Próxima ação"];
-
+  if (!data.rows.length)
+    return <p className="vazio">Nenhum registo corresponde aos filtros. Ajusta o período ou o estado.</p>;
   return (
-    <div>
-      <p className="mb-2 text-xs text-tinta-2 sm:hidden">Desliza a tabela para ver todas as colunas.</p>
-      <div className="max-h-[70vh] overflow-auto rounded-2xl border border-regua bg-carta">
-        <table className="w-full min-w-[960px] text-left text-sm">
-          <caption className="sr-only">Extrato por imóvel, contrato e mês. {AMBITO_LABEL[data.scope]}</caption>
-          <thead className="sticky top-0 z-10 bg-vellum text-xs text-tinta-2">
-            <tr>
-              {colunas.map((s, i) => (
-                <th key={s} scope="col" className={i === 0 ? "sticky left-0 z-20 bg-vellum px-4 py-3 font-medium" : "px-4 py-3 font-medium"}>
-                  {s}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-regua">
-            {data.rows.map(({ contract, property, share, statement: s }) => {
-              const parte = (v: number) => (share === null ? null : v * share);
-              return (
-                <tr key={`${contract.id}/${s.month}`} className="align-top hover:bg-vellum/50">
-                  <th scope="row" className="sticky left-0 z-10 bg-carta px-4 py-4 font-medium">
-                    <Link href={mesHref(contract.id, s.month)} className="text-acao underline-offset-4 hover:underline">
-                      {nomeDaFracao(property)}
-                    </Link>
-                    <p className="mt-1 text-xs font-normal text-tinta-2">
-                      {monthLabel(s.month)}
-                      {contract.status === "cessado" ? " · contrato cessado" : ""}
-                    </p>
-                  </th>
-                  <td className="px-4 py-4">{nomeProprio(contract.tenant_name)}</td>
-                  <td className="px-4 py-4"><Money value={parte(s.contracted)} decimals={2} /></td>
-                  <td className="px-4 py-4">
-                    <Money value={parte(s.recorded)} decimals={2} />
-                    {s.confirmed > 0 && <p className="mt-1 text-xs text-tinta-2">registado à mão</p>}
-                  </td>
-                  <td className="px-4 py-4">
-                    <Money value={parte(s.pending)} decimals={2} tom={s.status === "atraso" ? "atencao" : "tinta-2"} />
-                  </td>
-                  <td className="space-y-2 px-4 py-4">
-                    <State state={s.status} />
-                    <p className="text-xs text-tinta-2">{RECIBO[s.receiptState]}</p>
-                    {share === null && <p className="text-xs text-tinta-2">Quota desconhecida</p>}
-                  </td>
-                  <td className="px-4 py-4">
-                    <Link href={mesHref(contract.id, s.month)} className="text-acao hover:underline">
-                      Abrir o mês
-                    </Link>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {!data.rows.length && (
-          <p className="p-8 text-sm text-tinta-2">Nenhum registo corresponde aos filtros. Ajusta o período ou o estado.</p>
-        )}
-      </div>
-    </div>
+    <>
+      <ListaDoExtrato data={data} mesHref={mesHref} />
+      <TabelaDoExtrato data={data} mesHref={mesHref} />
+    </>
   );
 }
 

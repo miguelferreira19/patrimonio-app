@@ -1,85 +1,15 @@
 import { NextResponse } from "next/server";
-import { carregarCarta, construirCarta, tipoDeCarta, type TipoDeCarta } from "@/components/cartas/dados";
+import { cartaDeSubida, construirCarta, contextoDasCartas, dadosDaCarta } from "@/components/cartas/dados";
+import { respostaDocx } from "@/components/cartas/documento";
 import { getSession } from "@/lib/data";
-import { criarDocx, nomeDeFicheiro } from "@/lib/docx";
-import { todayISO } from "@/lib/format";
 import { paragrafosDaFolha } from "@/lib/minutas-docx";
-import { montarFolha, remetenteDosSenhorios } from "@/lib/minutas-folha";
-import { MINUTAS, MINUTA_RENDA, isMinutaTipo, minutaAtualizacaoRenda, type Minuta, type MinutaDados } from "@/lib/minutas";
-import { atualizacaoDoContrato } from "@/lib/portfolio/atualizacao-load";
-import type { Contract, Landlord, Property, PropertyOwner } from "@/lib/types";
-import { linha, linhas } from "@/lib/supabase/dados";
+import { montarFolha } from "@/lib/minutas-folha";
+import { MINUTAS, MINUTA_RENDA, isMinutaTipo, type Minuta, type MinutaDados } from "@/lib/minutas";
 
 export const dynamic = "force-dynamic";
-type Supabase = Awaited<ReturnType<typeof getSession>>["supabase"];
 
 function documento(minuta: Minuta, dados: MinutaDados, etiqueta: string, fracao: string) {
-  const ficheiro = criarDocx(paragrafosDaFolha(montarFolha(minuta, dados)));
-  return new Response(new Uint8Array(ficheiro), { headers: {
-    "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    "Content-Disposition": `attachment; filename="${nomeDeFicheiro([etiqueta, fracao, dados.hoje])}"`,
-    "Content-Length": String(ficheiro.length), "Cache-Control": "no-store",
-  } });
-}
-
-async function descarregarCarta(req: Request, tipo: TipoDeCarta, contractId: string) {
-  const contexto = await carregarCarta(contractId);
-  if (!contexto) return new Response("Contrato não encontrado.", { status: 404 });
-  if (!contexto.dados) return new Response("Esta fração não tem senhorio associado.", { status: 409 });
-  const query = new URL(req.url).searchParams;
-  let minuta: Minuta;
-  try {
-    minuta = construirCarta(tipo, contexto.dados, {
-      prestacoes: query.get("prestacoes") ?? undefined, primeira: query.get("primeira") ?? undefined,
-    });
-  } catch (error) {
-    return new Response(error instanceof Error ? error.message : "Plano inválido.", { status: 400 });
-  }
-  return documento(minuta, contexto.dados, MINUTAS[tipo].label, contexto.property.name);
-}
-
-async function contextoLegado(supabase: Supabase, contractId: string) {
-  const contract = linha<Contract>(await supabase.from("contracts").select("*")
-    .eq("id", contractId).maybeSingle(), "contracts");
-  if (!contract) return new Response("Contrato não encontrado.", { status: 404 });
-  const [propQ, ownersQ, landlordsQ] = await Promise.all([
-    supabase.from("properties").select("*").eq("id", contract.property_id).maybeSingle(),
-    supabase.from("property_owners").select("*").eq("property_id", contract.property_id),
-    supabase.from("landlords").select("*"),
-  ]);
-  const property = linha<Property>(propQ, "properties");
-  if (!property) return new Response("Fração não encontrada.", { status: 404 });
-  const owners = linhas<PropertyOwner>(ownersQ, "property_owners");
-  const senhorios = new Map(linhas<Landlord>(landlordsQ, "landlords").map((l) => [l.id, l]));
-  const titular = owners.slice().sort((a, b) => b.quota - a.quota)[0];
-  const landlord = titular ? senhorios.get(titular.landlord_id) : undefined;
-  if (!landlord) return new Response(
-    "Esta fração não tem senhorio associado, por isso a carta ficaria sem remetente. " +
-    "Associa um proprietário na ficha da fração e volta a tentar.", { status: 409 });
-  const todos = owners.slice().sort((x, y) => y.quota - x.quota)
-    .flatMap((o) => senhorios.get(o.landlord_id) ?? []);
-  const dados: MinutaDados = {
-    senhorio: todos.map((l) => l.name).join(" e "), senhorioNif: todos.length === 1 ? landlord.nif : null,
-    senhorios: todos.map((l) => ({ nome: l.name, nif: l.nif })), ...remetenteDosSenhorios(todos),
-    inquilino: contract.tenant_name, inquilinoNif: contract.tenant_nif,
-    morada: [property.address, property.postal_code, property.parish, property.municipality]
-      .filter(Boolean).join(", ") || property.name,
-    fracaoRef: property.address || property.name, contratoNo: contract.pf_contract_no,
-    inicio: contract.start_date, renda: contract.rent, hoje: todayISO(),
-    fimContrato: contract.expected_end_date ?? contract.end_date, antecedenciaDias: contract.notice_days_landlord,
-  };
-  return { contract, property, dados };
-}
-
-async function construirRenda(supabase: Supabase, contract: Contract, dados: MinutaDados, req: Request) {
-  const e = await atualizacaoDoContrato(supabase, contract);
-  if (contract.status !== "ativo" || !e.podeEnviarCarta || !e.coefficient || e.suggestedRent === null || !e.effectiveFrom) {
-    return NextResponse.redirect(new URL(`/carta/${contract.id}`, req.url));
-  }
-  return minutaAtualizacaoRenda(dados, {
-    ano: e.coefficient.year, coeficiente: e.coefficient.coefficient,
-    novaRenda: e.suggestedRent, desde: e.effectiveFrom,
-  });
+  return respostaDocx(paragrafosDaFolha(montarFolha(minuta, dados)), [etiqueta, fracao, dados.hoje]);
 }
 
 export async function GET(req: Request, { params }: {
@@ -87,13 +17,28 @@ export async function GET(req: Request, { params }: {
 }) {
   const { tipo, contractId } = await params;
   if (tipo !== "renda" && !isMinutaTipo(tipo)) return new Response("Minuta desconhecida.", { status: 404 });
-  const { supabase, user } = await getSession();
+  const { user } = await getSession();
   if (!user) return new Response("Sessão expirada.", { status: 403 });
-  if (tipoDeCarta(tipo)) return descarregarCarta(req, tipo, contractId);
-  const contexto = await contextoLegado(supabase, contractId);
-  if (contexto instanceof Response) return contexto;
-  const { contract, property, dados } = contexto;
-  const minuta = tipo === "renda" ? await construirRenda(supabase, contract, dados, req) : MINUTAS[tipo].construir(dados);
-  if (minuta instanceof Response) return minuta;
-  return documento(minuta, dados, tipo === "renda" ? MINUTA_RENDA.label : MINUTAS[tipo].label, property.name);
+  const ctx = await contextoDasCartas();
+  const base = dadosDaCarta(ctx, contractId);
+  if (!base) return new Response("Contrato não encontrado.", { status: 404 });
+  const { dados, property } = base;
+  if (!dados) return new Response(
+    "Esta fração não tem senhorio associado, por isso a carta ficaria sem remetente. " +
+    "Associa um proprietário na ficha da fração e volta a tentar.", { status: 409 });
+  if (tipo === "renda") {
+    const subida = cartaDeSubida(ctx, contractId);
+    if (subida.motivo !== undefined) return NextResponse.redirect(new URL(`/carta/${contractId}`, req.url));
+    return documento(subida.minuta, subida.dados, MINUTA_RENDA.label, property.name);
+  }
+  const query = new URL(req.url).searchParams;
+  let minuta: Minuta;
+  try {
+    minuta = construirCarta(tipo, dados, {
+      prestacoes: query.get("prestacoes") ?? undefined, primeira: query.get("primeira") ?? undefined,
+    });
+  } catch (error) {
+    return new Response(error instanceof Error ? error.message : "Plano inválido.", { status: 400 });
+  }
+  return documento(minuta, dados, MINUTAS[tipo].label, property.name);
 }

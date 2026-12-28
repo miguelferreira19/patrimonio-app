@@ -1,6 +1,5 @@
-// Sem "use client": este componente é renderizado tanto por páginas server (ficha da
-// fração) como por componentes client (grelha de Pagamentos, Atrasos). Não usa hooks;
-// o `onClick` chega como prop de quem é client. Mesma regra do ui.tsx.
+// Sem "use client": não usa hooks; o `onClick` chega como prop de quem é client. Mesma regra
+// do ui.tsx.
 //
 // Isto é o embrião da FAIXA (PLANO.md §5): a célula de um mês onde a ALTURA DA BARRA é
 // a fração da renda que entrou. Substitui as duas implementações independentes que a V1
@@ -18,7 +17,7 @@
 
 import { cn } from "@/lib/cn";
 import { fillFraction, monthCellTitle, MONTH_CELL_LABEL, type MonthCellData } from "@/lib/monthcell";
-import { fmtEur, monthLabel } from "@/lib/format";
+import { monthLabel } from "@/lib/format";
 
 const SUPERFICIE: Record<MonthCellData["status"], string> = {
   pago: "bg-vellum",
@@ -41,8 +40,6 @@ const ROTULO: Record<MonthCellData["status"], string> = {
 export function Celula({
   cell,
   onClick,
-  showDeficit = false,
-  showMonth = true,
   label,
   className,
   coluna,
@@ -51,9 +48,6 @@ export function Celula({
   coluna?: number;
   cell: MonthCellData;
   onClick?: () => void;
-  /** Mostra quanto falta, dentro da célula. Usado na grelha de 24 meses dos Atrasos. */
-  showDeficit?: boolean;
-  showMonth?: boolean;
   label?: string;
   className?: string;
 }) {
@@ -72,14 +66,6 @@ export function Celula({
       )}
       {cell.status === "falta" && (
         <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[2px] bg-atencao" />
-      )}
-      {showMonth && <span className="relative z-10 font-mono text-xs leading-tight">
-        {monthLabel(cell.month, false)}
-      </span>}
-      {showDeficit && cell.status === "parcial" && (
-        <span className="relative z-10 font-mono text-xs leading-tight tabular-nums">
-          −{fmtEur(cell.expected - cell.paid, 0)}
-        </span>
       )}
     </>
   );

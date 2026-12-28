@@ -169,8 +169,18 @@ function snapshot(ativos: Ativo[], pagamentosRecentes: Payment[] = []): Snapshot
   assert.notEqual(id, idPublico("nif:123456780"));
   assert.ok(!id.includes("123456789") && /^i[0-9a-z]+$/.test(id));
   assert.equal(rotaDoInquilino("nif:123456789"), `/inquilinos/${id}`);
-  const vazio = { fracoes: [], ativos: [] } as unknown as Snapshot;
+  const vazio = snapshot([]);
   assert.equal(chaveDoUrl(vazio, encodeURIComponent("nif:123456789")), "nif:123456789");
 }
 
-console.log("inquilinos.check.ts: OK (A, B, C, D, E)");
+// F) Preencher o NIF muda a chave; o endereço antigo, pelo nome, continua a abrir a ficha.
+{
+  const p = property("f");
+  const snap = snapshot([ativo({ property: p, contracts: [contract({ id: "f1", property_id: "f", tenant_name: "João Teste", tenant_nif: "123456789" })] })]);
+  const semNif = chaveDoInquilino({ tenant_nif: null, tenant_name: "João Teste" });
+  assert.equal(chaveDoUrl(snap, idPublico(semNif)), "nif:123456789");
+  assert.equal(chaveDoUrl(snap, encodeURIComponent(semNif)), "nif:123456789");
+  assert.equal(chaveDoUrl(snap, idPublico("nome:outra pessoa")), undefined);
+}
+
+console.log("inquilinos.check.ts: OK (A, B, C, D, E, F)");

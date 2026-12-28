@@ -1,21 +1,10 @@
 "use client";
 
-// A FAIXA (PLANO.md §5): uma linha por fração, o tempo a correr para a direita, e a
-// altura de cada barra a valer a fração da renda que entrou.
+// A FAIXA (PLANO.md §5): o tempo a correr para a direita, e a altura de cada barra a valer a
+// fração da renda que entrou. Usada na ficha da fração.
 //
-// Não é um componente novo: é a grelha do `payments-grid.tsx` da V1 promovida a objeto
-// central. O que lhe foi acrescentado é o que a tornava indispensável e não existia —
-// o eixo temporal com etiquetas de ano, a LINHA DA FRONTEIRA desenhada com rótulo, a
-// coluna da direita que muda com a lente, e a linha final com a carteira inteira.
-// Em troca, morreram três vistas: a grelha de Pagamentos, a de Atrasos e a da ficha.
-//
-// Client só pelo `useMemo` da legenda. Tudo o que é cálculo já vem feito do snapshot —
-// este ficheiro não decide o estado de nenhum mês, só o desenha (a verdade única vive em
-// `lib/monthcell.ts`).
-//
-// As células DEIXARAM de ser clicáveis (2026-07-31): marcar um pagamento à mão não faz
-// sentido numa app onde o dinheiro entra todo pelo import do Portal das Finanças. O modal
-// e as suas server actions foram apagados; uma correção pontual faz-se por SQL.
+// Client pelo `useMemo` da legenda e pelo toque na célula, que abre o mês. Este ficheiro não
+// decide o estado de nenhum mês, só o desenha (a verdade única vive em `lib/monthcell.ts`).
 
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
@@ -26,29 +15,20 @@ import { cn } from "@/lib/cn";
 import { monthLabel } from "@/lib/format";
 import type { MonthCellData } from "@/lib/monthcell";
 
-/** Uma linha da faixa. A página é que a constrói a partir do snapshot — a lente decide
- *  o que vai na coluna da direita, nunca este componente. */
+/** Uma linha da faixa, já construída por quem a usa. */
 export interface LinhaFaixa {
   id: string;
   nome: string;
   /** Segunda linha do rótulo: inquilino, tipologia, "vago desde…". */
   sub: string;
-  /** Ponto à esquerda do nome: arrendado (tinta), vago (ardósia), atenção (âmbar). */
-  estado: "arrendado" | "vago" | "atencao";
+  estado: "arrendado";
   href: string;
   contractId?: string;
   celulas: MonthCellData[];
-  /** Coluna da direita, ditada pela lente. `valor` é euros; `nota` é a linha de baixo. */
+  /** Coluna da direita: `valor` em euros; `nota` é a linha de baixo. */
   valor: number | null;
   nota: string;
-  notaTom?: "tinta-2" | "perda" | "atencao" | "futuro";
 }
-
-const PONTO: Record<LinhaFaixa["estado"], string> = {
-  arrendado: "bg-tinta",
-  vago: "bg-futuro",
-  atencao: "bg-atencao",
-};
 
 /** A coluna dos nomes. No telemóvel a faixa faz scroll para o lado (24 meses não cabem em
  *  375px) e, sem isto, o nome da fração saía do ecrã com o primeiro gesto: via-se uma
@@ -56,25 +36,17 @@ const PONTO: Record<LinhaFaixa["estado"], string> = {
  *  para as células passarem por baixo, e mais estreita onde o ecrã é estreito. */
 const NOME = "sticky left-0 z-30 w-[136px] shrink-0 bg-papel pr-1 sm:w-[240px]";
 
-const NOTA_TOM = {
-  "tinta-2": "text-tinta-2",
-  perda: "text-perda",
-  atencao: "text-atencao",
-  futuro: "text-futuro",
-} as const;
-
 export function Faixa({
   linhas,
   meses,
   horizon,
-  carteira,
 }: {
   linhas: LinhaFaixa[];
   meses: string[];
   /** Último mês com recibos. A linha da fronteira desenha-se logo a seguir a ele. */
   horizon: string | null;
-  /** A faixa da carteira inteira: a última linha, e o que substitui o gráfico de fluxo. */
-  carteira: MonthCellData[];
+  /** Sem uso: sai quando `fracao/linha-do-tempo` deixar de a passar. */
+  carteira?: MonthCellData[];
 }) {
   const router = useRouter();
   // Índice do primeiro mês ALÉM da fronteira: é onde se desenha a linha vertical. -1
@@ -125,10 +97,7 @@ export function Faixa({
             {linhas.map((l) => (
               <li key={l.id} className="flex items-center gap-3 py-1.5">
                 <div className={cn(NOME, "flex items-baseline gap-2")}>
-                  <span
-                    aria-hidden="true"
-                    className={cn("mt-1 h-1.5 w-1.5 shrink-0 rounded-full", PONTO[l.estado])}
-                  />
+                  <span aria-hidden="true" className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-tinta" />
                   <div className="min-w-0">
                     <Link
                       href={l.href}
@@ -142,35 +111,19 @@ export function Faixa({
 
                 <div className="relative grid flex-1 gap-[2px]" style={grelha}>
                   {l.celulas.map((c, ci) => (
-                    <Celula key={c.month} cell={c} coluna={ci} className="h-11" showMonth={false} label={l.nome} onClick={l.contractId ? () => router.push(`/rendas/${l.contractId}?mes=${c.month.slice(0, 7)}&voltar=${encodeURIComponent(window.location.pathname + window.location.search)}`) : undefined} />
+                    <Celula key={c.month} cell={c} coluna={ci} className="h-11" label={l.nome} onClick={l.contractId ? () => router.push(`/rendas/${l.contractId}?mes=${c.month.slice(0, 7)}&voltar=${encodeURIComponent(window.location.pathname + window.location.search)}`) : undefined} />
                   ))}
                   <Fronteira i={iFronteira} n={meses.length} />
                 </div>
 
                 <div className="w-[112px] shrink-0 text-right">
                   {l.valor !== null && <Money value={l.valor} escala="sm" />}
-                  <p className={cn("text-xs", NOTA_TOM[l.notaTom ?? "tinta-2"])}>{l.nota}</p>
+                  <p className="text-xs text-tinta-2">{l.nota}</p>
                 </div>
               </li>
             ))}
           </ul>
 
-          {/* A carteira inteira como última faixa. É isto que torna o gráfico
-              "Últimos 12 meses" redundante: a substância já é o gráfico. */}
-          {carteira.length > 0 && (
-            <div className="flex items-center gap-3 border-b border-regua-forte py-1.5">
-              <div className={cn(NOME, "text-xs font-medium uppercase tracking-[0.06em] text-tinta-2")}>
-                Carteira
-              </div>
-              <div className="relative grid flex-1 gap-[2px]" style={grelha}>
-                {carteira.map((c, ci) => (
-                  <Celula key={c.month} cell={c} coluna={ci} className="h-7" showMonth={false} />
-                ))}
-                <Fronteira i={iFronteira} n={meses.length} />
-              </div>
-              <div className="w-[112px] shrink-0" />
-            </div>
-          )}
         </div>
       </div>
 

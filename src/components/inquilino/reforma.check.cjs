@@ -50,6 +50,8 @@ function cartas() {
   assert.match(curta, /\/cartas\/acordo\/c1/);
   assert.match(html(CartasInquilino, { atrasos: [atraso(3)] }), /\/cartas\/interpelacao\/c1/);
   assert.equal(html(CartasInquilino, { atrasos: [] }), "");
+  const feita = html(CartasInquilino, { atrasos: [atraso(3)], cartas: [{ contratoId: "c1", tipoFeito: "resolucao", feitaEm: "2026-11-12" }] });
+  assert.match(feita, /Gerada a 12\/11\/2026[\s\S]*\/cartas\/resolucao\/c1[\s\S]*aviso de resolução/);
 }
 
 function factos() {
@@ -61,7 +63,8 @@ function factos() {
   assert.doesNotMatch(resultado, /01\/02\/2015/);
   assert.match(resultado, /NIF[\s\S]*123456789/);
   assert.match(resultado, /Costuma pagar ao dia/);
-  assert.match(resultado, /arquivo\?fracao=p/);
+  const arquivo = [{ id: "c1", fracaoId: "p", fracao: null, resultado: { tipo: "ver" } }];
+  assert.match(html(FactosInquilino, { ficha, atualizacao: null, diaHabitual: null, arquivo }), /arquivo\?fracao=p"[^>]*>Ver documentos/);
   assert.doesNotMatch(html(FactosInquilino, { ficha: { ...ficha, nif: null }, atualizacao: null, diaHabitual: null }), /NIF/);
 
   const ativo = { property: ficha.contratos[0].property, activeContract: { id: "c1", rent: 300 }, titulares: [],

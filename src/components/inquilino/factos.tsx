@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { Linha, Money, Seccao } from "@/components/kit";
+import { Money, Seccao } from "@/components/kit";
 import { fmtDate, fmtPct, monthLabel } from "@/lib/format";
 import { ehBarata, podeSubir } from "@/lib/portfolio/baratas";
 import type { FichaInquilino } from "@/lib/portfolio/inquilinos";
 import { nomeDaFracao } from "@/lib/portfolio/predios";
 import type { Ativo } from "@/lib/portfolio/snapshot";
 import { arredondarValor, valorDaFracao } from "@/lib/portfolio/valor";
+import { AbrirContrato, type LinhaDoArquivo } from "./abrir-contrato";
 
 const SEM_INFORMACAO = "Sem informação";
 
@@ -31,9 +32,9 @@ function factosDeMercado(a: Ativo, sufixo: string, isAdmin: boolean): Facto[] {
   return out;
 }
 
-export function FactosInquilino({ ficha, atualizacao, diaHabitual, ativos: fracoes = [], isAdmin = false }: {
+export function FactosInquilino({ ficha, atualizacao, diaHabitual, ativos: fracoes = [], isAdmin = false, arquivo = [] }: {
   ficha: FichaInquilino; atualizacao: string | null; diaHabitual: number | null;
-  ativos?: Ativo[]; isAdmin?: boolean;
+  ativos?: Ativo[]; isAdmin?: boolean; arquivo?: LinhaDoArquivo[];
 }) {
   const ativos = ficha.contratos.filter((c) => c.contract.status === "ativo");
   const portal = ativos.find((c) => c.contract.purpose_label)?.contract;
@@ -48,15 +49,13 @@ export function FactosInquilino({ ficha, atualizacao, diaHabitual, ativos: fraco
       valor: portal.withholding_regime.includes("25%") ? "25%" : "Sem retenção" }] : []),
     ...(diaHabitual === null ? [] : [{ nome: "Costuma pagar ao dia", valor: new Intl.NumberFormat("pt-PT").format(diaHabitual) }]),
   ];
-  return <Seccao titulo="Contrato">
+  return <Seccao titulo="Resumo">
     <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">{factos.map((f) => <div key={f.nome} className="rounded-2xl bg-carta p-3">
       <dt className="text-xs text-tinta-2">{f.nome}</dt>
       <dd className="mt-1 font-display text-base font-bold tabular-nums">{f.valor}</dd>
     </div>)}</dl>
     <div className="mt-3 divide-y divide-regua">
-      {ativos.map(({ contract, property }) => <Linha key={contract.id}
-        href={`/arquivo?fracao=${property.id}`} titulo={`Contrato no arquivo · ${nomeDaFracao(property)}`}
-        sub={contract.pf_contract_no} />)}
+      {arquivo.map((l) => <AbrirContrato key={l.id} linha={l} />)}
     </div>
   </Seccao>;
 }

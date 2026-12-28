@@ -9,6 +9,7 @@ import {
   declaredContractDates,
   pagamentosManuais,
   comPagamentosManuais,
+  saldoDoMes,
 } from "./gestao";
 import type { Contract, Expense, Landlord, Receipt } from "./types";
 import type { PaymentMovement } from "./gestao";
@@ -131,6 +132,25 @@ assert.equal(
   monthStatement({ ...base, contract: { ...contract, status: "cessado", end_date: "2026-09-30" } }).status,
   "fora",
 );
+
+// Sem informação da fonte (parada ou contrato sem recibos há muito): só o pago e o fora ficam.
+assert.equal(monthStatement({ ...base, receipts: [], month: "2026-11-01", semInformacao: true }).status, "sem_info");
+assert.equal(monthStatement({ ...novembro, receipts: [], semInformacao: true }).status, "sem_info");
+assert.equal(monthStatement({ ...base, semInformacao: true }).status, "pago");
+assert.equal(monthStatement({ ...base, semInformacao: true,
+  contract: { ...contract, status: "cessado", end_date: "2026-09-30" }, receipts: [] }).status, "fora");
+
+// Página do mês: "Em atraso" só com atraso; um mês pago mostra zero.
+assert.deepEqual(saldoDoMes({ status: "atraso", pending: 100, confirmedBalance: null }),
+  { rotulo: "Em atraso", valor: 100, emAtraso: true });
+assert.deepEqual(saldoDoMes({ status: "atraso", pending: 100, confirmedBalance: 350 }),
+  { rotulo: "Em atraso (conferido)", valor: 350, emAtraso: true });
+assert.deepEqual(saldoDoMes({ status: "pago", pending: 20, confirmedBalance: 450 }),
+  { rotulo: "Em atraso", valor: 0, emAtraso: false });
+assert.deepEqual(saldoDoMes({ status: "por_receber", pending: 450, confirmedBalance: 450 }),
+  { rotulo: "Por receber", valor: 450, emAtraso: false });
+assert.deepEqual(saldoDoMes({ status: "sem_info", pending: 450, confirmedBalance: null }),
+  { rotulo: "Sem informação", valor: 450, emAtraso: false });
 
 // Pagamentos registados à mão substituem o recibo do mesmo contrato-mês, nunca se somam.
 {
