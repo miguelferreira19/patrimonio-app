@@ -1,73 +1,80 @@
 "use client";
 
 import { useState } from "react";
-import { Trash2, TrendingUp } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { useAction } from "@/components/forms";
-import { Badge, Button, Card, EmptyState, Field, Input, Select, Table, Td, Th } from "@/components/ui";
+import { Button, Field, Input, Select } from "@/components/ui";
 import { deleteBenchmark, refreshIne, saveBenchmark } from "@/lib/actions/market";
-import { fmtDate, fmtNum } from "@/lib/format";
+import { fmtNum } from "@/lib/format";
 import { parseAmount } from "@/lib/parse";
 import type { MarketBenchmark } from "@/lib/types";
 
-function DeleteBenchmarkButton({ id }: { id: string }) {
+const VAZIO = {
+  dicofre: "",
+  parish_name: "",
+  municipality: "",
+  period: "",
+  rent_median_m2: "",
+  sale_median_m2: "",
+  level: "freguesia" as "freguesia" | "concelho",
+};
+
+function DeleteBenchmarkButton({ b }: { b: MarketBenchmark }) {
   const { pending, error, run } = useAction();
   return (
-    <div className="inline-flex flex-col">
+    <div className="shrink-0 text-right">
       <Button
         variant="ghost"
         size="sm"
         disabled={pending}
-        aria-label="Apagar benchmark"
+        aria-label={`Apagar benchmark ${b.dicofre}, ${b.period}`}
         onClick={() => {
-          if (confirm("Apagar este benchmark?")) run(deleteBenchmark(id));
+          if (confirm("Apagar este benchmark?")) run(deleteBenchmark(b.id));
         }}
       >
-        <Trash2 size={14} />
+        <Trash2 size={16} />
       </Button>
-      {error && <p className="mt-1 text-xs text-perda">{error}</p>}
+      {error && <p role="alert" className="mt-1 text-xs text-perda">{error}</p>}
     </div>
   );
 }
 
-export function IneCard({
-  ineCount,
-  inePeriods,
-  ineLastFetch,
-  manualBenchmarks,
-}: {
-  ineCount: number;
-  inePeriods: string[];
-  ineLastFetch: string | null;
-  manualBenchmarks: MarketBenchmark[];
-}) {
-  const refreshAction = useAction();
-  const [refreshInfo, setRefreshInfo] = useState<string | null>(null);
+function Manuais({ benchmarks }: { benchmarks: MarketBenchmark[] }) {
+  if (benchmarks.length === 0) return <p className="text-[13px] text-tinta-2">Sem benchmarks manuais.</p>;
+  const preco = (v: number | null) => (v !== null ? fmtNum(v, 2) : "n/d");
+  return (
+    <ul className="divide-y divide-regua">
+      {benchmarks.map((b) => (
+        <li key={b.id} className="flex items-center justify-between gap-3 py-2">
+          <div className="min-w-0 [overflow-wrap:anywhere]">
+            <p className="text-sm font-semibold text-tinta">{b.parish_name ?? b.municipality ?? "n/d"}</p>
+            <p className="text-[13px] text-tinta-2">
+              {b.dicofre} · {b.period} · {b.level === "freguesia" ? "Freguesia" : "Concelho"}
+            </p>
+            <p className="text-[13px] text-tinta-2">
+              Renda {preco(b.rent_median_m2)} €/m² · Venda {preco(b.sale_median_m2)} €/m²
+            </p>
+          </div>
+          <DeleteBenchmarkButton b={b} />
+        </li>
+      ))}
+    </ul>
+  );
+}
 
-  function handleRefresh() {
-    setRefreshInfo(null);
-    refreshAction.run(
-      refreshIne().then((res) => {
-        if (res.ok) setRefreshInfo(res.info ?? null);
-        return res;
-      }),
-    );
-  }
-
-  const addAction = useAction();
-  const [form, setForm] = useState({
-    dicofre: "",
-    parish_name: "",
-    municipality: "",
-    period: "",
-    rent_median_m2: "",
-    sale_median_m2: "",
-    level: "freguesia" as "freguesia" | "concelho",
-  });
+function BenchmarkManual() {
+  const { pending, error, run } = useAction();
+  const [form, setForm] = useState(VAZIO);
   const set = (k: string, v: string) => setForm((p) => ({ ...p, [k]: v }));
+  const campo = (k: keyof typeof VAZIO, label: string, extra?: React.InputHTMLAttributes<HTMLInputElement>) => (
+    <Field label={label}>
+      <Input {...extra} value={form[k]} onChange={(e) => set(k, e.target.value)} />
+    </Field>
+  );
 
-  function submitManual(e: React.FormEvent) {
+  function submit(e: React.FormEvent) {
     e.preventDefault();
-    addAction.run(
+    run(
       saveBenchmark({
         dicofre: form.dicofre,
         parish_name: form.parish_name || null,
@@ -78,145 +85,80 @@ export function IneCard({
         level: form.level,
         source: "manual",
       }),
-      () =>
-        setForm({
-          dicofre: "",
-          parish_name: "",
-          municipality: "",
-          period: "",
-          rent_median_m2: "",
-          sale_median_m2: "",
-          level: "freguesia",
-        }),
+      () => setForm(VAZIO),
     );
   }
 
   return (
-    <Card
-      title="Benchmarks de mercado (INE)"
-      actions={
-        <Button size="sm" onClick={handleRefresh} disabled={refreshAction.pending}>
-          {refreshAction.pending ? "A atualizar…" : "Atualizar do INE agora"}
-        </Button>
-      }
-    >
-      <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
-        <div>
-          <dt className="text-xs text-tinta-3">Territórios carregados</dt>
-          <dd className="font-medium tabular-nums">{fmtNum(ineCount, 0)}</dd>
+    <>
+      <form onSubmit={submit} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {campo("dicofre", "Código (dicofre) *", { required: true })}
+        {campo("parish_name", "Freguesia")}
+        {campo("municipality", "Concelho")}
+        {campo("period", "Período *", { required: true, placeholder: "2026T1" })}
+        {campo("rent_median_m2", "Renda €/m²", { inputMode: "decimal" })}
+        {campo("sale_median_m2", "Venda €/m²", { inputMode: "decimal" })}
+        <Field label="Nível">
+          <Select value={form.level} onChange={(e) => set("level", e.target.value)}>
+            <option value="freguesia">Freguesia</option>
+            <option value="concelho">Concelho</option>
+          </Select>
+        </Field>
+        <div className="flex items-end">
+          <Button type="submit" variant="outline" disabled={pending} className="w-full">
+            {pending ? "A gravar…" : "Adicionar"}
+          </Button>
         </div>
-        <div>
-          <dt className="text-xs text-tinta-3">Períodos disponíveis</dt>
-          <dd className="font-mono font-medium">{inePeriods.length > 0 ? inePeriods.join(", ") : "n/d"}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-tinta-3">Última atualização</dt>
-          <dd className="font-medium">{fmtDate(ineLastFetch)}</dd>
-        </div>
-      </dl>
+      </form>
+      {error && <p role="alert" className="text-sm text-perda">{error}</p>}
+    </>
+  );
+}
 
-      {refreshInfo && <p className="mt-2 text-sm text-tinta">{refreshInfo}</p>}
-      {refreshAction.error && <p className="mt-2 text-xs text-perda">{refreshAction.error}</p>}
+export function IneCard({
+  ineCount,
+  inePeriods,
+  manualBenchmarks,
+}: {
+  ineCount: number;
+  inePeriods: string[];
+  manualBenchmarks: MarketBenchmark[];
+}) {
+  const refresh = useAction();
+  const [info, setInfo] = useState<string | null>(null);
 
-      <p className="mt-3 text-xs text-tinta-3">
-        Vai buscar as medianas €/m² de rendas (novos contratos, últimos 12 meses) e de vendas, por
-        concelho e freguesia: indicadores oficiais 0014771 e 0012246. Atualiza trimestralmente.
+  function atualizar() {
+    setInfo(null);
+    refresh.run(
+      refreshIne().then((res) => {
+        if (res.ok) setInfo(res.info ?? null);
+        return res;
+      }),
+    );
+  }
+
+  return (
+    <>
+      <p className="text-sm text-tinta-2">
+        Vai buscar ao INE as medianas de renda e de venda por concelho e freguesia.
       </p>
-
-      <div className="mt-5 border-t border-regua pt-4">
-        <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-tinta-3">
-          Benchmark manual
+      <Button onClick={atualizar} disabled={refresh.pending}>
+        {refresh.pending ? "A atualizar…" : "Atualizar do INE agora"}
+      </Button>
+      {info && <p role="status" className="text-sm text-tinta">{info}</p>}
+      {refresh.error && <p role="alert" className="text-sm text-perda">{refresh.error}</p>}
+      <details className="text-[13px] text-tinta-2">
+        <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Detalhes</summary>
+        <p>
+          {fmtNum(ineCount, 0)} territórios carregados. Períodos: {inePeriods.join(", ") || "n/d"}. Indicadores
+          0014771 (rendas de novos contratos, 12 meses) e 0012246 (vendas), trimestrais.
         </p>
-        <p className="mb-3 text-xs text-tinta-3">
-          Para freguesias sem dados do INE, ou para usar comparáveis próprios.
-        </p>
-        <form onSubmit={submitManual} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <Field label="Código (dicofre) *">
-            <Input value={form.dicofre} onChange={(e) => set("dicofre", e.target.value)} required />
-          </Field>
-          <Field label="Freguesia">
-            <Input value={form.parish_name} onChange={(e) => set("parish_name", e.target.value)} />
-          </Field>
-          <Field label="Concelho">
-            <Input value={form.municipality} onChange={(e) => set("municipality", e.target.value)} />
-          </Field>
-          <Field label="Período *">
-            <Input
-              value={form.period}
-              onChange={(e) => set("period", e.target.value)}
-              placeholder="2026T1"
-              required
-            />
-          </Field>
-          <Field label="Renda €/m²">
-            <Input
-              value={form.rent_median_m2}
-              onChange={(e) => set("rent_median_m2", e.target.value)}
-              inputMode="decimal"
-            />
-          </Field>
-          <Field label="Venda €/m²">
-            <Input
-              value={form.sale_median_m2}
-              onChange={(e) => set("sale_median_m2", e.target.value)}
-              inputMode="decimal"
-            />
-          </Field>
-          <Field label="Nível">
-            <Select value={form.level} onChange={(e) => set("level", e.target.value)}>
-              <option value="freguesia">Freguesia</option>
-              <option value="concelho">Concelho</option>
-            </Select>
-          </Field>
-          <div className="flex items-end">
-            <Button type="submit" size="sm" disabled={addAction.pending} className="w-full">
-              {addAction.pending ? "A gravar…" : "Adicionar"}
-            </Button>
-          </div>
-        </form>
-        {addAction.error && <p className="mt-2 text-xs text-perda">{addAction.error}</p>}
+      </details>
 
-        {manualBenchmarks.length === 0 ? (
-          <div className="mt-3">
-            <EmptyState icon={TrendingUp}>Sem benchmarks manuais.</EmptyState>
-          </div>
-        ) : (
-          <Table className="mt-3">
-            <thead>
-              <tr>
-                <Th>Código</Th>
-                <Th>Território</Th>
-                <Th>Período</Th>
-                <Th>Nível</Th>
-                <Th className="text-right">Renda €/m²</Th>
-                <Th className="text-right">Venda €/m²</Th>
-                <Th />
-              </tr>
-            </thead>
-            <tbody>
-              {manualBenchmarks.map((b) => (
-                <tr key={b.id} className="hover:bg-vellum">
-                  <Td className="font-mono">{b.dicofre}</Td>
-                  <Td>{b.parish_name ?? b.municipality ?? "n/d"}</Td>
-                  <Td className="font-mono">{b.period}</Td>
-                  <Td>
-                    <Badge tone="zinc">{b.level === "freguesia" ? "Freguesia" : "Concelho"}</Badge>
-                  </Td>
-                  <Td className="text-right tabular-nums">
-                    {b.rent_median_m2 !== null ? fmtNum(b.rent_median_m2, 2) : "n/d"}
-                  </Td>
-                  <Td className="text-right tabular-nums">
-                    {b.sale_median_m2 !== null ? fmtNum(b.sale_median_m2, 2) : "n/d"}
-                  </Td>
-                  <Td>
-                    <DeleteBenchmarkButton id={b.id} />
-                  </Td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-        )}
-      </div>
-    </Card>
+      <h3 className="border-t border-regua pt-3 text-base font-semibold text-tinta">Benchmark manual</h3>
+      <p className="text-[13px] text-tinta-2">Para freguesias sem dados do INE, ou comparáveis teus.</p>
+      <BenchmarkManual />
+      <Manuais benchmarks={manualBenchmarks} />
+    </>
   );
 }
