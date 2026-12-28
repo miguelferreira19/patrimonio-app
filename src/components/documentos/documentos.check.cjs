@@ -123,7 +123,7 @@ async function main() {
   assert.match(html, />Caderneta</);
   assert.doesNotMatch(html, /contrato_2019|Apagar|data-carregar/);
   assert.match(html, /<details(?![^>]*open)[^>]*><summary[^>]*>Cartas e acordos/);
-  for (const destino of ["/api/minuta/cessao/c1", "/api/minuta/revogacao/c1", "/cartas/oposicao/c1"]) {
+  for (const destino of ["/cartas/cessao/c1", "/cartas/revogacao/c1", "/cartas/oposicao/c1"]) {
     assert.ok(html.includes(`href="${destino}"`), destino);
   }
   assert.doesNotMatch(html, /href="\/carta\/c1"/, "sem coeficiente a carta de renda não se oferece");

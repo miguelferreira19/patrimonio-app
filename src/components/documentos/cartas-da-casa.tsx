@@ -1,6 +1,5 @@
 // "Cartas e acordos" de uma casa com contrato ativo. Só aqui se oferecem cessão e revogação.
 import Link from "next/link";
-import { tipoDeCarta } from "@/components/cartas/dados";
 import { enquadrarMinutas, type MinutaChave } from "@/lib/minutas";
 import type { Ativo } from "@/lib/portfolio/snapshot";
 
@@ -20,9 +19,8 @@ function cartas(a: Ativo, hoje: string) {
 
 function Destino({ chave, label, contrato }: { chave: MinutaChave; label: string; contrato: string }) {
   const classes = "flex min-h-11 items-center justify-between gap-3 py-1 text-[15px] font-semibold text-tinta";
-  if (chave === "renda") return <Link href={`/carta/${contrato}`} className={classes}>{label}<span aria-hidden="true">›</span></Link>;
-  if (tipoDeCarta(chave)) return <Link href={`/cartas/${chave}/${contrato}`} className={classes}>{label}<span aria-hidden="true">›</span></Link>;
-  return <a href={`/api/minuta/${chave}/${contrato}`} className={classes}>{label}<span className="text-xs text-tinta-2">Word</span></a>;
+  const href = chave === "renda" ? `/carta/${contrato}` : `/cartas/${chave}/${contrato}`;
+  return <Link href={href} className={classes}>{label}<span aria-hidden="true">›</span></Link>;
 }
 
 export function CartasDaCasa({ ativo, hoje }: { ativo: Ativo; hoje: string }) {
