@@ -9,7 +9,7 @@ const TOM = { perda: "font-semibold text-perda", futuro: "font-semibold text-fut
 
 /** O número da ordem escolhida à cabeça, e o outro por baixo, sempre com a unidade. */
 export function numerosDoPredio(p: ResumoPredio, ordem: OrdemImoveis) {
-  const valor = p.valor.valor > 0 ? fmtEur(arredondarValor(p.valor.valor)) : null;
+  const valor = p.valor.valor > 0 ? `${fmtEur(arredondarValor(p.valor.valor))}${p.valor.fonte === "financas" ? " nas Finanças" : ""}` : null;
   const renda = p.renda > 0 ? `${fmtEur(p.renda)}/mês` : null;
   const { rendimento } = p.valor;
   if (ordem === "rendimento" && rendimento !== null) return [`${fmtPct(rendimento, 1)}/ano`, renda];

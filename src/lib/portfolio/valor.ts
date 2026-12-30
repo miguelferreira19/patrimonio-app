@@ -1,11 +1,12 @@
 // QUANTO VALE CADA IMÓVEL (21/12/2026). Módulo PURO.
 //
-// Habitação: área × mediana de venda do INE. O resto (lojas, garagens, arrumos) não tem
-// mediana, e mostra-se o valor que as Finanças lhe dão (VPT), com esse nome. Rústicos e
-// vendidos ficam sem valor: o VPT de um terreno agrícola são cêntimos e enganava o total.
+// Habitação: o meio do intervalo de venda (venda.ts). O resto (lojas, garagens, arrumos) não tem
+// preços de venda, e mostra-se o valor que as Finanças lhe dão (VPT), com esse nome e FORA do
+// total das casas. Rústicos e vendidos ficam sem valor: o VPT de um terreno agrícola são cêntimos.
 
 import { isRustico } from "../irs";
 import type { Ativo, Snapshot } from "./snapshot";
+import { pedidoDaLoja, vendaDaCasa, type Intervalo, type VendaDaCasa } from "./venda";
 
 export type FonteDoValor = "mercado" | "financas";
 export interface ValorEstimado { valor: number; fonte: FonteDoValor }
@@ -29,7 +30,8 @@ export function arredondarValor(v: number): number {
 export function valorPorInteiro(a: Pick<Ativo, "property" | "mercado">): ValorEstimado | null {
   const p = a.property;
   if (p.status === "vendido" || isRustico(p.matriz_article)) return null;
-  if (a.mercado.estimatedValue) return { valor: a.mercado.estimatedValue, fonte: "mercado" };
+  const venda = vendaDaCasa(a);
+  if (venda) return { valor: venda.meio, fonte: "mercado" };
   return p.vpt && p.vpt > 0 ? { valor: Number(p.vpt), fonte: "financas" } : null;
 }
 
@@ -40,13 +42,15 @@ export function valorDaFracao(a: Pick<Ativo, "property" | "mercado" | "titulares
 }
 
 export interface ValorDoConjunto {
+  /** Só as casas. Num conjunto sem casas (uma loja, uma garagem), o valor das Finanças. */
   valor: number;
-  mercado: number;
-  financas: number;
-  /** Frações com valor, e as que ficaram de fora por faltarem dados. */
+  fonte: FonteDoValor;
+  /** O que ficou fora de `valor` por só ter o valor das Finanças. */
+  foraDoTotal: number;
+  /** Frações que contam em `valor`, e as que não têm valor nenhum. */
   comValor: number;
   semValor: number;
-  /** Renda anual contratada ÷ valor de TUDO, com as vazias a pesar. É o que se mostra. */
+  /** Renda anual contratada ÷ `valor`, das mesmas frações, com as vazias a pesar. É o que se mostra. */
   rendimento: number | null;
   /** O mesmo só sobre as arrendadas: mostrar sempre com "só das arrendadas" ao lado. */
   rendimentoArrendadas: number | null;
@@ -54,20 +58,19 @@ export interface ValorDoConjunto {
 
 export function somarValores(ativos: Array<Pick<Ativo, "property" | "mercado" | "titulares" | "activeContract">>): ValorDoConjunto {
   const contaveis = ativos.filter((a) => a.property.status !== "vendido" && !isRustico(a.property.matriz_article));
-  const linhas = contaveis.flatMap((a) => {
+  const todas = contaveis.flatMap((a) => {
     const v = valorDaFracao(a);
     return v ? [{ ...v, renda: (a.activeContract?.rent ?? 0) * 12 * parteDaFamilia(a) }] : [];
   });
-  const soma = (f: (l: (typeof linhas)[number]) => number) => linhas.reduce((s, l) => s + f(l), 0);
-  const arrendadas = linhas.filter((l) => l.renda > 0);
-  const base = arrendadas.reduce((s, l) => s + l.valor, 0);
-  const renda = arrendadas.reduce((s, l) => s + l.renda, 0), valor = soma((l) => l.valor);
+  const fonte = todas.some((l) => l.fonte === "mercado") ? "mercado" : "financas";
+  const linhas = todas.filter((l) => l.fonte === fonte), arrendadas = linhas.filter((l) => l.renda > 0);
+  const soma = (ls: typeof linhas, k: "valor" | "renda") => ls.reduce((s, l) => s + l[k], 0);
+  const valor = soma(linhas, "valor"), base = soma(arrendadas, "valor"), renda = soma(arrendadas, "renda");
   return {
-    valor,
-    mercado: soma((l) => (l.fonte === "mercado" ? l.valor : 0)),
-    financas: soma((l) => (l.fonte === "financas" ? l.valor : 0)),
+    valor, fonte,
+    foraDoTotal: soma(todas, "valor") - valor,
     comValor: linhas.length,
-    semValor: contaveis.length - linhas.length,
+    semValor: contaveis.length - todas.length,
     rendimento: base > 0 ? renda / valor : null,
     rendimentoArrendadas: base > 0 ? renda / base : null,
   };
@@ -75,4 +78,55 @@ export function somarValores(ativos: Array<Pick<Ativo, "property" | "mercado" | 
 
 export function valorDaCarteira(snap: Pick<Snapshot, "ativos">): ValorDoConjunto {
   return somarValores(snap.ativos);
+}
+
+export interface CasaParaVender {
+  ativo: Ativo;
+  /** Só a parte da família, como em todos os valores. */
+  venda: VendaDaCasa;
+  parte: number;
+  /** Renda por mês, por inteiro: a de hoje e a mediana do INE para contratos novos. */
+  renda: number | null;
+  rendaDeMercado: number | null;
+}
+export interface VendaDaCarteira {
+  casas: CasaParaVender[];
+  /** A soma usa só o nível de preços: numa carteira, as casas acima e abaixo da média compensam-se. */
+  total: Intervalo;
+  /** Das casas arrendadas com as duas rendas conhecidas. */
+  rendas: { hoje: number; mercado: number; n: number };
+  /** Fora do total: preço pedido nas lojas, valor das Finanças no resto. */
+  lojas: Array<{ ativo: Ativo; pedido: Intervalo }>;
+  outros: { valor: number; n: number };
+  terrenos: number;
+  semDados: number;
+}
+
+function casaParaVender(ativo: Ativo): CasaParaVender | null {
+  const v = vendaDaCasa(ativo);
+  if (!v) return null;
+  const parte = parteDaFamilia(ativo), { area_m2: area } = ativo.property, mediana = ativo.mercado.benchmarkRentM2;
+  return { ativo, parte, renda: ativo.activeContract?.rent ?? null, rendaDeMercado: area && mediana ? area * mediana : null,
+    venda: { ...v, baixo: v.baixo * parte, meio: v.meio * parte, alto: v.alto * parte,
+      nivel: { baixo: v.nivel.baixo * parte, alto: v.nivel.alto * parte } } };
+}
+
+export function vendaDaCarteira(snap: Pick<Snapshot, "ativos">): VendaDaCarteira {
+  const contaveis = snap.ativos.filter((a) => a.property.status !== "vendido");
+  const casas = contaveis.flatMap((a) => casaParaVender(a) ?? []).sort((a, b) => b.venda.meio - a.venda.meio);
+  const terrenos = contaveis.filter((a) => isRustico(a.property.matriz_article)).length;
+  const resto = contaveis.filter((a) => !isRustico(a.property.matriz_article) && !vendaDaCasa(a));
+  const lojas = resto.flatMap((ativo) => {
+    const p = pedidoDaLoja(ativo), parte = parteDaFamilia(ativo);
+    return p ? [{ ativo, pedido: { baixo: p.baixo * parte, alto: p.alto * parte } }] : [];
+  });
+  const outros = resto.filter((a) => !pedidoDaLoja(a)).map(valorDaFracao);
+  const comRendas = casas.filter((c) => c.renda !== null && c.rendaDeMercado !== null);
+  return {
+    casas, lojas, terrenos,
+    total: { baixo: casas.reduce((s, c) => s + c.venda.nivel.baixo, 0), alto: casas.reduce((s, c) => s + c.venda.nivel.alto, 0) },
+    rendas: { hoje: comRendas.reduce((s, c) => s + c.renda!, 0), mercado: comRendas.reduce((s, c) => s + c.rendaDeMercado!, 0), n: comRendas.length },
+    outros: { valor: outros.reduce((s, v) => s + (v?.valor ?? 0), 0), n: outros.filter(Boolean).length },
+    semDados: outros.filter((v) => !v).length,
+  };
 }

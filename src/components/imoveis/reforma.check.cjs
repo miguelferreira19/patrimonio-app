@@ -75,10 +75,10 @@ async function verificarImoveis() {
   const todos = await pagina("imoveis", semParametros), t = texto(todos);
   assert.match(todos, /3 prédios · 3 frações<\/p>/);
   assert.match(todos, /data-largo="true"/, "pede a moldura larga");
-  assert.match(t, /Vale cerca de 150[\s\S]*estimativa · rendimento bruto de 6,4 ?% por ano/, "n.º 5: sobre o total");
+  assert.match(t, /As casas valem cerca de 150[\s\S]*estimativa · rendimento bruto de 6,4 ?% por ano/, "n.º 5: sobre o total");
   assert.match(t, /Rendimento só das arrendadas: 9,6 ?% por ano/, "n.º 5: o outro diz o que é");
   assert.deepEqual(ordemDe(todos), ["123456-U-20", "123456-U-30", "123456-U-10"], "a vaga primeiro");
-  assert.match(t, /1 vaga 50 000 €/); assert.match(t, /em dia 50 000 € 400 €\/mês/);
+  assert.match(t, /1 vaga 50 000 € nas Finanças/); assert.match(t, /em dia 50 000 € nas Finanças 400 €\/mês/);
   assert.match(todos, /href="\/imoveis\?f=vagas"[^>]*>Vagas<span[^>]*>1</);
   assert.doesNotMatch(todos, /f=atraso|f=baratas|f=atualizavel/, "filtros sem nada não aparecem");
   assert.doesNotMatch(todos, /\/carteira|Histórico mensal/, "n.º 43");
@@ -88,7 +88,7 @@ async function verificarImoveis() {
   assert.deepEqual(ordemDe(vagas), ["123456-U-20"]);
   assert.match(vagas, /href="\/imoveis\?f=vagas&(?:amp;)?ordem=nome"/, "ordenar mantém o filtro");
   assert.match(vagas, /href="\/imoveis\?ordem=renda"[^>]*>Todos/, "filtrar mantém a ordem");
-  assert.match(texto(await pagina("imoveis", com({ ordem: "renda" }))), /em dia 400 €\/mês 50 000 €/, "o número da ordem vem à cabeça");
+  assert.match(texto(await pagina("imoveis", com({ ordem: "renda" }))), /em dia 400 €\/mês 50 000 € nas Finanças/, "o número da ordem vem à cabeça");
   const { medidaDoPredio } = require("./cartao-predio.tsx");
   const vago = { renda: 0, valor: { valor: 200000, rendimento: null } };
   assert.deepEqual(["renda", "rendimento", "valor", "estado"].map((o) => medidaDoPredio(vago, o)), [0, 0, 200000, 200000], "a barra não mistura renda e valor");

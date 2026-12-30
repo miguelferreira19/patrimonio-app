@@ -114,7 +114,7 @@ async function verificarVaga() {
   preparar({ property: casa({ dicofre: "182341", vpt: null }), benchmarks });
   const mercado = await pagina();
   assert.match(mercado, /720[\s\S]*por mês, pelo mercado/);
-  assert.match(mercado, /120\s000[\s\S]*estimativa/);
+  assert.match(mercado, /101\s000[\s\S]*estimativa/);
   assert.doesNotMatch(mercado, /valor das Finanças/);
 
   preparar({ property: casa({ vpt: null, typology: null, area_m2: null }) });

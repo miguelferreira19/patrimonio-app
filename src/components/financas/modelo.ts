@@ -4,7 +4,7 @@ import { EXPENSE_CATEGORY_LABEL, type ExpenseCategory } from "@/lib/types";
 export function separadorFinanceiro(tab?: string): string {
   if (tab === "mercado") return "baratas";
   if (tab === "poupanca") return "impostos";
-  return ["indicadores", "baratas", "impostos", "calendario"].includes(tab ?? "") ? tab! : "resultado";
+  return ["indicadores", "valor", "baratas", "impostos", "calendario"].includes(tab ?? "") ? tab! : "resultado";
 }
 
 type Entrada = Parameters<typeof rentabilidade>[0];

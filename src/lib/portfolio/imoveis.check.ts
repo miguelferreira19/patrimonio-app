@@ -13,7 +13,7 @@ assert.equal(piorEstado([]), "fora");
 // B. Agregados por prédio a partir de um snapshot mínimo.
 const cel = (...s: MonthCellStatus[]) => s.map((status, i) => ({ month: `2026-0${i + 1}-01`, status, paid: 0, expected: 0 }));
 const ativo = (id: string, matriz: string, o: { contrato?: string; renda?: number; faixa?: MonthCellStatus[]; corrente?: boolean; senhorio?: string; atualizavel?: boolean; valor?: number; desvio?: number; tipologia?: string; estado?: string } = {}) => ({
-  property: { id, name: id, matriz_article: matriz, address: "Rua das Flores Nº: 1", parish: null, municipality: null, typology: o.tipologia ?? null, area_m2: 50, vpt: null, status: o.estado ?? "arrendado" },
+  property: { id, name: id, matriz_article: matriz, address: "Rua das Flores Nº: 1", parish: null, municipality: null, typology: o.tipologia ?? (o.valor ? "T2" : null), area_m2: 50, vpt: null, status: o.estado ?? "arrendado" },
   mercado: { estimatedValue: o.valor ?? null, deviation: o.desvio ?? null, benchmarkRentM2: 8 },
   contracts: [], vazios: [],
   activeContract: o.contrato ? { id: o.contrato, rent: o.renda ?? 0 } : null,

@@ -50,7 +50,7 @@ async function separadores() {
         isAdmin ? ["Concentração", "Despesas", "Projeção"] : ["Concentração"]);
       const pilulas = nos.find((n) => n.type === kit.Pilulas).props;
       assert.deepEqual(pilulas.itens.map((i) => [i.id, i.rotulo]), [["resultado", "Resultado"],
-        ["indicadores", "Indicadores"], ["baratas", "Subir rendas"], ["impostos", "Impostos"], ["calendario", "Calendário"]]);
+        ["indicadores", "Indicadores"], ["valor", "Valor"], ["baratas", "Subir rendas"], ["impostos", "Impostos"], ["calendario", "Calendário"]]);
     }
     const nos = await abrir({ tab: "impostos", ano: "2025", senhorio: "s1" });
     const ano = nos.find((n) => n.type === tipo("impostos/ano"));

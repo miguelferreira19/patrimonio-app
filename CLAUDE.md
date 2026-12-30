@@ -100,8 +100,9 @@ Vocabulário `ESTADO_MES_LABEL` (`monthcell.ts`): **Pago**, **Em atraso**, **Por
   (`COEFICIENTES_OFICIAIS`) ganham à tabela; usa-se o do ano em que a subida produz efeito
   e os dos anos em que não subiu, até três anos (art. 1077.º, n.º 2, al. d) CC; `coeficientesAplicaveis`). `suggestedRent` é o
   máximo legal, uma só definição em todos os ecrãs e na carta. Só conta desde o primeiro recibo do contrato (`recibosDesde`).
-- Valor (`valor.ts`): habitação = área × mediana de venda do INE; resto = VPT, dito "valor das
-  Finanças". Rústicos e vendidos sem valor. Quota da família abaixo de 50% conta só essa parte.
+- Valor (`valor.ts`): casas = meio do intervalo de venda (`venda.ts`; em Viseu, constantes com fonte em `mercado-viseu.ts`, a rever a cada
+  trimestre do INE; fora, mediana do concelho). Sempre com a casa vazia; confiança nunca "alta"; sem descontos inventados.
+  Lojas, garagens e arrumos = VPT, dito "nas Finanças" e fora do total (`foraDoTotal`). Rústicos e vendidos sem valor. Quota da família abaixo de 50% conta só essa parte.
 - "T?" é habitação só para o mercado (`comparavelComHabitacao`); `classifyUso` é fiscal, não mexer.
 - Baratas (`baratas.ts`): "podes subir já" (coeficiente) e "diferença para o mercado" (só em
   contrato novo) nunca se somam. O que fazer em cada renda: `decidir.ts` (sobe, confirma, dívida, espera; teto do contrato
@@ -134,8 +135,8 @@ Cinco destinos no computador e no telemóvel (`components/shell.tsx`):
 - **Imóveis** (`/imoveis`): valor total, mapa de áreas (valor ou renda), casas vazias, cartões por
   ordem (`?ordem=`) e filtro (`?f=`), terrenos à parte. Duas colunas no computador, como o Início.
   Fichas em `/imoveis/[chave]` e `/fracoes/[id]`. Documentos numa só página, `/arquivo`; os sem casa só para admin.
-- **Finanças** (`/financas`): cinco separadores, Resultado, Indicadores (`indicadores.ts`; custos só no total e só
-  comparados com o ano anterior se `custosComparaveis`), Subir rendas (`?tab=baratas`), Impostos e Calendário.
+- **Finanças** (`/financas`): seis separadores, Resultado, Indicadores (`indicadores.ts`; custos só no total e só
+  comparados com o ano anterior se `custosComparaveis`), Valor (`?tab=valor`, por quanto se vendia cada casa), Subir rendas (`?tab=baratas`), Impostos e Calendário.
   Concentração, Despesas e Projeção abrem por ligação; as duas últimas só admin. Calendário com valores estimados e estados feitos; IMI pelo ano
   mais recente com despesas do titular, até três anos atrás; feed `.ics` mantido.
   Poupança por contrato (art. 72.º), despesas por lançar e englobamento por senhorio.

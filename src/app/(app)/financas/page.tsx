@@ -7,6 +7,7 @@ import Resultado from "@/components/financas/resultado";
 import Calendario from "@/components/calendario/calendario";
 import { separadorFinanceiro } from "@/components/financas/modelo";
 import Indicadores from "@/components/financas/indicadores";
+import QuantoVale from "@/components/financas/quanto-vale";
 import Baratas from "@/components/financas/baratas";
 import Concentracao from "@/components/financas/concentracao";
 import Despesas from "@/components/rentabilidade/despesas";
@@ -27,7 +28,7 @@ export default async function Financas({ searchParams }: { searchParams: Promise
     ...(isAdmin ? [["despesas", "Despesas", "o que se gastou, por categoria"],
       ["projecao", "Projeção", "receitas dos próximos 24 meses"]] : [])];
   const analise = analises.find(([id]) => id === sp.tab)?.[0];
-  const itens = [["resultado", "Resultado"], ["indicadores", "Indicadores"], ["baratas", "Subir rendas"], ["impostos", "Impostos"],
+  const itens = [["resultado", "Resultado"], ["indicadores", "Indicadores"], ["valor", "Valor"], ["baratas", "Subir rendas"], ["impostos", "Impostos"],
     ["calendario", "Calendário"]];
   return <div className="mx-auto w-full max-w-2xl space-y-6 tabular-nums">
     <Lede title="Finanças" />
@@ -46,6 +47,7 @@ export default async function Financas({ searchParams }: { searchParams: Promise
       </Seccao>
     </>}
     {tab === "indicadores" && <Indicadores isAdmin={isAdmin} />}
+    {tab === "valor" && <QuantoVale />}
     {tab === "baratas" && <Baratas isAdmin={isAdmin} />}
     {tab === "impostos" && <Ano params={Promise.resolve({ ano })} searchParams={Promise.resolve({ senhorio: sp.senhorio })} isAdmin={isAdmin} />}
     {tab === "calendario" && <Calendario isAdmin={isAdmin} />}

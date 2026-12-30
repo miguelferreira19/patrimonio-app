@@ -84,8 +84,8 @@ export function SemInformacao({ q, contagem }: { q: QuemDeve; contagem: { inquil
 export function QuantoVale({ v }: { v: ValorDoConjunto }) {
   if (v.comValor === 0) return null;
   return <Seccao titulo="Quanto vale">
-    <Bloco tom="futuro" href="/imoveis"
-      rotulo="estimativa"
+    <Bloco tom="futuro" href="/financas?tab=valor"
+      rotulo="só as casas, estimativa"
       valor={<>
         <span className="block font-sans text-[13px] font-normal leading-normal tracking-normal">cerca de</span>
         <Money value={arredondarValor(v.valor)} escala="hero" className={MOEDA_HERDADA} />
@@ -93,7 +93,7 @@ export function QuantoVale({ v }: { v: ValorDoConjunto }) {
       legenda={v.rendimento === null ? undefined : `Rende ${fmtPct(v.rendimento, 1)} por ano em renda`} />
     <details className="text-[13px] text-tinta-2">
       <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Detalhes</summary>
-      <p>Nas casas, é a área vezes o preço mediano de venda do INE. Nas lojas e garagens, é o valor que as Finanças lhes dão.</p>
+      <p>É a área de cada casa vezes o preço a que se vende na zona, com a casa vazia. Lojas, garagens e terrenos ficam fora, por não haver preços de venda.</p>
       {v.semValor > 0 && <p className="mt-1">Ficam de fora, por falta de dados: {v.semValor} {v.semValor === 1 ? "fração" : "frações"}.</p>}
     </details>
   </Seccao>;

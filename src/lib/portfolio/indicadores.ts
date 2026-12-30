@@ -130,7 +130,7 @@ export function indicadores({ atual, anterior, comparaCustos = true, snap, pagam
       anterior: anterior ? ocupacao(anterior, snap.correntes).valor : null, certeza: "medido",
       frase: `${o.cheios} de ${o.possiveis} meses com contrato, com lojas e garagens${fora}` }),
     indicador({ id: "bruto", nome: "Rendimento bruto", valor: valorDaCarteira(snap).rendimento,
-      certeza: "estimado", frase: "A renda contratada de um ano sobre o valor de tudo" }),
+      certeza: "estimado", frase: "A renda contratada de um ano sobre o valor das casas" }),
     indicador({ id: "liquido", nome: "Rendimento líquido", valor: rendimentoLiquido(atual),
       certeza: "estimado", frase: "O que fica num ano sobre o valor, antes de IRS" }),
     indicador({ id: "mercado", nome: "Face ao mercado", valor: m, certeza: "estimado",
