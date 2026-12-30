@@ -120,7 +120,7 @@ export async function GET(request: Request) {
   const quotaByProperty = new Map<string, number>();
   for (const o of owners) if (o.landlord_id === landlord.id) quotaByProperty.set(o.property_id, o.quota ?? 100);
 
-  const fy = computeLandlordFiscalYear(landlord.id, year, owners, receipts, expenses, taxasAutonomas(contracts, propertiesById));
+  const fy = computeLandlordFiscalYear(landlord.id, year, owners, receipts, expenses, taxasAutonomas(contracts, propertiesById, year));
   const semData = computeLandlordFiscalYear(landlord.id, year, owners, semDataQ, []).grossRent;
   const rows = anexoFRows(landlord.id, year, owners, contracts, propertiesById, receipts, expenses, todayISO());
   const aimi = aimiExposure(landlord.id, owners, propertiesById);
@@ -245,7 +245,7 @@ export async function GET(request: Request) {
   }
   notas.push(["Simulação de regime (rendimento predial líquido tratado isoladamente)"]);
   notas.push(["Rendimento predial líquido", fy.netIncome]);
-  notas.push(["Imposto, taxa autónoma (28%; 25% na habitação desde 07/10/2023)", fy.autonomousTax]);
+  notas.push(["Imposto, taxa autónoma (28%; 25% na habitação desde 07/10/2023; em 2026, 10% na habitação com renda até 2300 €)", fy.autonomousTax]);
   notas.push([`Imposto, englobamento (escalões ${fy.bracketsYear})`, fy.englobedTax]);
   notas.push(["Melhor opção", fy.bestRegime === "autonoma" ? "Taxa autónoma" : "Englobamento"]);
   notas.push([]);
@@ -255,7 +255,7 @@ export async function GET(request: Request) {
   for (const t of toConfirm) notas.push([propertiesById.get(t.propertyId)?.name ?? t.propertyId, t.amount]);
   notas.push([]);
   notas.push(["Taxa reduzida de longa duração, art.º 72.º (contratos ativos de habitação elegíveis)"]);
-  notas.push(["Fração", "Anos de contrato", "Taxa possível", "Poupança estimada/ano"]);
+  notas.push(["Fração", "Anos de contrato", "Taxa possível", "Poupança estimada/ano, a partir de 2027"]);
   if (reducedList.length === 0) notas.push(["Nenhum contrato elegível."]);
   for (const r of reducedList) {
     notas.push([

@@ -157,7 +157,15 @@ export interface RentEligibility {
   effectiveFrom: string | null;
   /** O coeficiente do ANO em que a subida produz efeito; null se ainda não foi publicado. */
   coefficient: UpdateCoefficient | null;
-  suggestedRent: number | null; // renda × esse coeficiente
+  /** Todos os coeficientes que entram na renda nova, do mais antigo ao do ano em que vale:
+   *  esse e os que ficaram por aplicar e ainda se recuperam. Vazio sem `coefficient`. */
+  coeficientes: CoeficienteAplicavel[];
+  suggestedRent: number | null; // renda × todos os `coeficientes`
+}
+
+export interface CoeficienteAplicavel extends UpdateCoefficient {
+  /** Depois deste dia já não se pode aplicar (três anos sobre a primeira data possível). */
+  caduca: string;
 }
 
 /** Antecedência legal da carta de atualização (art. 1077.º do Código Civil). */
@@ -184,6 +192,52 @@ export function limiteDaCarta(elegivelDesde: string): string {
   return somarDiasISO(diaUmSeguinte(elegivelDesde), -(ANTECEDENCIA_DA_CARTA_DIAS + DIAS_DE_CORREIO));
 }
 
+function somarMesesISO(dia: string, meses: number): string {
+  const d = new Date(`${dia.slice(0, 10)}T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + meses);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Os coeficientes por aplicar podem recuperar-se durante três anos (art. 1077.º, n.º 2, al. d),
+ *  do Código Civil). */
+const ANOS_PARA_RECUPERAR = 3;
+
+/** O coeficiente do ano em que a subida vale e os que ficaram por aplicar antes dele.
+ *  Leitura PRUDENTE da lei, em dois pontos:
+ *   · a "primeira data possível" de cada um é 1 de janeiro do seu ano (ou os 12 meses, se vierem
+ *     depois), a mais cedo que se pode defender, e os três anos contam daí;
+ *   · nunca mais coeficientes do que anos completos em que se sabe que a renda não mexeu
+ *     (`paradaDesde`, que só corta e nunca prolonga os três anos), e ficam os recentes. */
+export function coeficientesAplicaveis(
+  baseDate: string, effectiveFrom: string, coefficients: UpdateCoefficient[], paradaDesde = baseDate,
+): CoeficienteAplicavel[] {
+  const doze = somarMesesISO(baseDate, 12), ano = Number(effectiveFrom.slice(0, 4));
+  if (!coefficients.some((c) => c.year === ano)) return [];
+  let anosCompletos = 0;
+  while (somarMesesISO(paradaDesde, 12 * (anosCompletos + 1)) <= effectiveFrom) anosCompletos++;
+  return coefficients
+    .filter((c) => c.year <= ano && `${c.year}-12-31` >= doze)
+    .map((c) => {
+      const primeiro = `${c.year}-01-01`;
+      return { ...c, caduca: somarMesesISO(doze > primeiro ? doze : primeiro, 12 * ANOS_PARA_RECUPERAR) };
+    })
+    .filter((c) => c.caduca >= effectiveFrom)
+    .sort((a, b) => a.year - b.year)
+    .slice(-Math.max(1, anosCompletos));
+}
+
+/** Art. 25.º do NRAU: arredonda ao cêntimo imediatamente superior, uma só vez, no fim. Em
+ *  inteiros, para um resultado exato não subir um cêntimo por erro de vírgula flutuante. */
+export function rendaComCoeficientes(renda: number, coeficientes: UpdateCoefficient[]): number {
+  const escala = BigInt(10_000);
+  let centimos = BigInt(Math.round(renda * 100)), divisor = BigInt(1);
+  for (const c of coeficientes) {
+    centimos *= BigInt(Math.round(c.coefficient * 10_000));
+    divisor *= escala;
+  }
+  return Number((centimos + divisor - BigInt(1)) / divisor) / 100;
+}
+
 /**
  * Elegibilidade para aplicar o coeficiente anual (P1-1): só 12 meses depois da
  * última atualização de renda (ou do início do contrato, na falta de uma).
@@ -193,32 +247,32 @@ export function rentUpdateEligibility(
   rentUpdates: RentUpdate[],
   coefficients: UpdateCoefficient[],
   todayISO: string,
+  /** Primeiro mês com recibos deste contrato. Sem subida vista, só daí para cá se sabe que a
+   *  renda não mexeu: antes disso pode ter subido, e um coeficiente não se aplica duas vezes. */
+  recibosDesde?: string,
 ): RentEligibility {
   const lastUpdate = rentUpdates
     .filter((u) => u.contract_id === contract.id)
     .sort((a, b) => b.effective_date.localeCompare(a.effective_date))[0];
   const baseDate = lastUpdate?.effective_date ?? contract.start_date ?? null;
   if (!baseDate) {
-    return { eligible: false, podeEnviarCarta: false, baseDate: null, eligibleSince: null, effectiveFrom: null, coefficient: null, suggestedRent: null };
+    return { eligible: false, podeEnviarCarta: false, baseDate: null, eligibleSince: null, effectiveFrom: null, coefficient: null, coeficientes: [], suggestedRent: null };
   }
 
   // Tudo em UTC: `new Date("YYYY-MM-DD")` é meia-noite UTC, e somar com o setter LOCAL
   // recuava um dia ao atravessar a mudança de hora de março (com o servidor em Lisboa).
-  const base = new Date(`${baseDate.slice(0, 10)}T00:00:00Z`);
-  base.setUTCMonth(base.getUTCMonth() + 12);
-  const eligibleSince = base.toISOString().slice(0, 10);
+  const eligibleSince = somarMesesISO(baseDate, 12);
 
   // A carta enviada em dezembro já vale no ano seguinte, com o coeficiente desse ano.
   const avisoISO = somarDiasISO(todayISO, ANTECEDENCIA_DA_CARTA_DIAS + DIAS_DE_CORREIO);
   const effectiveFrom = diaUmSeguinte(eligibleSince > avisoISO ? eligibleSince : avisoISO);
   const coefficient = coefficients.find((c) => c.year === Number(effectiveFrom.slice(0, 4))) ?? null;
-  // Art. 25.º do NRAU: arredonda ao cêntimo imediatamente superior. Em inteiros, para um
-  // resultado exato não subir um cêntimo por erro de vírgula flutuante.
-  const suggestedRent = coefficient
-    ? Math.ceil(Math.round(contract.rent * 100) * Math.round(coefficient.coefficient * 10_000) / 10_000) / 100 : null;
+  const paradaDesde = !lastUpdate && recibosDesde && recibosDesde > baseDate ? recibosDesde : baseDate;
+  const coeficientes = coeficientesAplicaveis(baseDate, effectiveFrom, coefficients, paradaDesde);
+  const suggestedRent = coefficient ? rendaComCoeficientes(contract.rent, coeficientes) : null;
 
   const podeEnviarCarta = eligibleSince <= somarDiasISO(todayISO, JANELA_DA_CARTA_DIAS);
-  return { eligible: todayISO >= eligibleSince, podeEnviarCarta, baseDate, eligibleSince, effectiveFrom, coefficient, suggestedRent };
+  return { eligible: todayISO >= eligibleSince, podeEnviarCarta, baseDate, eligibleSince, effectiveFrom, coefficient, coeficientes, suggestedRent };
 }
 
 export interface VacancyGap {

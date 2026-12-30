@@ -12,7 +12,7 @@ function celulas(r: AnoDoSenhorio["anexoF"][number], nomes: Map<string, string>)
     <Money key="r" value={r.grossRent} decimals={2} />,
     <Money key="w" value={r.withholding} decimals={2} />,
     <Money key="d" value={r.condominio + r.imi} decimals={2} />,
-    <Badge key="t" tone="confirmado">{fmtPct(r.reduced.eligibleRate ?? r.taxaAutonoma, 0)}</Badge>,
+    <Badge key="t" tone="confirmado">{fmtPct(Math.min(r.reduced.eligibleRate ?? 1, r.taxaAutonoma), 0)}</Badge>,
   ];
 }
 

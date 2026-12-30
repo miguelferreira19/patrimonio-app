@@ -66,7 +66,8 @@ Respostas diretas e visuais: caixas, barras, tiras de meses. Explicações só e
   dele; sem titular, reparte-se pela quota. Por inteiro, co-titulares da mesma fração/categoria/ano:
   soma declarado ÷ soma quotas de quem declarou (`quotasDeclarantes` + `scopedExpense`, gestao.ts).
   `origem != 'registada'` não chega ao fisco. Obras/conservação: média de três anos.
-- IRS: taxa autónoma 28%, 25% na habitação celebrada desde 07/10/2023 (`taxaAutonoma`). Art. 72.º
+- IRS: taxa autónoma 28%, 25% na habitação celebrada desde 07/10/2023 (`taxaAutonoma`); 10% só nas rendas de 2026 de
+  habitação até 2.300 €/mês (EBF, art. 45.º-C), por isso passar sempre o ano. Art. 72.º
   pela duração do prazo, nunca pelos anos de casa; sem prazo não há redução (`prazoDesconhecido`).
   AIMI exclui rústicos (`-R-`) e urbanos de comércio/serviços (`classifyUso`); taxas sobre VPT.
 - Import: recolha local no HP (`ssh hp-coletor`, tarefa `patrimonio-recibos`, segunda e quinta
@@ -96,12 +97,15 @@ Vocabulário `ESTADO_MES_LABEL` (`monthcell.ts`): **Pago**, **Em atraso**, **Por
 ## Valor, rendas baratas e concentração (21/12/2026)
 - Última subida de renda lida dos recibos (`comSubidasDosRecibos`, `rent.ts`): `rent_updates` está
   vazia. Conta só um patamar com 3 meses iguais. Coeficientes oficiais 2024-2027 no código
-  (`COEFICIENTES_OFICIAIS`) ganham à tabela; usa-se o do ano em que a subida produz efeito.
+  (`COEFICIENTES_OFICIAIS`) ganham à tabela; usa-se o do ano em que a subida produz efeito
+  e os dos anos em que não subiu, até três anos (art. 1077.º, n.º 2, al. d) CC; `coeficientesAplicaveis`). `suggestedRent` é o
+  máximo legal, uma só definição em todos os ecrãs e na carta. Só conta desde o primeiro recibo do contrato (`recibosDesde`).
 - Valor (`valor.ts`): habitação = área × mediana de venda do INE; resto = VPT, dito "valor das
   Finanças". Rústicos e vendidos sem valor. Quota da família abaixo de 50% conta só essa parte.
 - "T?" é habitação só para o mercado (`comparavelComHabitacao`); `classifyUso` é fiscal, não mexer.
 - Baratas (`baratas.ts`): "podes subir já" (coeficiente) e "diferença para o mercado" (só em
-  contrato novo) nunca se somam. Dependência (`dependencia.ts`): sobre a renda contratada.
+  contrato novo) nunca se somam. O que fazer em cada renda: `decidir.ts` (sobe, confirma, dívida, espera; teto do contrato
+  novo pelo art. 34.º da Lei 56/2023). `anuncios.ts` está pronto para preços pedidos, ainda sem dados. Dependência (`dependencia.ts`): sobre a renda contratada.
 - Terrenos agrupam-se por `isRustico`, não por `status`.
 - A carta de atualização abre 60 dias antes de fazer 12 meses (`podeEnviarCarta`); `eligible` é só "já fez 12 meses".
   Vale num dia 1, 30 dias depois de recebida, com 10 de correio (`limiteDaCarta`); arredonda ao cêntimo superior (art. 25.º).
@@ -130,7 +134,8 @@ Cinco destinos no computador e no telemóvel (`components/shell.tsx`):
 - **Imóveis** (`/imoveis`): valor total, mapa de áreas (valor ou renda), casas vazias, cartões por
   ordem (`?ordem=`) e filtro (`?f=`), terrenos à parte. Duas colunas no computador, como o Início.
   Fichas em `/imoveis/[chave]` e `/fracoes/[id]`. Documentos numa só página, `/arquivo`; os sem casa só para admin.
-- **Finanças** (`/financas`): quatro separadores, Resultado, Subir rendas (`?tab=baratas`), Impostos e Calendário.
+- **Finanças** (`/financas`): cinco separadores, Resultado, Indicadores (`indicadores.ts`; custos só no total e só
+  comparados com o ano anterior se `custosComparaveis`), Subir rendas (`?tab=baratas`), Impostos e Calendário.
   Concentração, Despesas e Projeção abrem por ligação; as duas últimas só admin. Calendário com valores estimados e estados feitos; IMI pelo ano
   mais recente com despesas do titular, até três anos atrás; feed `.ics` mantido.
   Poupança por contrato (art. 72.º), despesas por lançar e englobamento por senhorio.

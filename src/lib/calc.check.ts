@@ -40,14 +40,15 @@ function property(over: Partial<Property> = {}): Property {
   assert.equal(r.eligible, false, "ainda não passaram 12 meses desde a última atualização");
 }
 
-// Coeficiente mais recente sugere a nova renda; anos antigos são ignorados.
+// Os coeficientes por aplicar recuperam-se durante três anos (art. 1077.º, n.º 2, al. d), CC).
 {
   const coefs: UpdateCoefficient[] = [
     { year: 2025, coefficient: 1.02 },
     { year: 2026, coefficient: 1.0216 },
   ];
   const r = rentUpdateEligibility(contract({ rent: 500, start_date: "2020-01-01" }), [], coefs, "2026-06-01");
-  assert.equal(r.suggestedRent, 510.8, "500 x 1.0216 é exato: não sobe");
+  assert.equal(r.suggestedRent, 521.02, "500 x 1.02 x 1.0216 = 521,016: um só arredondamento");
+  assert.deepEqual(r.coeficientes.map((c) => c.year), [2025, 2026]);
 }
 
 // A carta: 30 dias desde a receção, dia 1 do mês, coeficiente do ano em que vale, cêntimo acima.
@@ -56,12 +57,39 @@ function property(over: Partial<Property> = {}): Property {
   const em = (inicio: string, hoje: string, rent = 317) =>
     rentUpdateEligibility(contract({ rent, start_date: inicio }), [], coefs, hoje);
   assert.equal(em("2020-01-01", "2026-12-21").effectiveFrom, "2027-02-01", "20 de janeiro não dá para o correio");
-  assert.equal(em("2020-01-01", "2026-12-21", 318).suggestedRent, 326.15, "326,1408 sobe ao cêntimo");
+  assert.equal(em("2025-06-01", "2026-12-21", 318).suggestedRent, 326.15, "326,1408 sobe ao cêntimo");
   assert.equal(em("2020-01-01", "2026-11-22").effectiveFrom, "2027-01-01", "atravessa o fim do ano");
   assert.equal(em("2020-01-01", "2026-11-22").coefficient?.year, 2027);
   assert.equal(em("2020-01-01", "2026-10-22").effectiveFrom, "2026-12-01", "40 dias certos: mantém");
   assert.equal(em("2026-02-15", "2026-12-21").effectiveFrom, "2027-03-01", "a meio do mês: dia 1 seguinte");
   assert.equal(limiteDaCarta("2027-02-01"), "2026-12-23");
+}
+
+// Que coeficientes se somam: três anos desde a primeira data possível, e nunca mais do que os
+// anos completos desde a última subida.
+{
+  const coefs: UpdateCoefficient[] = [{ year: 2027, coefficient: 1.0256 }, { year: 2024, coefficient: 1.0694 },
+    { year: 2025, coefficient: 1.0216 }, { year: 2026, coefficient: 1.0224 }];
+  const em = (inicio: string, hoje: string, rent = 650) =>
+    rentUpdateEligibility(contract({ rent, start_date: inicio }), [], coefs, hoje);
+  const anos = (inicio: string, hoje: string) => em(inicio, hoje).coeficientes.map((c) => c.year);
+  assert.deepEqual(anos("2020-01-01", "2026-12-30"), [2025, 2026, 2027], "2024 caducou a 1 de janeiro de 2027");
+  assert.equal(em("2020-01-01", "2026-12-30").suggestedRent, 696.3);
+  assert.deepEqual(anos("2020-01-01", "2026-11-22"), [2024, 2025, 2026, 2027], "a valer a 1 de janeiro ainda conta");
+  assert.deepEqual(anos("2025-06-01", "2026-12-30"), [2027], "um ano completo: um coeficiente");
+  assert.deepEqual(anos("2024-06-01", "2026-12-30"), [2026, 2027]);
+  assert.deepEqual(anos("2026-02-15", "2026-12-30"), [2027], "a fazer 12 meses em breve");
+  assert.equal(em("2020-01-01", "2026-12-30").coeficientes[0].caduca, "2028-01-01");
+  // Recibos só desde 2025: antes disso a renda pode ter subido, por isso não se recupera 2025.
+  const visto = (desde: string, subidas: RentUpdate[] = []) => rentUpdateEligibility(
+    contract({ rent: 500, start_date: "2016-01-01" }), subidas, coefs, "2026-12-30", desde).coeficientes.map((c) => c.year);
+  assert.deepEqual(visto("2025-01-01"), [2026, 2027]);
+  assert.deepEqual(visto("2016-01-01"), [2025, 2026, 2027]);
+  assert.deepEqual(visto("2023-03-01"), [2025, 2026, 2027], "saber menos nunca recupera um coeficiente caducado");
+  assert.deepEqual(visto("2026-10-01"), [2027], "quase sem recibos: só o coeficiente do ano");
+  assert.deepEqual(rentUpdateEligibility(contract(), [], coefs.slice(1), "2026-12-30").coeficientes, [],
+    "sem o coeficiente do ano em que vale não há subida");
+  assert.equal(rentUpdateEligibility(contract(), [], coefs.slice(1), "2026-12-30").suggestedRent, null);
 }
 
 // Sem data-base (sem início nem atualização) nunca é elegível.

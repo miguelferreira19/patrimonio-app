@@ -41,8 +41,8 @@ export function minutaOposicao(d: MinutaDados): Minuta {
 }
 
 export interface AtualizacaoRenda {
-  ano: number;
-  coeficiente: number;
+  /** Do mais antigo ao do ano em que a renda vale. Mais de um quando há subidas por recuperar. */
+  coeficientes: Array<{ ano: number; coeficiente: number }>;
   novaRenda: number;
   /** ISO. A partir de quando a renda é atualizável. */
   desde: string;
@@ -50,23 +50,30 @@ export interface AtualizacaoRenda {
 
 export const MINUTA_RENDA = {
   label: "Atualização de renda",
-  descricao: "Comunicação da subida anual pelo coeficiente publicado em Diário da República.",
+  descricao: "Comunicação da subida da renda pelos coeficientes publicados em Diário da República.",
   base: "Artigo 24.º da Lei n.º 6/2006 (Novo Regime do Arrendamento Urbano)",
-  nota: "Art. 24.º da Lei n.º 6/2006: comunicar por escrito o coeficiente e a nova renda com pelo menos 30 dias de antecedência. Os 30 dias contam de quando o inquilino a recebe: a data de efeitos é o dia 1 do mês e já conta 10 dias de correio. Enviar hoje, por carta registada com aviso de receção.",
+  nota: "Art. 24.º da Lei n.º 6/2006 e art. 1077.º do Código Civil. Se o contrato tiver uma regra própria de atualização, vale essa. Comunicar por escrito o coeficiente e a nova renda com pelo menos 30 dias de antecedência. Os 30 dias contam de quando o inquilino a recebe: a data de efeitos é o dia 1 do mês e já conta 10 dias de correio. Enviar hoje, por carta registada com aviso de receção.",
   envio: "registada" as const,
 };
 
 export function minutaAtualizacaoRenda(d: MinutaDados, a: AtualizacaoRenda): Minuta {
-  const efeitos = dataPorExtenso(a.desde);
+  const efeitos = dataPorExtenso(a.desde), varios = a.coeficientes.length > 1;
+  const valor = (c: number) => c.toFixed(4).replace(".", ",");
+  const lista = a.coeficientes.map((c) => `${valor(c.coeficiente)}, de ${c.ano}`).join("; ");
   return {
-    assunto: "Atualização anual da renda",
+    assunto: varios ? "Atualização da renda" : "Atualização anual da renda",
     formato: "carta", registada: true,
     paragrafos: [
       `Na qualidade de ${papel(d)} no contrato de arrendamento identificado em referência, ` +
-        `${verbo(d, "comunico", "comunicamos")} a atualização anual da renda, nos termos do artigo 24.º da Lei n.º 6/2006, de 27 de fevereiro.`,
+        `${verbo(d, "comunico", "comunicamos")} a atualização ${varios ? "" : "anual "}da renda, nos termos do artigo 24.º da Lei n.º 6/2006, de 27 de fevereiro` +
+        `${varios ? ", e do artigo 1077.º, n.º 2, do Código Civil" : ""}.`,
       `A renda mensal em vigor é de ${fmtEur(d.renda, 2)}.`,
-      `O coeficiente de atualização aplicável é de ${a.coeficiente.toFixed(4).replace(".", ",")}, ` +
-        `fixado para o ano de ${a.ano} e publicado pelo Instituto Nacional de Estatística em Diário da República.`,
+      varios
+        ? `Os coeficientes de atualização aplicáveis, publicados pelo Instituto Nacional de Estatística em Diário da República, são: ${lista}. ` +
+          "Os de anos anteriores ainda não tinham sido aplicados a esta renda e aplicam-se agora, dentro do prazo de três anos " +
+          "previsto na alínea d) do n.º 2 do artigo 1077.º do Código Civil."
+        : `O coeficiente de atualização aplicável é de ${valor(a.coeficientes[0].coeficiente)}, ` +
+          `fixado para o ano de ${a.coeficientes[0].ano} e publicado pelo Instituto Nacional de Estatística em Diário da República.`,
       `A nova renda mensal é de ${fmtEur(a.novaRenda, 2)}.`,
       `A nova renda produz efeitos a partir do dia ${efeitos}.`,
       "Esta comunicação é feita com a antecedência mínima de 30 dias exigida pela lei.",

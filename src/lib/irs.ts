@@ -72,14 +72,24 @@ export const AUTONOMOUS_RATE = 0.28;
 export const HABITACIONAL_RATE = 0.25;
 export const INICIO_TAXA_HABITACIONAL = "2023-10-07";
 
-/** A taxa autónoma de um contrato.
+/** Rendas de 2026: 10% na habitação com renda mensal até 2.300 € (art. 45.º-C do EBF, aditado
+ *  pelo DL 97/2026). O Orçamento de 2027, aprovado, revoga-o para as rendas desde 01/01/2027:
+ *  por isso só vale para 2026. Se a revogação não chegar a ser publicada, juntar aqui os anos. */
+export const ANO_DA_RENDA_MODERADA = 2026;
+export const RENDA_MODERADA_MAX = 2_300;
+export const RENDA_MODERADA_RATE = 0.1;
+
+/** A taxa autónoma de um contrato. Sem `ano`, a do regime geral (a que se espera de 2027 em diante).
  *  ponytail: um contrato antigo RENOVADO depois de 07/10/2023 também passa a 25%; sem as datas
  *  de renovação (42 contratos sem prazo registado) fica a 28%, o lado prudente: sobrestima o
  *  imposto autónomo, nunca o subestima. */
 export function taxaAutonoma(
-  c: Pick<Contract, "start_date" | "purpose" | "purpose_label">,
+  c: Pick<Contract, "start_date" | "purpose" | "purpose_label"> & { rent?: number },
   typology: string | null,
+  ano?: number,
 ): number {
+  if (ano === ANO_DA_RENDA_MODERADA && c.rent !== undefined && c.rent > 0 && c.rent <= RENDA_MODERADA_MAX
+    && usoDoContrato(c, typology) === "habitacao") return RENDA_MODERADA_RATE;
   const recente = (c.start_date ?? "") >= INICIO_TAXA_HABITACIONAL;
   return recente && usoDoContrato(c, typology) === "habitacao" ? HABITACIONAL_RATE : AUTONOMOUS_RATE;
 }
@@ -87,15 +97,16 @@ export function taxaAutonoma(
 /** A taxa autónoma por id de contrato e, para os recibos sem contrato, por id de fração (a do
  *  contrato mais recente dela). A mesma fração pode ter tido contratos de usos diferentes no ano. */
 export function taxasAutonomas(
-  contracts: Array<Pick<Contract, "id" | "property_id" | "start_date" | "purpose" | "purpose_label">>,
+  contracts: Array<Pick<Contract, "id" | "property_id" | "start_date" | "purpose" | "purpose_label"> & { rent?: number }>,
   propertiesById: Map<string, Pick<Property, "typology">>,
+  ano?: number,
 ): Map<string, number> {
   const recente = new Map<string, (typeof contracts)[number]>();
   for (const c of contracts) {
     const atual = recente.get(c.property_id);
     if (!atual || (c.start_date ?? "") > (atual.start_date ?? "")) recente.set(c.property_id, c);
   }
-  const taxa = (c: (typeof contracts)[number]) => taxaAutonoma(c, propertiesById.get(c.property_id)?.typology ?? null);
+  const taxa = (c: (typeof contracts)[number]) => taxaAutonoma(c, propertiesById.get(c.property_id)?.typology ?? null, ano);
   return new Map([
     ...Array.from(recente, ([id, c]): [string, number] => [id, taxa(c)]),
     ...contracts.map((c): [string, number] => [c.id, taxa(c)]),
@@ -379,7 +390,7 @@ export function computeLandlordFiscalYear(
   toConfirmExpenses = round2(toConfirmExpenses);
   const netIncome = Math.max(0, round2(grossRent - deductibleExpenses));
 
-  // 25% na habitação recente, 28% no resto: a taxa média, pesada pela renda.
+  // Cada contrato tem a sua taxa (`taxaAutonoma`): aqui é a média, pesada pela renda.
   const taxaMedia = grossRent > 0 ? rendaPelaTaxa / grossRent : AUTONOMOUS_RATE;
   const autonomousTax = round2(netIncome * taxaMedia);
   const { brackets, bracketsYear } = bracketsForYear(year);
@@ -669,7 +680,7 @@ export interface AnexoFRow {
   withholding: number;
   condominio: number;
   imi: number;
-  /** Taxa autónoma do contrato sem redução (28%, ou 25% na habitação desde 07/10/2023). */
+  /** Taxa autónoma do contrato sem redução (28%; 25% na habitação desde 07/10/2023; 10% na habitação em 2026). */
   taxaAutonoma: number;
   reduced: ReducedRateResult;
 }
@@ -747,7 +758,7 @@ export function anexoFRows(
       // Sem `* q`: as despesas já vêm na medida deste senhorio (ver expenseTotalsByProperty).
       condominio: round2(et?.condominio ?? 0),
       imi: round2(et?.imi ?? 0),
-      taxaAutonoma: taxaAutonoma(c, property?.typology ?? null),
+      taxaAutonoma: taxaAutonoma(c, property?.typology ?? null, year),
       reduced: reducedRateEligibility(c, property?.typology ?? null, quotaPct, todayISO),
     });
   }

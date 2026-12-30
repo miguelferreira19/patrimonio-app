@@ -70,7 +70,7 @@ function porqueNaoSobe(e: RentEligibility, renda: number): string | null {
   if (!e.eligibleSince) return "Não foi possível calcular a elegibilidade deste contrato: falta a data de início ou uma atualização de renda anterior.";
   if (!e.podeEnviarCarta) return `Ainda é cedo: a renda só pode subir a partir de ${fmtDate(e.eligibleSince)}. A carta faz-se nos 60 dias antes.`;
   if (!e.coefficient || e.suggestedRent === null) return "Ainda não foi publicado o coeficiente do ano em que a subida produz efeito.";
-  return e.suggestedRent > renda ? null : "Com o coeficiente deste ano a renda não sobe.";
+  return e.suggestedRent > renda ? null : "Com os coeficientes em vigor a renda não sobe.";
 }
 
 export function cartaDeSubida(ctx: ContextoDasCartas, contractId: string): CartaDeSubida {
@@ -80,11 +80,12 @@ export function cartaDeSubida(ctx: ContextoDasCartas, contractId: string): Carta
   if (contract.status !== "ativo") return { motivo: "Este contrato já está cessado. Só os contratos ativos têm carta de atualização de renda." };
   if (!dados) return { motivo: "Esta fração não tem senhorio associado. Associa um proprietário na ficha da fração antes de gerar a carta." };
   // O raw já traz as subidas lidas dos recibos e os coeficientes em vigor: a conta da carteira.
-  const e = rentUpdateEligibility(contract, ctx.raw.rentUpdates, ctx.raw.coefficients, ctx.snap.hoje);
+  const e = rentUpdateEligibility(contract, ctx.raw.rentUpdates, ctx.raw.coefficients, ctx.snap.hoje,
+    ctx.raw.recibosDesde?.[contract.id]);
   const motivo = porqueNaoSobe(e, contract.rent);
   if (motivo) return { motivo };
   const minuta = minutaAtualizacaoRenda(dados, {
-    ano: e.coefficient!.year, coeficiente: e.coefficient!.coefficient,
+    coeficientes: e.coeficientes.map((c) => ({ ano: c.year, coeficiente: c.coefficient })),
     novaRenda: e.suggestedRent!, desde: e.effectiveFrom!,
   });
   const naLista = rendasBaratas(ctx.snap).cartas.find((c) => c.contratoId === contractId);

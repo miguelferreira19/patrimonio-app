@@ -144,7 +144,7 @@ export async function carregarAno(anoPedido: number): Promise<DadosDoAno> {
   const despesas = despesasDosDoisAnos.filter((d) => d.expense_date >= inicio);
   const porId = new Map(propriedades.map((p) => [p.id, p]));
   const hoje = todayISO();
-  const taxas = taxasAutonomas(contratos, porId);
+  const taxas = taxasAutonomas(contratos, porId, ano);
 
   const porSenhorio = senhorios.map((landlord) => {
     const quotas = new Map<string, number>();

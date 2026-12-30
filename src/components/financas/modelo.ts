@@ -4,10 +4,24 @@ import { EXPENSE_CATEGORY_LABEL, type ExpenseCategory } from "@/lib/types";
 export function separadorFinanceiro(tab?: string): string {
   if (tab === "mercado") return "baratas";
   if (tab === "poupanca") return "impostos";
-  return ["baratas", "impostos", "calendario"].includes(tab ?? "") ? tab! : "resultado";
+  return ["indicadores", "baratas", "impostos", "calendario"].includes(tab ?? "") ? tab! : "resultado";
 }
 
 type Entrada = Parameters<typeof rentabilidade>[0];
+
+/** O IMI quase não muda de um ano para o outro: se mudou muito, falta registar despesas num
+ *  dos anos. As obras contam por 36 meses, e esses também têm de estar cobertos. */
+const IMI_MINIMO = 0.8;
+export function custosComparaveis({ ativos, despesas, meses, mesesAntes, inicioObras }: Pick<Entrada, "ativos" | "despesas">
+  & { meses: string[]; mesesAntes: string[]; inicioObras: string[] }): boolean {
+  const ids = new Set(ativos.map((a) => a.property.id));
+  const em = (janela: string[]) => despesas.filter((e) => ids.has(e.property_id ?? "")
+    && janela.includes(`${e.expense_date.slice(0, 7)}-01`));
+  const imi = (janela: string[]) => em(janela).filter((e) => e.category === "imi").reduce((s, e) => s + Number(e.amount), 0);
+  const [agora, antes] = [imi(meses), imi(mesesAntes)];
+  return Math.min(agora, antes) > 0 && Math.min(agora, antes) >= IMI_MINIMO * Math.max(agora, antes)
+    && em(inicioObras).length > 0;
+}
 
 /** Os custos da janela por categoria, com as mesmas regras de `rentabilidade` (obras a um
  *  terço, só as frações contadas). A soma bate com `total`: os cêntimos do arredondamento

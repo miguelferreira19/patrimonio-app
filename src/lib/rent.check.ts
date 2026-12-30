@@ -102,6 +102,7 @@ const vezes = (n: number, v: number) => Array.from({ length: n }, () => v);
   const descida = ultimaSubidaDeRenda(serie("2024-01", [...vezes(6, 300), ...vezes(6, 283), ...vezes(6, 270)]));
   assert.equal(descida, null, "descer não é atualizar");
   assert.equal(ultimaSubidaDeRenda(serie("2025-02", [...vezes(12, 301), 309]))?.mes, "2026-02-01", "subida deste mês já conta");
+  assert.equal(ultimaSubidaDeRenda(serie("2025-02", [...vezes(12, 20), ...vezes(6, 20.45)]))?.mes, "2026-02-01", "numa renda pequena a subida são cêntimos");
   assert.equal(ultimaSubidaDeRenda(serie("2025-02", [...vezes(12, 301), 602])), null, "dois recibos no último mês não contam");
 }
 

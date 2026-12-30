@@ -138,7 +138,7 @@ const DADOS: MinutaDados = {
     inicio: "2020-02-01", fimContrato: "2027-02-01", antecedenciaDias: 120,
     divida: { meses: [{ mes: "2026-09-01", valor: 500 }, { mes: "2026-10-01", valor: 500 }], total: 1000 },
   };
-  const renda = { ano: 2027, coeficiente: 1.02, novaRenda: 510, desde: "2027-02-01" };
+  const renda = { coeficientes: [{ ano: 2027, coeficiente: 1.02 }], novaRenda: 510, desde: "2027-02-01" };
   const seis = (d: MinutaDados) => ({
     lembrete: MINUTAS.lembrete.construir(d), interpelacao: MINUTAS.interpelacao.construir(d),
     resolucao: MINUTAS.resolucao.construir(d), acordo: MINUTAS.acordo.construir(d),
@@ -225,6 +225,12 @@ const DADOS: MinutaDados = {
   const rendaTxt = t(cartas.renda);
   assert.match(rendaTxt, /artigo 24\.º da Lei n\.º 6\/2006/);
   assert.match(rendaTxt, /1,0200/);
+  assert.doesNotMatch(rendaTxt, /1077/, "um só coeficiente: a carta de sempre");
+  const acumulada = t(minutaAtualizacaoRenda(completos, { ...renda, novaRenda: 521.02,
+    coeficientes: [{ ano: 2026, coeficiente: 1.0224 }, { ano: 2027, coeficiente: 1.02 }] }));
+  assert.match(acumulada, /1,0224, de 2026; 1,0200, de 2027\./, "cada coeficiente com o seu ano");
+  assert.match(acumulada, /alínea d\) do n\.º 2 do artigo 1077\.º/);
+  assert.doesNotMatch(acumulada, PROIBIDO);
   assert.match(rendaTxt, /510,00/);
   assert.match(rendaTxt, /a partir do dia 1 de fevereiro de 2027/);
   assert.match(rendaTxt, /30 dias/);

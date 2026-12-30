@@ -25,7 +25,7 @@ function Escala({ hoje, mercado, maximo }: { hoje: number; mercado: number; maxi
   );
 }
 
-function Item({ h, maximo }: { h: Halter; maximo: number }) {
+function Item({ h, maximo, rotulo }: { h: Halter; maximo: number; rotulo: string }) {
   const corpo = (
     <>
       <span className="block text-[15px] font-semibold">{h.nome}</span>
@@ -33,7 +33,7 @@ function Item({ h, maximo }: { h: Halter; maximo: number }) {
       <Escala hoje={h.hoje} mercado={h.mercado} maximo={maximo} />
       <span className="mt-1 flex flex-wrap justify-between gap-x-3 text-[13px] tabular-nums">
         <span>hoje {fmtEur(h.hoje)}</span>
-        <span className="text-futuro">mercado {fmtEur(h.mercado)}</span>
+        <span className="text-futuro">{rotulo} {fmtEur(h.mercado)}</span>
       </span>
     </>
   );
@@ -45,7 +45,7 @@ function Item({ h, maximo }: { h: Halter; maximo: number }) {
   );
 }
 
-export function Halteres({ itens }: { itens: Halter[] }) {
+export function Halteres({ itens, rotulo = "mercado" }: { itens: Halter[]; rotulo?: string }) {
   const [ordemId, setOrdemId] = useState(ORDENS[0].id);
   const [todas, setTodas] = useState(false);
   if (!itens.length) return null;
@@ -66,7 +66,7 @@ export function Halteres({ itens }: { itens: Halter[] }) {
         ))}
       </div>
       <ul className="mt-2">
-        {(todas ? ordenados : ordenados.slice(0, VISIVEIS)).map((h) => <Item key={h.id} h={h} maximo={maximo} />)}
+        {(todas ? ordenados : ordenados.slice(0, VISIVEIS)).map((h) => <Item key={h.id} h={h} maximo={maximo} rotulo={rotulo} />)}
       </ul>
       {itens.length > VISIVEIS && (
         <button type="button" aria-expanded={todas} onClick={() => setTodas(!todas)} className={cn(pilula, "mt-2 bg-carta text-tinta")}>

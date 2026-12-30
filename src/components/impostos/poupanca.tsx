@@ -30,7 +30,7 @@ function Art72({ linhas, nomes }: { linhas: ContratoElegivel[]; nomes: Map<strin
   const total = linhas.reduce((s, l) => s + l.savings, 0);
   return <div>
     <Linha titulo={`Comunicar ${linhas.length} ${linhas.length === 1 ? "contrato" : "contratos"} à AT (art. 72.º)`}
-      sub="por ano, à renda atual" valor={<Money value={total} />} />
+      sub="por ano a partir de 2027, à renda atual" valor={<Money value={total} />} />
     <details className="text-sm text-tinta-2"><summary className="inline-flex min-h-11 cursor-pointer items-center">Detalhes</summary>
       <ul>{linhas.map((l) => <li key={l.contract.id}>
         {nomes.get(l.contract.property_id) ?? "Fração"} · prazo de {l.anos} anos · {fmtPct(l.rate, 0)}

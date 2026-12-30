@@ -478,6 +478,15 @@ function prop(id: string, vpt: number, extra: Partial<PropAimi> = {}): [string, 
   const permanente = { ...prazo10, purpose: "H_OUTRO", purpose_label: "Habitação permanente" };
   assert.equal(reducedRateEligibility(permanente, "T2", 100, "2026-01-01").eligibleRate, 0.10);
 
+  // Rendas moderadas (art. 45.º-C do EBF): só 2026, só habitação, só até 2.300 € por mês.
+  const antiga = { start_date: "2015-01-01", rent: 500 };
+  assert.equal(taxaAutonoma(antiga, "T2", 2026), 0.1);
+  assert.equal(taxaAutonoma({ ...antiga, rent: 2_300 }, "T2", 2026), 0.1, "o limite inclui-se");
+  assert.equal(taxaAutonoma({ ...antiga, rent: 2_300.01 }, "T2", 2026), 0.28);
+  assert.deepEqual([2025, 2027, undefined].map((ano) => taxaAutonoma(antiga, "T2", ano)), [0.28, 0.28, 0.28]);
+  assert.equal(taxaAutonoma(antiga, "Loja", 2026), 0.28);
+  assert.equal(taxaAutonoma(antiga, null, 2026), 0.28, "uso por confirmar: o lado prudente");
+
   // Taxas por fração e Anexo F com finalidade.
   const contratos = [
     { id: "a", property_id: "loja", pf_contract_no: "1", start_date: "2024-01-01", rent: 500, purpose: "H_PERM",

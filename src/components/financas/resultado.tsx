@@ -1,39 +1,10 @@
 import { Barra, Bloco, Money, Seccao } from "@/components/kit";
 import { BarrasMes } from "@/components/graficos/barras-mes";
-import { quotasDeclarantes, scopedExpense } from "@/lib/gestao";
-import { fmtEur, lastMonthsKeys, monthLabel } from "@/lib/format";
-import { getSnapshotComRaw } from "@/lib/portfolio";
+import { fmtEur, monthLabel } from "@/lib/format";
 import { entradasPorMes } from "@/lib/portfolio/entradas";
-import { getReceiptsInPeriod } from "@/lib/portfolio/gestao-load";
-import { fontesParadas } from "@/lib/portfolio/insights";
-import { rentabilidade } from "@/lib/portfolio/rentabilidade";
-import { valorPorInteiro } from "@/lib/portfolio/valor";
-import { custosPorCategoria, custosPorRegistar } from "./modelo";
+import type { custosPorCategoria } from "./modelo";
+import { carregarResultado } from "./resultado-load";
 import { ORDENACAO, PorPredio, TabelaDeFracoes, type Ordem } from "./resultado-listas";
-
-async function carregarResultado() {
-  const { snap, raw } = await getSnapshotComRaw();
-  const fim = snap.fronteiraComum ?? snap.horizon ?? snap.faixaMeses.at(-1)!;
-  const meses = lastMonthsKeys(12, fim);
-  const recibos = await getReceiptsInPeriod(meses[0], fim);
-  const declarantes = quotasDeclarantes(raw.expenses, raw.owners);
-  const despesas = raw.expenses.flatMap((e) => {
-    if (!e.property_id) return [];
-    const v = scopedExpense(e, raw.owners, raw.landlords, "inteiro", undefined, declarantes);
-    return v.amount === null ? [] : [{ ...e, amount: v.amount }];
-  });
-  // A janela pára no último mês que todas as fontes conhecem; dizer porquê, em vez de
-  // deixar um "até jul" em dezembro sem explicação.
-  const paradas = snap.horizon && fim < snap.horizon ? fontesParadas(snap)
-    .map((f) => f.nome.startsWith("herança") ? `a ${f.nome}` : f.nome) : [];
-  const porque = paradas.length ? `. Acaba aqui porque ${paradas.join(" e ")} não tem recibos importados depois` : "";
-  const ativos = snap.correntes.map((a) => ({ property: a.property, contracts: a.contracts,
-    valor: valorPorInteiro(a)?.valor ?? null }));
-  const r = rentabilidade({ ativos, recibos, despesas, fim });
-  return { snap, raw, r, meses, fim, porque,
-    custos: custosPorCategoria({ ativos, despesas, fim }, r.totais.custos),
-    porRegistar: custosPorRegistar(despesas, meses) };
-}
 
 export default async function Resultado({ ordem: pedida }: { ordem?: string }) {
   const ordem: Ordem = pedida && Object.hasOwn(ORDENACAO, pedida) ? pedida as Ordem : "resultado";

@@ -195,13 +195,13 @@ const nove = Array.from({ length: 9 }, () => ({ rent: 100 }));
   const duas = construirConselhos(entradaBase({ snap: comSubidas(base, {
     c1: { nova: 420, eligible: true }, c2: { nova: 310, eligible: false },
   }) })).find((c) => c.kind === "renda_parada")!;
-  assert.equal(duas.titulo, "Subir 2 rendas pelo coeficiente");
+  assert.equal(duas.titulo, "Subir 2 rendas até ao máximo legal");
   assert.equal(duas.euros, (20 + 10) * 12, "soma também a que só faz 12 meses em breve");
   assert.equal(duas.unidade, "por_ano");
   assert.equal(duas.acoes[0].href, "/financas?tab=baratas");
 
   const uma = construirConselhos(entradaBase({ snap: comSubidas(base, { c1: { nova: 430, eligible: true } }) }));
-  assert.equal(uma.find((c) => c.kind === "renda_parada")!.titulo, "Subir 1 renda pelo coeficiente");
+  assert.equal(uma.find((c) => c.kind === "renda_parada")!.titulo, "Subir 1 renda até ao máximo legal");
 }
 
 // F — a lista devolvida está ordenada por euros decrescente, e nenhuma ligação é antiga.

@@ -87,7 +87,7 @@ const GERADORES: GeradorConselho[] = [
         kind: "renda_parada",
         grupo: "poupar",
         horizonte: "ano",
-        titulo: `Subir ${n} ${n === 1 ? "renda" : "rendas"} pelo coeficiente`,
+        titulo: `Subir ${n} ${n === 1 ? "renda" : "rendas"} até ao máximo legal`,
         porque: `Maiores: ${maiores}${n > 3 ? `, e outras ${n - 3}` : ""}.`,
         euros: total,
         unidade: "por_ano",

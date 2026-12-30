@@ -121,10 +121,23 @@ const SUBIDA_RECENTE_MAX = 0.1;
 
 export interface SubidaDeRenda { mes: string; anterior: number; nova: number }
 
+/** Ao euro, para ignorar cêntimos; numa renda pequena uma subida anual são cêntimos, por isso à décima. */
+const patamarDe = (valor: number) => (valor < 100 ? Math.round(valor * 10) / 10 : Math.round(valor));
+
+/** O primeiro mês com recibos de cada contrato: desde quando se conhece a renda. */
+export function primeiroMesComRecibos(pagamentos: Array<{ contract_id: string; ref_month: string }>): Record<string, string> {
+  const primeiro: Record<string, string> = {};
+  for (const p of pagamentos) {
+    const mes = `${p.ref_month.slice(0, 7)}-01`;
+    if (!primeiro[p.contract_id] || mes < primeiro[p.contract_id]) primeiro[p.contract_id] = mes;
+  }
+  return primeiro;
+}
+
 /** A última SUBIDA na série mensal ("YYYY-MM-01" -> total). Meses parciais, meses com dois
  *  recibos e descidas não contam. `null` quando a renda nunca subiu. */
 export function ultimaSubidaDeRenda(porMes: Map<string, number>): SubidaDeRenda | null {
-  const serie = Array.from(porMes, ([mes, valor]) => ({ mes, valor, total: Math.round(valor) }))
+  const serie = Array.from(porMes, ([mes, valor]) => ({ mes, valor, total: patamarDe(valor) }))
     .filter((x) => x.total >= 1).sort((a, b) => a.mes.localeCompare(b.mes));
   const vezes = new Map<number, number>();
   for (const { total } of serie) vezes.set(total, (vezes.get(total) ?? 0) + 1);

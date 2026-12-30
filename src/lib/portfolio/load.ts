@@ -25,7 +25,7 @@ import type {
   RentUpdate,
   UpdateCoefficient,
 } from "../types";
-import { coeficientesEmVigor, comSubidasDosRecibos } from "../rent";
+import { coeficientesEmVigor, comSubidasDosRecibos, primeiroMesComRecibos } from "../rent";
 import { linhas } from "../supabase/dados";
 import { comPagamentosManuais, pagamentosManuais, type PaymentAllocation, type PaymentMovement } from "../gestao";
 
@@ -56,6 +56,8 @@ export interface RawData {
   paymentsRecentes: Payment[];
   expenses: Expense[];
   rentUpdates: RentUpdate[];
+  /** Contrato -> primeiro mês com recibos (rent.ts). */
+  recibosDesde?: Record<string, string>;
   coefficients: UpdateCoefficient[];
   /** Só o mês corrente, e só as duas colunas que provam emissão: é o que a checklist de
    *  "recibos por emitir" precisa. Um mês tem tantas linhas como contratos ativos. */
@@ -262,6 +264,7 @@ export async function loadRaw(
     // Ninguém regista a subida à mão: lê-se nos recibos (rent.ts).
     rentUpdates: comSubidasDosRecibos(linhas<RentUpdate>(rentUpdatesQ, "rent_updates"), payments,
       linhas<Contract>(contractsQ, "contracts")),
+    recibosDesde: primeiroMesComRecibos(payments),
     coefficients: coeficientesEmVigor(linhas<UpdateCoefficient>(coefficientsQ, "update_coefficients")),
     receiptsThisMonth: linhas<
       Pick<Receipt, "contract_id" | "pf_contract_no">

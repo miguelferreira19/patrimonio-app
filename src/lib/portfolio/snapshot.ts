@@ -392,7 +392,7 @@ export function buildSnapshot(raw: RawData, today: Date, options: SnapshotOption
       vazios: vacancyGaps(contracts, hoje).filter((g) => g.propertyId === property.id),
       risco: activeContract ? riscoPorContrato.get(activeContract.id) ?? null : null,
       rendaAtualizavel: activeContract
-        ? rentUpdateEligibility(activeContract, raw.rentUpdates, raw.coefficients, hoje)
+        ? rentUpdateEligibility(activeContract, raw.rentUpdates, raw.coefficients, hoje, raw.recibosDesde?.[activeContract.id])
         : null,
     };
   });
