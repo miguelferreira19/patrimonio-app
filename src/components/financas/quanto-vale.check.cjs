@@ -19,7 +19,7 @@ async function pagina(ativos) {
 (async () => {
   const casas = Array.from({ length: 8 }, (_, i) => viseu(String(i + 1), { renda: 350 }));
   const html = await pagina([...casas, viseu("v", { status: "vago" }), viseu("q", { renda: 300, quota: 10 }),
-    viseu("l", { typology: "Loja", vpt: 40000 }), viseu("g", { typology: "Garagem", vpt: 9000 }), viseu("r", { matriz: "1-R-4" })]);
+    viseu("l", { typology: "Loja", vpt: 40000 }), viseu("g", { typology: "Garagem", vpt: 9000 }), viseu("r", { matriz: "1-R-4" }), viseu("t", { matriz: "1-R-5", terreno: 1000 })]);
   const t = texto(html);
   // 9 casas inteiras e 10% de outra, a 100 m²: 910 m² entre 1512 e 1840.
   assert.match(t, /Vazias, as 10 casas vendiam-se por 1,4 a 1,7 milhões de euros/);
@@ -28,7 +28,7 @@ async function pagina(ativos) {
   assert.match(t, /Livres para vender 1 casa .*Casa v 130 000 € a 205 000 €.*sem renda · mercado 700 €.*confiança média/);
   assert.match(t, /Com inquilino 9 casas/); assert.match(t, /Ver as outras 3/);
   assert.match(t, /Só a parte da família, 10%/);
-  assert.match(t, /Fora do total .*1 loja 97 000 € a 192 000 €.*É o que se pede.*9 000 € nas Finanças.*1 terreno falta a área/);
+  assert.match(t, /Fora do total .*1 loja 97 000 € a 192 000 €.*É o que se pede.*9 000 € nas Finanças.*1 terreno 5 000 € a 25 000 €.*terrenos rústicos.*1 terreno falta a área/);
   assert.doesNotMatch(html, /—|text-perda(?!-)/);
   assert.match(texto(await pagina([])), /Ainda não há casas com área/);
   const so = texto(await pagina([viseu("v", { status: "vago" })]));

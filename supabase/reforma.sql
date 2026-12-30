@@ -187,4 +187,7 @@ alter table public.expenses add constraint expenses_origem_check
 alter table public.landlords add column if not exists address text;
 alter table public.landlords add column if not exists iban text;
 
+-- Área de TERRENO dos rústicos, em m² (caderneta). Nunca em area_m2, que é a área bruta das casas.
+alter table public.properties add column if not exists terreno_m2 numeric check (terreno_m2 > 0);
+
 notify pgrst, 'reload schema';

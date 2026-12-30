@@ -6,7 +6,7 @@
 
 import { comparavelComHabitacao } from "../calc";
 import { isRustico } from "../irs";
-import { CONCELHO, LOJAS_PEDIDO, VARIACAO, VENDAS } from "./mercado-viseu";
+import { CONCELHO, LOJAS_PEDIDO, TERRENO_GRANDE_M2, TERRENOS_PEDIDO, VARIACAO, VENDAS } from "./mercado-viseu";
 import type { Ativo } from "./snapshot";
 
 /** Nunca "alta": o estado de conservação não se conhece em nenhuma. */
@@ -48,4 +48,12 @@ export function pedidoDaLoja(a: Pick<Ativo, "property">): Intervalo | null {
   const p = a.property, area = Number(p.area_m2 ?? 0);
   if (!p.dicofre?.startsWith(CONCELHO) || !/com[ée]rc|loja/i.test(p.typology ?? "") || !(area > 0)) return null;
   return { baixo: area * LOJAS_PEDIDO.baixo, alto: area * LOJAS_PEDIDO.alto };
+}
+
+/** O que se pede por terrenos rústicos do mesmo tamanho. Se o PDM deixar construir, vale mais. */
+export function pedidoDoTerreno(a: Pick<Ativo, "property">): Intervalo | null {
+  const p = a.property, area = Number(p.terreno_m2 ?? 0);
+  if (!isRustico(p.matriz_article) || !p.dicofre?.startsWith(CONCELHO) || !(area > 0)) return null;
+  const m2 = area < TERRENO_GRANDE_M2 ? TERRENOS_PEDIDO.pequenos : TERRENOS_PEDIDO.grandes;
+  return { baixo: area * m2.baixo, alto: area * m2.alto };
 }

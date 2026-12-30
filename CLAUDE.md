@@ -102,7 +102,7 @@ Vocabulário `ESTADO_MES_LABEL` (`monthcell.ts`): **Pago**, **Em atraso**, **Por
   máximo legal, uma só definição em todos os ecrãs e na carta. Só conta desde o primeiro recibo do contrato (`recibosDesde`).
 - Valor (`valor.ts`): casas = meio do intervalo de venda (`venda.ts`; em Viseu, constantes com fonte em `mercado-viseu.ts`, a rever a cada
   trimestre do INE; fora, mediana do concelho). Sempre com a casa vazia; confiança nunca "alta"; sem descontos inventados.
-  Lojas, garagens e arrumos = VPT, dito "nas Finanças" e fora do total (`foraDoTotal`). Rústicos e vendidos sem valor. Quota da família abaixo de 50% conta só essa parte.
+  Lojas, garagens e arrumos = VPT, dito "nas Finanças" e fora do total (`foraDoTotal`). Terrenos: `terreno_m2` (nunca `area_m2`) × preço pedido, à parte. Rústicos e vendidos sem valor. Quota da família abaixo de 50% conta só essa parte.
 - "T?" é habitação só para o mercado (`comparavelComHabitacao`); `classifyUso` é fiscal, não mexer.
 - Baratas (`baratas.ts`): "podes subir já" (coeficiente) e "diferença para o mercado" (só em
   contrato novo) nunca se somam. O que fazer em cada renda: `decidir.ts` (sobe, confirma, dívida, espera; teto do contrato

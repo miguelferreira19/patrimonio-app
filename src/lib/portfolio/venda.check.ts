@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { ativo } from "./ativo-ensaio";
 import { VARIACAO, VENDAS } from "./mercado-viseu";
 import { valorPorInteiro } from "./valor";
-import { pedidoDaLoja, vendaDaCasa } from "./venda";
+import { pedidoDaLoja, pedidoDoTerreno, vendaDaCasa } from "./venda";
 
 const viseu = { dicofre: "182341", matriz: "182341-U-10-A" };
 const t2 = vendaDaCasa(ativo("1", viseu))!;
@@ -28,5 +28,12 @@ assert.equal(vendaDaCasa(ativo("8", { ...viseu, area: null })), null);
 assert.ok(pedidoDaLoja(ativo("9", { ...viseu, typology: "Comércio" })));
 assert.equal(pedidoDaLoja(ativo("10", { ...viseu, typology: "Serviços" })), null);
 assert.equal(pedidoDaLoja(ativo("11", { typology: "Comércio" })), null, "só há anúncios de Viseu");
+
+const terreno = (o: Parameters<typeof ativo>[1]) => pedidoDoTerreno(ativo("12", { ...viseu, matriz: "182341-R-4", ...o }));
+assert.deepEqual(terreno({ terreno: 1000 }), { baixo: 5000, alto: 25000 });
+assert.deepEqual(terreno({ terreno: 10000 }), { baixo: 25000, alto: 116000 }, "um terreno grande vale menos por m²");
+assert.equal(terreno({}), null, "sem área não se inventa");
+assert.equal(terreno({ terreno: 1000, dicofre: "181710" }), null);
+assert.equal(terreno({ terreno: 1000, matriz: "182341-U-4" }), null);
 
 console.log("venda.check.ts: OK (intervalo, confiança, lojas à parte)");

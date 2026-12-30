@@ -23,3 +23,10 @@ export const VARIACAO = { baixo: 0.77, alto: 1.21, amostra: 87 };
 
 /** € por m² PEDIDOS em lojas usadas (1.º e 3.º quartil). Não há preços de venda efetivos. */
 export const LOJAS_PEDIDO = { baixo: 967, alto: 1919, amostra: 46 };
+
+/** € por m² PEDIDOS em terrenos rústicos (1.º e 3.º quartil). O preço por m² cai com o tamanho. */
+export const TERRENO_GRANDE_M2 = 5000;
+export const TERRENOS_PEDIDO = {
+  pequenos: { baixo: 5, alto: 25, amostra: 46 },
+  grandes: { baixo: 2.5, alto: 11.6, amostra: 29 },
+};

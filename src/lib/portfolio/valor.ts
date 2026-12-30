@@ -6,7 +6,7 @@
 
 import { isRustico } from "../irs";
 import type { Ativo, Snapshot } from "./snapshot";
-import { pedidoDaLoja, vendaDaCasa, type Intervalo, type VendaDaCasa } from "./venda";
+import { pedidoDaLoja, pedidoDoTerreno, vendaDaCasa, type Intervalo, type VendaDaCasa } from "./venda";
 
 export type FonteDoValor = "mercado" | "financas";
 export interface ValorEstimado { valor: number; fonte: FonteDoValor }
@@ -89,16 +89,18 @@ export interface CasaParaVender {
   renda: number | null;
   rendaDeMercado: number | null;
 }
+export interface ComPedido { ativo: Ativo; pedido: Intervalo }
 export interface VendaDaCarteira {
   casas: CasaParaVender[];
   /** A soma usa só o nível de preços: numa carteira, as casas acima e abaixo da média compensam-se. */
   total: Intervalo;
   /** Das casas arrendadas com as duas rendas conhecidas. */
   rendas: { hoje: number; mercado: number; n: number };
-  /** Fora do total: preço pedido nas lojas, valor das Finanças no resto. */
-  lojas: Array<{ ativo: Ativo; pedido: Intervalo }>;
+  /** Fora do total: preço pedido nas lojas e nos terrenos, valor das Finanças no resto. */
+  lojas: ComPedido[];
+  terrenos: ComPedido[];
   outros: { valor: number; n: number };
-  terrenos: number;
+  terrenosSemArea: number;
   semDados: number;
 }
 
@@ -111,19 +113,22 @@ function casaParaVender(ativo: Ativo): CasaParaVender | null {
       nivel: { baixo: v.nivel.baixo * parte, alto: v.nivel.alto * parte } } };
 }
 
+/** Os ativos com preço pedido, só na parte da família. */
+const comPedido = (ativos: Ativo[], pedido: (a: Ativo) => Intervalo | null): ComPedido[] => ativos.flatMap((ativo) => {
+  const p = pedido(ativo), parte = parteDaFamilia(ativo);
+  return p ? [{ ativo, pedido: { baixo: p.baixo * parte, alto: p.alto * parte } }] : [];
+});
+
 export function vendaDaCarteira(snap: Pick<Snapshot, "ativos">): VendaDaCarteira {
   const contaveis = snap.ativos.filter((a) => a.property.status !== "vendido");
   const casas = contaveis.flatMap((a) => casaParaVender(a) ?? []).sort((a, b) => b.venda.meio - a.venda.meio);
-  const terrenos = contaveis.filter((a) => isRustico(a.property.matriz_article)).length;
+  const rusticos = contaveis.filter((a) => isRustico(a.property.matriz_article)), terrenos = comPedido(rusticos, pedidoDoTerreno);
   const resto = contaveis.filter((a) => !isRustico(a.property.matriz_article) && !vendaDaCasa(a));
-  const lojas = resto.flatMap((ativo) => {
-    const p = pedidoDaLoja(ativo), parte = parteDaFamilia(ativo);
-    return p ? [{ ativo, pedido: { baixo: p.baixo * parte, alto: p.alto * parte } }] : [];
-  });
+  const lojas = comPedido(resto, pedidoDaLoja);
   const outros = resto.filter((a) => !pedidoDaLoja(a)).map(valorDaFracao);
   const comRendas = casas.filter((c) => c.renda !== null && c.rendaDeMercado !== null);
   return {
-    casas, lojas, terrenos,
+    casas, lojas, terrenos, terrenosSemArea: rusticos.length - terrenos.length,
     total: { baixo: casas.reduce((s, c) => s + c.venda.nivel.baixo, 0), alto: casas.reduce((s, c) => s + c.venda.nivel.alto, 0) },
     rendas: { hoje: comRendas.reduce((s, c) => s + c.renda!, 0), mercado: comRendas.reduce((s, c) => s + c.rendaDeMercado!, 0), n: comRendas.length },
     outros: { valor: outros.reduce((s, v) => s + (v?.valor ?? 0), 0), n: outros.filter(Boolean).length },

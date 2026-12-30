@@ -40,6 +40,8 @@ export interface Property {
   dicofre: string | null;
   typology: string | null;
   area_m2: number | null;
+  /** Só rústicos: área de terreno em m². Ausente enquanto a coluna não existir na base. */
+  terreno_m2?: number | null;
   vpt: number | null;
   vpt_year: number | null;
   matriz_article: string | null;

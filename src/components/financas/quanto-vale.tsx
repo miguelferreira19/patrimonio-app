@@ -5,8 +5,8 @@ import { cn } from "@/lib/cn";
 import { fmtEur, fmtNum, fmtPct } from "@/lib/format";
 import { getSnapshot } from "@/lib/portfolio";
 import { estaVaga } from "@/lib/portfolio/imoveis";
-import { LOJAS_PEDIDO, PERIODO, VARIACAO, VENDAS } from "@/lib/portfolio/mercado-viseu";
-import { arredondarValor, vendaDaCarteira, type CasaParaVender, type VendaDaCarteira } from "@/lib/portfolio/valor";
+import { LOJAS_PEDIDO, PERIODO, TERRENO_GRANDE_M2, TERRENOS_PEDIDO, VARIACAO, VENDAS } from "@/lib/portfolio/mercado-viseu";
+import { arredondarValor, vendaDaCarteira, type CasaParaVender, type ComPedido, type VendaDaCarteira } from "@/lib/portfolio/valor";
 import type { Intervalo } from "@/lib/portfolio/venda";
 import { contar, RESUMO } from "./subir";
 
@@ -34,7 +34,8 @@ export default async function QuantoVale() {
         <li><b className="text-tinta">O estado da casa.</b> É o que mais mexe no preço e a app não o conhece.</li>
         <li><b className="text-tinta">Quanto desce com inquilino.</b> Não há números publicados para Viseu. Só um avaliador ou uma proposta o diz.</li>
         <li><b className="text-tinta">Uma avaliação antes de vender.</b> Um perito avaliador registado na CMVM dá um valor por escrito.</li>
-        {v.terrenos > 0 && <li><b className="text-tinta">A área dos terrenos.</b> Está na caderneta de cada um.</li>}
+        {v.terrenosSemArea > 0 && <li><b className="text-tinta">A área dos terrenos.</b> Está na caderneta de cada um.</li>}
+        {v.terrenos.length > 0 && <li><b className="text-tinta">Se dá para construir nos terrenos.</b> Vê-se no PDM, na Câmara de Viseu. Se der, valem bastante mais.</li>}
       </ul>
     </Seccao>
     <Detalhes casas={v.casas} />
@@ -92,24 +93,32 @@ function Casa({ c, escala, nome }: { c: CasaParaVender; escala: number; nome: st
 }
 
 function ForaDoTotal({ v, nome }: { v: VendaDaCarteira; nome: (id: string) => string }) {
-  if (!v.lojas.length && !v.outros.n && !v.terrenos && !v.semDados) return null;
-  const lojas = v.lojas.reduce((s, l) => ({ baixo: s.baixo + l.pedido.baixo, alto: s.alto + l.pedido.alto }), { baixo: 0, alto: 0 });
+  if (!v.lojas.length && !v.outros.n && !v.terrenos.length && !v.terrenosSemArea && !v.semDados) return null;
   const linha = "flex flex-wrap items-baseline justify-between gap-x-3 py-3";
   return <Seccao titulo="Fora do total" nota="Aqui não há preços de venda publicados.">
     <ul className="divide-y divide-regua rounded-[20px] bg-carta px-4 text-sm">
-      {v.lojas.length > 0 && <li className="py-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3"><b>{contar(v.lojas.length, "loja", "lojas")}</b><b className="tabular-nums">{entre(lojas)}</b></div>
-        <p className="text-[13px] text-tinta-2">É o que se pede em anúncios de lojas usadas. Vende-se por menos.</p>
-        <details><summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold">Ver cada loja</summary>
-          <ul className="space-y-1.5 pb-1">{v.lojas.map((l) => <li key={l.ativo.property.id} className="flex flex-wrap justify-between gap-x-3">
-            <span>{nome(l.ativo.property.id)}</span><span className="tabular-nums">{entre(l.pedido)}</span></li>)}</ul></details>
-      </li>}
+      <Pedidos itens={v.lojas} nome={nome} titulo={contar(v.lojas.length, "loja", "lojas")} ver="Ver cada loja"
+        nota="É o que se pede em anúncios de lojas usadas. Vende-se por menos." />
       {v.outros.n > 0 && <li className={linha}><b>{contar(v.outros.n, "garagem, arrumo ou outro espaço", "garagens, arrumos e outros espaços")}</b>
         <span className="tabular-nums">{fmtEur(arredondarValor(v.outros.valor))} nas Finanças</span></li>}
-      {v.terrenos > 0 && <li className={linha}><b>{contar(v.terrenos, "terreno", "terrenos")}</b><span className="text-tinta-2">falta a área</span></li>}
+      <Pedidos itens={v.terrenos} nome={nome} titulo={contar(v.terrenos.length, "terreno", "terrenos")} ver="Ver cada terreno"
+        nota="É o que se pede em anúncios de terrenos rústicos, e varia muito. Vende-se por menos." />
+      {v.terrenosSemArea > 0 && <li className={linha}><b>{contar(v.terrenosSemArea, "terreno", "terrenos")}</b><span className="text-tinta-2">falta a área</span></li>}
       {v.semDados > 0 && <li className={linha}><b>{contar(v.semDados, "fração", "frações")}</b><span className="text-tinta-2">sem área nem valor</span></li>}
     </ul>
   </Seccao>;
+}
+
+function Pedidos({ itens, titulo, nota, ver, nome }: { itens: ComPedido[]; titulo: string; nota: string; ver: string; nome: (id: string) => string }) {
+  if (!itens.length) return null;
+  const soma = itens.reduce((s, l) => ({ baixo: s.baixo + l.pedido.baixo, alto: s.alto + l.pedido.alto }), { baixo: 0, alto: 0 });
+  return <li className="py-3">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3"><b>{titulo}</b><b className="tabular-nums">{entre(soma)}</b></div>
+    <p className="text-[13px] text-tinta-2">{nota}</p>
+    <details><summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold">{ver}</summary>
+      <ul className="space-y-1.5 pb-1">{itens.map((l) => <li key={l.ativo.property.id} className="flex flex-wrap justify-between gap-x-3">
+        <span>{nome(l.ativo.property.id)}</span><span className="tabular-nums">{entre(l.pedido)}</span></li>)}</ul></details>
+  </li>;
 }
 
 function Detalhes({ casas }: { casas: CasaParaVender[] }) {
@@ -123,7 +132,8 @@ function Detalhes({ casas }: { casas: CasaParaVender[] }) {
       <p><b>No total</b> as casas mais caras e mais baratas compensam-se, por isso o intervalo é mais curto do que a soma dos de cada casa.</p>
       {renda && <p><b>Rendas de mercado.</b> A área de cada casa vezes a mediana do INE para contratos novos na zona. Por exemplo {renda.municipality ?? renda.parish_name}, {fmtNum(renda.rent_median_m2, 2)} € por m² ({renda.period}). As rendas de lojas ficam de fora, por haver poucos anúncios.</p>}
       <p><b>Lojas.</b> Entre {fmtEur(LOJAS_PEDIDO.baixo)} e {fmtEur(LOJAS_PEDIDO.alto)} por m², pedidos em {LOJAS_PEDIDO.amostra} anúncios a {PERIODO.anuncios}.</p>
-      <p>A área é a bruta privativa da caderneta, a mesma das vendas do INE. Nos valores dos bancos não foi possível confirmar que a área seja medida da mesma maneira. Onde a família tem menos de 50%, conta só a sua parte.</p>
+      <p><b>Terrenos.</b> Área da caderneta vezes o que se pede por terrenos rústicos: {fmtNum(TERRENOS_PEDIDO.pequenos.baixo)} € a {fmtNum(TERRENOS_PEDIDO.pequenos.alto)} € por m² até {fmtNum(TERRENO_GRANDE_M2, 0)} m² ({TERRENOS_PEDIDO.pequenos.amostra} anúncios) e {fmtNum(TERRENOS_PEDIDO.grandes.baixo)} € a {fmtNum(TERRENOS_PEDIDO.grandes.alto)} € nos maiores ({TERRENOS_PEDIDO.grandes.amostra} anúncios). Nos com construção pede-se muito mais.</p>
+      <p>A área das casas é a bruta privativa da caderneta, a mesma das vendas do INE. Nos valores dos bancos não foi possível confirmar que a área seja medida da mesma maneira. Onde a família tem menos de 50%, conta só a sua parte.</p>
     </div>
   </details>;
 }

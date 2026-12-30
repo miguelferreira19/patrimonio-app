@@ -24,11 +24,14 @@ assert.deepEqual([soGaragem.valor, soGaragem.fonte, soGaragem.foraDoTotal], [900
 
 // B. A carteira para vender: o total bate com o "vale cerca de" e o resto fica de fora.
 const carteira = { ativos: [ativo("1", { renda: 500, dicofre: "182341", matriz: "1-U-1-A" }), ativo("2", { quota: 10 }), garagem,
-  ativo("9", { typology: "Loja", dicofre: "182341", vpt: 40000 }), ativo("4", { matriz: "1-R-4" }), ativo("8", { area: null }), ativo("5", { status: "vendido" })] };
+  ativo("9", { typology: "Loja", dicofre: "182341", vpt: 40000 }), ativo("4", { matriz: "1-R-4", dicofre: "182341" }), ativo("8", { area: null }), ativo("5", { status: "vendido" })] };
 const v = vendaDaCarteira(carteira);
-assert.deepEqual([v.casas.length, v.lojas.length, v.outros.n, v.outros.valor, v.terrenos, v.semDados], [2, 1, 1, 9000, 1, 1]);
+assert.deepEqual([v.casas.length, v.lojas.length, v.outros.n, v.outros.valor, v.terrenos.length, v.terrenosSemArea, v.semDados], [2, 1, 1, 9000, 0, 1, 1]);
 assert.ok(Math.abs((v.total.baixo + v.total.alto) / 2 - valorDaCarteira(carteira).valor) < 0.01, "o meio do total é o valor que a app mostra");
 assert.deepEqual(v.rendas, { hoje: 500, mercado: 700, n: 1 });
 assert.equal(v.casas[1].venda.meio, 15000, "uma quota pequena conta só a parte");
+
+const comArea = vendaDaCarteira({ ativos: [ativo("6", { matriz: "1-R-6", dicofre: "182341", terreno: 1000 })] });
+assert.deepEqual([comArea.terrenos.length, comArea.terrenosSemArea, comArea.total.alto], [1, 0, 0], "com área, o terreno tem preço mas fica fora do total");
 
 console.log("valor.check.ts: OK (mercado, Finanças, rendimento)");
