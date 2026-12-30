@@ -170,7 +170,9 @@ async function verificarValorEVazias() {
   assert.match(t, /e mais 1 garagem ou arrumo vago/);
   assert.match(t, /Terrenos[\s\S]*1 terreno /);
   assert.doesNotMatch(t.split("Casas vazias")[1].split("prédios")[0], /Leira/, "rústico não é casa vazia");
-  assert.equal(mapa.vistas[0].areas.length, 4, "sem terrenos no mapa");
+  assert.deepEqual(mapa.vistas[0].areas.map((a) => a.id), ["123456-U-10"], "só o que entra no total: sem terrenos, garagens nem casas sem preço");
+  const { valorDaCarteira } = require("../../lib/portfolio/valor.ts");
+  assert.ok(Math.abs(mapa.vistas[0].areas.reduce((s, a) => s + a.valor, 0) - valorDaCarteira(contexto.snap).valor) <= 1000, "o mapa soma o total");
   assert.equal(area("123456-U-10").tom, "futuro");
   const barata = texto(await pagina("imoveis/[chave]", predioDe("123456-U-10")));
   assert.match(barata, /renda 44 ?% abaixo[\s\S]*compara a renda com o preço de mercado/);

@@ -132,7 +132,7 @@ export function indicadores({ atual, anterior, comparaCustos = true, snap, pagam
     indicador({ id: "bruto", nome: "Rendimento bruto", valor: valorDaCarteira(snap).rendimento,
       certeza: "estimado", frase: "A renda contratada de um ano sobre o valor das casas" }),
     indicador({ id: "liquido", nome: "Rendimento líquido", valor: rendimentoLiquido(atual),
-      certeza: "estimado", frase: "O que fica num ano sobre o valor, antes de IRS" }),
+      certeza: "estimado", frase: "O que fica num ano sobre o valor de tudo, com lojas e garagens, antes de IRS" }),
     indicador({ id: "mercado", nome: "Face ao mercado", valor: m, certeza: "estimado",
       frase: `As rendas estão a ${Math.round((m ?? 0) * 100)}% do mercado` }),
   ];

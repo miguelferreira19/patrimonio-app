@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Barra, Bloco, Money, Seccao } from "@/components/kit";
 import { BarraDeIntervalo } from "@/components/graficos/intervalo";
 import { cn } from "@/lib/cn";
-import { fmtEur, fmtPct } from "@/lib/format";
+import { fmtEur, fmtNum, fmtPct } from "@/lib/format";
 import { getSnapshot } from "@/lib/portfolio";
 import { estaVaga } from "@/lib/portfolio/imoveis";
 import { LOJAS_PEDIDO, PERIODO, VARIACAO, VENDAS } from "@/lib/portfolio/mercado-viseu";
@@ -37,7 +37,7 @@ export default async function QuantoVale() {
         {v.terrenos > 0 && <li><b className="text-tinta">A área dos terrenos.</b> Está na caderneta de cada um.</li>}
       </ul>
     </Seccao>
-    <Detalhes />
+    <Detalhes casas={v.casas} />
   </div>;
 }
 
@@ -112,7 +112,8 @@ function ForaDoTotal({ v, nome }: { v: VendaDaCarteira; nome: (id: string) => st
   </Seccao>;
 }
 
-function Detalhes() {
+function Detalhes({ casas }: { casas: CasaParaVender[] }) {
+  const renda = casas.find((c) => c.rendaDeMercado !== null)?.ativo.mercado.rentBenchmark;
   return <details className="text-sm text-tinta-2">
     <summary className={RESUMO}>Como se chegou aqui</summary>
     <div className="space-y-2">
@@ -120,8 +121,9 @@ function Detalhes() {
       <p><b>Prédios e moradias inteiras.</b> Entre {fmtEur(VENDAS.moradias)}, dos bancos para moradias, e {fmtEur(VENDAS.usadas)}.</p>
       <p><b>De casa para casa.</b> O intervalo de cada uma vai de {fmtPct(VARIACAO.baixo)} a {fmtPct(VARIACAO.alto)} do preço médio. É quanto variam {VARIACAO.amostra} apartamentos usados à venda em Viseu, de 1970 a 2014. Metade desses anúncios fica dentro do intervalo. Dos anúncios só se usa essa variação, porque são preços pedidos.</p>
       <p><b>No total</b> as casas mais caras e mais baratas compensam-se, por isso o intervalo é mais curto do que a soma dos de cada casa.</p>
+      {renda && <p><b>Rendas de mercado.</b> A área de cada casa vezes a mediana do INE para contratos novos na zona. Por exemplo {renda.municipality ?? renda.parish_name}, {fmtNum(renda.rent_median_m2, 2)} € por m² ({renda.period}). As rendas de lojas ficam de fora, por haver poucos anúncios.</p>}
       <p><b>Lojas.</b> Entre {fmtEur(LOJAS_PEDIDO.baixo)} e {fmtEur(LOJAS_PEDIDO.alto)} por m², pedidos em {LOJAS_PEDIDO.amostra} anúncios a {PERIODO.anuncios}.</p>
-      <p>A área é a bruta privativa da caderneta, a mesma que o INE usa. Onde a família tem menos de 50%, conta só a sua parte.</p>
+      <p>A área é a bruta privativa da caderneta, a mesma das vendas do INE. Nos valores dos bancos não foi possível confirmar que a área seja medida da mesma maneira. Onde a família tem menos de 50%, conta só a sua parte.</p>
     </div>
   </details>;
 }

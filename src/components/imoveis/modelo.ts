@@ -24,9 +24,11 @@ function areaDoPredio(p: ResumoPredio, nome: string): Omit<Area, "valor"> {
   return { id: p.chave, nome, tom: tomDoPredio(p), detalhe, href: destinoDoPredio(p) };
 }
 
-/** O mapa pelo valor, sem terrenos nem vendidos. A renda por prédio vê-se em Finanças, Concentração. */
+/** O mapa pelo valor, sem terrenos nem vendidos, e só com o que entra no total: com casas, um prédio só de lojas fica fora. A renda por prédio vê-se em Finanças, Concentração. */
 export function vistasDoMapa(predios: ResumoPredio[], nomes: Record<string, string>) {
-  const lista = predios.filter((p) => p.tipo !== "terrenos" && p.estado !== "vendido");
+  const todos = predios.filter((p) => p.tipo !== "terrenos" && p.estado !== "vendido");
+  const haCasas = todos.some((p) => p.valor.fonte === "mercado");
+  const lista = haCasas ? todos.filter((p) => p.valor.fonte === "mercado") : todos;
   return [{ id: "valor", rotulo: "Valor", areas: lista.map((p) => ({ ...areaDoPredio(p, nomes[p.chave]), valor: arredondarValor(p.valor.valor) })) }];
 }
 

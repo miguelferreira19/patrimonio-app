@@ -13,12 +13,12 @@ import { arredondarValor } from "@/lib/portfolio/valor";
 export const dynamic = "force-dynamic";
 
 function Numeros({ p }: { p: ResumoPredio }) {
-  const { valor, rendimento } = p.valor;
+  const { valor, rendimento, fonte } = p.valor;
   return <div className="grid grid-cols-2 gap-2.5">
     {p.divida > 0 && <Bloco tom="perda" rotulo="Em atraso"
       valor={<Money value={p.divida} escala="xl" className="text-inherit" />} />}
     {p.renda > 0 && <Bloco tom="tinta" rotulo="Renda" legenda="por mês" valor={<Money value={p.renda} escala="xl" className="text-inherit" />} />}
-    {valor > 0 && <Bloco tom="futuro" rotulo="Valor" legenda="estimativa"
+    {valor > 0 && <Bloco tom="futuro" rotulo="Valor" legenda={fonte === "mercado" ? "estimativa" : "valor das Finanças"}
       valor={<Money value={arredondarValor(valor)} escala="xl" className="text-inherit" />} />}
     {rendimento !== null && <Bloco tom="neutro" rotulo="Rendimento" legenda="por ano"
       valor={<span className="text-2xl tracking-normal">{fmtPct(rendimento, 1)}</span>} />}
